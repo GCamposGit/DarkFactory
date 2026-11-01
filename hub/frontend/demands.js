@@ -618,26 +618,24 @@ function renderGrillModalSession(session) {
   `;
 }
 
-async function submitGrillModalAnswers(autoAccept = false) {
+async function submitGrillModalAnswers() {
   if (!currentGrillSession) return;
 
   const ticketId = currentGrillSession.ticket_id;
   const answers = {};
 
-  if (autoAccept) {
-    for (const q of currentGrillSession.questions) {
-      const rec = q.options.find((opt) => opt.is_recommended) || q.options[0];
-      if (rec) answers[q.id] = rec.label;
-    }
-  } else {
-    for (const q of currentGrillSession.questions) {
-      const customInput = document.getElementById(`grill_custom_${q.id}`);
-      const customVal = customInput?.value.trim();
-      if (customVal) {
-        answers[q.id] = customVal;
-      } else {
-        const checked = document.querySelector(`input[name="grill_q_${q.id}"]:checked`);
-        if (checked) answers[q.id] = checked.value;
+  // Silence never decides a material question: a question without an explicit
+  // custom answer or radio selection is simply left out of the payload, so the
+  // factory keeps it pending instead of adopting the recommended option.
+  for (const q of currentGrillSession.questions) {
+    const customInput = document.getElementById(`grill_custom_${q.id}`);
+    const customVal = customInput?.value.trim();
+    if (customVal) {
+      answers[q.id] = customVal;
+    } else {
+      const checked = document.querySelector(`input[name="grill_q_${q.id}"]:checked`);
+      if (checked) {
+        answers[q.id] = checked.value;
       }
     }
   }
@@ -657,7 +655,7 @@ async function submitGrillModalAnswers(autoAccept = false) {
     const res = await hubNetFetch(`/api/demands/tickets/${encodeURIComponent(ticketId)}/grill/submit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: jsonStringify({ answers: answers, auto_accept_unanswered: true }),
+      body: jsonStringify({ answers: answers }),
     });
 
     if (!res.ok) {

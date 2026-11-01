@@ -24,5 +24,6 @@ Perguntas tecnicas reversiveis (arquitetura, biblioteca, teste, resiliencia) sao
 - Um canario so e automatico quando existe politica explicita que o autoriza. A escolha e a origem dessa politica ficam registradas.
 - Correcoes e ajustes pequenos ("corrigir o erro de digitacao no menu") nao geram perguntas.
 - Uma demanda vaga como "Quero um painel que mostre minhas vendas do mes" so segue depois de objetivo, criterio de sucesso verificavel e modo de aceite (`auto` ou `owner`) definidos.
+- A submissao de respostas (`POST /api/demands/tickets/{id}/grill/submit`) nao aceita nem precisa de um campo de "aceite automatico": nao existe mais forma de resolver uma pendencia material por silencio. Uma requisicao antiga que ainda envie `auto_accept_unanswered` continua sendo aceita (o campo e ignorado) e nao altera o resultado.
 
 **Esteira da nuvem aposentada**: o grill em dois turnos com `GRILL_PENDING.json`, o reenvio por Telegram e os botoes inline do grill da nuvem (`run_grill`, `inspect_pending_grill`, `AUTO_GRILL_PROJECT_IDS`) foram removidos; o grill da frota e o Gate G1 (`core/demands/grill.py`) e `stage_grill.py` guarda so os auxiliares usados pelo PLAN (`run_planning`).

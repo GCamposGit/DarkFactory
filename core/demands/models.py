@@ -174,13 +174,11 @@ class GrillSession(BaseModel):
 class GrillAnswersPayload(BaseModel):
     """Answers submitted by user or client for a grill session."""
 
-    model_config = ConfigDict(extra="forbid")
+    # extra="ignore": clients may still send the retired `auto_accept_unanswered`
+    # field (silence never resolves a decision); it is dropped, not rejected.
+    model_config = ConfigDict(extra="ignore")
 
     answers: dict[str, str] = Field(..., description="Mapping of question_id to chosen option label or custom text")
-    auto_accept_unanswered: bool = Field(
-        default=True,
-        description="Ignored. A missing answer never adopts the recommended option.",
-    )
 
 
 class GrillRefinementResult(BaseModel):

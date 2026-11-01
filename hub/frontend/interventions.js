@@ -483,7 +483,6 @@ async function submitGrillModalAnswers(ticketId) {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
         answers: answers,
-        auto_accept_unanswered: true,
       }),
     });
 
@@ -505,7 +504,6 @@ async function submitGrillModalAnswers(ticketId) {
             },
             body: JSON.stringify({
               answers: answers,
-              auto_accept_unanswered: true,
             }),
           });
         }
