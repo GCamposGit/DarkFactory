@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from pathlib import Path
@@ -19,6 +20,41 @@ from core.demands.store import DemandsStore
 from core.roadmap.models import DeliveryStatus
 
 logger = logging.getLogger(__name__)
+
+
+def _grill_session_file(store_path: Path) -> Path:
+    return Path(store_path).with_name("grill_sessions.json")
+
+
+def _read_grill_sessions(store_path: Path) -> dict[str, GrillSession]:
+    path = _grill_session_file(store_path)
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("grill session file unreadable (%s): %s", path, exc)
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    loaded: dict[str, GrillSession] = {}
+    for ticket_id, item in raw.items():
+        try:
+            loaded[str(ticket_id)] = GrillSession.model_validate(item)
+        except Exception as exc:
+            logger.warning("skipping grill session %s: %s", ticket_id, exc)
+    return loaded
+
+
+def _write_grill_sessions(store_path: Path, sessions: dict[str, GrillSession]) -> None:
+    path = _grill_session_file(store_path)
+    if not sessions and not path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {key: json.loads(value.model_dump_json()) for key, value in sessions.items()}
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
 
 
 class DemandsService:
@@ -112,9 +148,47 @@ class DemandsService:
         ticket = self.get_ticket(ticket_id)
         if not ticket:
             raise KeyError(f"Ticket '{ticket_id}' not found")
-        return self.grill_engine.start_grill(
+        session = self.grill_engine.start_grill(
             ticket, force_heuristic=force_heuristic, timeout=timeout
         )
+        stored = _read_grill_sessions(self.store.path)
+        stored[session.ticket_id] = session
+        _write_grill_sessions(self.store.path, stored)
+        return session
+
+    def settle_grill(
+        self,
+        ticket_id: str,
+        answers: dict[str, str],
+        session: GrillSession | None = None,
+        *,
+        auto_accept_unanswered: bool = False,
+    ) -> tuple[GrillRefinementResult, object | None]:
+        """Apply explicit answers. Silence leaves the material queue pending."""
+        ticket = self.get_ticket(ticket_id)
+        if not ticket:
+            raise KeyError(f"Ticket '{ticket_id}' not found")
+        active = session if session is not None else _read_grill_sessions(self.store.path).get(ticket_id)
+        record = None
+        if active is None:
+            result = self.grill_engine.refine_ticket(ticket, answers, session=None)
+        else:
+            _refined, record, result = self.grill_engine.resolve_grill_answers(
+                ticket,
+                active,
+                answers,
+                auto_accept_unanswered=auto_accept_unanswered,
+            )
+        self.store.save_ticket(result.refined_ticket)
+        if active is not None:
+            stored = _read_grill_sessions(self.store.path)
+            if result.continued_session is not None:
+                stored[ticket_id] = result.continued_session
+            else:
+                stored.pop(ticket_id, None)
+            _write_grill_sessions(self.store.path, stored)
+        logger.info("Refined ticket %s with grill answers: %s changes", ticket_id, len(result.summary_of_changes))
+        return result, record
 
     def submit_grill_answers(
         self,
@@ -123,12 +197,7 @@ class DemandsService:
         session: GrillSession | None = None,
     ) -> GrillRefinementResult:
         """Apply answers from a grill session and update the persisted ticket."""
-        ticket = self.get_ticket(ticket_id)
-        if not ticket:
-            raise KeyError(f"Ticket '{ticket_id}' not found")
-        result = self.grill_engine.refine_ticket(ticket, answers, session=session)
-        self.store.save_ticket(result.refined_ticket)
-        logger.info(f"Refined ticket {ticket_id} with grill answers: {len(result.summary_of_changes)} changes")
+        result, _record = self.settle_grill(ticket_id, answers, session=session)
         return result
 
 

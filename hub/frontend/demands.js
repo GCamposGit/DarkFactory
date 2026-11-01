@@ -584,7 +584,6 @@ function renderGrillModalSession(session) {
               type="radio" 
               name="grill_q_${escapeDemandsHtml(q.id)}" 
               value="${escapeDemandsHtml(opt.label)}" 
-              ${opt.is_recommended ? "checked" : ""}
               class="mt-0.5 text-emerald-500 focus:ring-0 bg-slate-950 border-slate-700"
             />
             <div class="min-w-0 flex-1">
@@ -638,14 +637,14 @@ async function submitGrillModalAnswers(autoAccept = false) {
         answers[q.id] = customVal;
       } else {
         const checked = document.querySelector(`input[name="grill_q_${q.id}"]:checked`);
-        if (checked) {
-          answers[q.id] = checked.value;
-        } else {
-          const rec = q.options.find((opt) => opt.is_recommended) || q.options[0];
-          if (rec) answers[q.id] = rec.label;
-        }
+        if (checked) answers[q.id] = checked.value;
       }
     }
+  }
+
+  if (!Object.keys(answers).length) {
+    showToast("Nenhuma resposta explicita. O Grill continua pendente.", "info");
+    return;
   }
 
   const btn = document.getElementById("btn-grill-submit");
@@ -667,6 +666,13 @@ async function submitGrillModalAnswers(autoAccept = false) {
     }
 
     const result = await res.json();
+    const next = result.continued_session;
+    if (next && Array.isArray(next.questions) && next.questions.length && next.status !== "answered") {
+      currentGrillSession = next;
+      renderGrillModalSession(next);
+      showToast("Rodada registrada. Ainda ha decisoes materiais pendentes.", "info");
+      return;
+    }
     showToast(`Ticket ${result.ticket_id} refinado com sucesso! (${result.summary_of_changes?.length || 0} alterações)`, "success");
     closeGrillModal();
     loadRecentDemands();

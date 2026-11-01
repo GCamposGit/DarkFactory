@@ -66,25 +66,67 @@ def _owner_question(qid: str, category: str, text: str, reason: str, labels: lis
 
 
 def filter_owner_questions(questions: list[GrillQuestion]) -> tuple[list[GrillQuestion], list[GrillQuestion]]:
-    """Split into (owner questions, dropped technical). Owner ones: allowed category, a
-    recommended option (defaulting to the first), at most MAX_OWNER_QUESTIONS."""
+    """Split into (all owner questions, technical questions decided by the factory).
+
+    MAX_OWNER_QUESTIONS limits presentation per round; it never changes ownership
+    or drops a material decision from the queue.
+    """
     kept: list[GrillQuestion] = []
     dropped: list[GrillQuestion] = []
     for q in questions:
-        if q.category not in OWNER_CATEGORIES or not q.options or len(kept) >= MAX_OWNER_QUESTIONS:
+        if q.category not in OWNER_CATEGORIES:
             dropped.append(q)
             continue
-        if not any(o.is_recommended for o in q.options):
+        if q.options and not any(o.is_recommended for o in q.options):
             q.options[0].is_recommended = True
         kept.append(q)
     return kept, dropped
 
 
+def _paginate_owner_questions(questions: list[GrillQuestion]) -> tuple[list[GrillQuestion], list[GrillQuestion]]:
+    """Separate the active owner round from the preserved remainder of the queue."""
+    return questions[:MAX_OWNER_QUESTIONS], questions[MAX_OWNER_QUESTIONS:]
+
+
+def advance_grill_round(session: GrillSession, answers: dict[str, str]) -> GrillSession:
+    """Merge explicit answers and open the next round only after this one is complete.
+
+    A recommended option is context for the owner. It is never copied into the answer map.
+    """
+    known = {question.id for question in session.all_questions}
+    merged = dict(session.answers)
+    for question_id, raw in answers.items():
+        text = str(raw).strip()
+        if question_id in known and text:
+            merged[question_id] = text
+
+    resolved = list(session.resolved_questions)
+    active = list(session.questions)
+    queued = list(session.queued_questions)
+    if not active and queued:
+        active = queued[:MAX_OWNER_QUESTIONS]
+        queued = queued[MAX_OWNER_QUESTIONS:]
+    while active and queued and all(question.id in merged for question in active):
+        resolved.extend(active)
+        active = queued[:MAX_OWNER_QUESTIONS]
+        queued = queued[MAX_OWNER_QUESTIONS:]
+    finished = all(question.id in merged for question in (*resolved, *active, *queued))
+    return session.model_copy(
+        update={
+            "resolved_questions": resolved,
+            "questions": active,
+            "queued_questions": queued,
+            "answers": merged,
+            "status": "answered" if finished else "pending",
+        }
+    )
+
+
 def render_adr(dropped: list[GrillQuestion]) -> str:
     """Short ADR text for technical questions the factory decided on its own."""
-    lines = ["# ADR (decisoes tecnicas da fabrica)"]
+    lines = ["# ADR (decisoes tecnicas da fabrica; origem=factory_decision)"]
     for q in dropped:
-        rec = next((o.label for o in q.options if o.is_recommended), q.options[0].label if q.options else "padrao")
+        rec = next((o.label for o in q.options if o.is_recommended), q.options[0].label if q.options else "padrao conservador")
         lines.append(f"- {q.question} -> {rec}")
     return "\n".join(lines)
 
@@ -214,6 +256,7 @@ class DemandGrillEngine:
             status="pending",
             doc_insights=doc_insights,
             questions=questions[:MAX_OWNER_QUESTIONS],
+            queued_questions=questions[MAX_OWNER_QUESTIONS:],
             engine_used="heuristic_script",
             created_at=utc_now(),
         )
@@ -311,12 +354,14 @@ class DemandGrillEngine:
             if not questions:
                 return self._generate_heuristic(ticket, doc_insights)
 
+            active_questions, queued_questions = _paginate_owner_questions(questions)
             return GrillSession(
                 ticket_id=ticket.id,
                 project_id=ticket.project_id,
                 status="pending",
                 doc_insights=doc_insights,
-                questions=questions,
+                questions=active_questions,
+                queued_questions=queued_questions,
                 engine_used=f"ollama:{model}",
                 created_at=utc_now(),
             )
@@ -331,14 +376,14 @@ class DemandGrillEngine:
         changes: list[str] = []
         applied_answers: dict[str, str] = {}
 
-        # If a session is provided, auto-resolve unanswered questions with recommended options
-        effective_answers = dict(answers)
-        if session:
-            for q in session.questions:
-                if q.id not in effective_answers or not str(effective_answers[q.id]).strip():
-                    rec = next((opt for opt in q.options if opt.is_recommended), None)
-                    if rec:
-                        effective_answers[q.id] = rec.label
+        # Only answers explicitly supplied by the owner can refine the ticket.
+        allowed_ids = {q.id for q in session.all_questions} if session else None
+        supplied = dict(session.answers) if session is not None else {}
+        supplied.update(answers)
+        effective_answers = {
+            qid: answer for qid, answer in supplied.items()
+            if (allowed_ids is None or qid in allowed_ids) and str(answer).strip()
+        }
 
         # 1. Process scope / non-goals answers
         non_goals = list(ticket.non_goals)
@@ -386,9 +431,17 @@ class DemandGrillEngine:
                 ).strip()
                 changes.append("Problem statement enriquecido com decisões do Grill")
 
-        # Clean pending grill tags upon successful refinement (USR-58)
-        updated_tags = [t for t in ticket.tags if t not in ("grill-pending", "needs-grill")]
-        if "grill-completed" not in updated_tags:
+        # Keep the ticket pending until every material item in the full queue has
+        # an explicit response. Recommendations are context, never consent.
+        has_pending = bool(session and any(
+            q.id not in effective_answers for q in session.all_questions
+        ))
+        updated_tags = [t for t in ticket.tags if t != "grill-completed"]
+        if has_pending:
+            if "grill-pending" not in updated_tags:
+                updated_tags.append("grill-pending")
+        else:
+            updated_tags = [t for t in updated_tags if t not in ("grill-pending", "needs-grill")]
             updated_tags.append("grill-completed")
 
         refined_ticket = ticket.model_copy(
@@ -460,7 +513,7 @@ class DemandGrillEngine:
         pending_questions: list[GrillPendingQuestion] = []
         candidate_decisions: list[GrillDecision] = []
 
-        for q in session.questions:
+        for q in session.all_questions:
             pending_questions.append(
                 GrillPendingQuestion(
                     question_id=q.id,
@@ -477,13 +530,15 @@ class DemandGrillEngine:
                 )
                 for opt in q.options
             ]
-            if len(alternatives) < 2:
+            extras = (
+                (f"{q.id}_fallback", "Adotar padrão conservador da Dark Factory", "Mantém execução mínima segura"),
+                (f"{q.id}_fallback_b", "Resposta explicita do owner", "Sem opcao predefinida; o owner responde por texto"),
+            )
+            for alt_id, label, consequence in extras:
+                if len(alternatives) >= 2:
+                    break
                 alternatives.append(
-                    GrillAlternative(
-                        alternative_id=f"{q.id}_fallback",
-                        label="Adotar padrão conservador da Dark Factory",
-                        consequence="Mantém execução mínima segura",
-                    )
+                    GrillAlternative(alternative_id=alt_id, label=label, consequence=consequence)
                 )
             candidate_decisions.append(
                 GrillDecision(
@@ -516,11 +571,19 @@ class DemandGrillEngine:
         auto_accept_unanswered: bool = True,
     ) -> tuple[UserTicket, GrillRecord, GrillRefinementResult]:
         """Apply answers to session and produce refined ticket and completed GrillRecord."""
-        refinement = self.refine_ticket(ticket, answers, session=session)
+        if auto_accept_unanswered:
+            logger.debug(
+                "auto_accept_unanswered ignored for %s; a missing answer is not a decision",
+                ticket.id,
+            )
+        session = advance_grill_round(session, answers)
+        explicit_answers = dict(session.answers)
+        refinement = self.refine_ticket(ticket, explicit_answers, session=session)
         effective_answers = dict(refinement.applied_answers)
 
         decisions: list[GrillDecision] = []
-        for q in session.questions:
+        pending_questions: list[GrillPendingQuestion] = []
+        for q in session.all_questions:
             ans = effective_answers.get(q.id, "").strip()
             matched_opt = next((opt for opt in q.options if opt.id == ans or opt.label == ans), None)
 
@@ -532,17 +595,29 @@ class DemandGrillEngine:
                 )
                 for opt in q.options
             ]
-            if len(alternatives) < 2:
+            extras = (
+                (f"{q.id}_fallback", "Padrão conservador DarkFac", "Execução headless mínima"),
+                (f"{q.id}_fallback_b", "Resposta explicita do owner", "Sem opcao predefinida; o owner responde por texto"),
+            )
+            for alt_id, label, consequence in extras:
+                if len(alternatives) >= 2:
+                    break
                 alternatives.append(
-                    GrillAlternative(
-                        alternative_id=f"{q.id}_fallback",
-                        label="Padrão conservador DarkFac",
-                        consequence="Execução headless mínima",
-                    )
+                    GrillAlternative(alternative_id=alt_id, label=label, consequence=consequence)
                 )
 
-            selected_id = matched_opt.id if matched_opt else (alternatives[0].alternative_id if alternatives else None)
-            source = "human_response" if q.id in answers else "auto_recommended"
+            answered = bool(ans)
+            selected_id = matched_opt.id if matched_opt else None
+            source = "human_response" if answered else "pending_grill"
+            if not answered:
+                pending_questions.append(
+                    GrillPendingQuestion(
+                        question_id=q.id,
+                        question=q.question[:240],
+                        impact=(q.context_reason or "Define escopo e validação")[:240],
+                        depends_on_human=True,
+                    )
+                )
 
             decisions.append(
                 GrillDecision(
@@ -550,7 +625,7 @@ class DemandGrillEngine:
                     question=q.question[:240],
                     alternatives=alternatives,
                     selected_alternative_id=selected_id,
-                    response=ans or (matched_opt.label if matched_opt else alternatives[0].label),
+                    response=ans or None,
                     decision_source=source,
                     is_material=True,
                 )
@@ -560,10 +635,16 @@ class DemandGrillEngine:
             refinement.refined_ticket,
             doc_insights=session.doc_insights,
             decisions=decisions,
-            pending_questions=[],
-            ready_for_spec=True,
-            readiness_justification="Grill concluído com todas as decisões materiais respondidas e critérios consolidados.",
+            pending_questions=pending_questions,
+            ready_for_spec=not pending_questions,
+            readiness_justification=(
+                "Grill concluído com respostas explícitas para todas as decisões materiais."
+                if not pending_questions else
+                f"Grill aguardando resposta explícita para {len(pending_questions)} decisão(ões) material(is)."
+            ),
         )
+        if session.status != "answered":
+            refinement = refinement.model_copy(update={"continued_session": session})
         return refinement.refined_ticket, grill_record, refinement
 
 

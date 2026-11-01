@@ -1,7 +1,7 @@
 <!-- covers: core/line/stage_grill.py, core/demands/grill.py -->
 # Grill: o que a fabrica pergunta a voce
 
-O grill so faz perguntas que apenas voce (owner) pode responder. Decisoes tecnicas a fabrica toma sozinha e registra como ADR curto no workspace da execucao (`GRILL.md`, secao Premissas).
+O Grill faz perguntas apenas sobre decisoes materiais que cabem a voce (owner). A fabrica preserva todas as pendencias materiais e mostra ate tres por rodada. Decisoes tecnicas reversiveis sao tomadas automaticamente e registradas como ADR curto no workspace da execucao (`GRILL.md`, secao Premissas), com a origem da decisao.
 
 ## Categorias permitidas (conjunto fechado)
 
@@ -13,12 +13,15 @@ O grill so faz perguntas que apenas voce (owner) pode responder. Decisoes tecnic
 | `new_secret` | Preciso de um segredo/conta nova que so voce tem |
 | `acceptance` | Quem aprova o final: `auto` (testes passam) ou `owner` (voce confirma) |
 
-Qualquer outra pergunta (arquitetura, biblioteca, teste, resiliencia) e descartada e vira ADR.
+Perguntas tecnicas reversiveis (arquitetura, biblioteca, teste, resiliencia) sao resolvidas pela fabrica e registradas como ADR; elas nao substituem nem descartam decisoes materiais.
 
 ## Regras
 
-- No maximo 3 perguntas por demanda.
-- Toda pergunta traz uma opcao `recommended`; se voce nao responder, ela vale.
+- Ate 3 perguntas materiais sao exibidas por rodada. As demais permanecem na fila para as rodadas seguintes, sem limite de quantidade.
+- Uma pergunta material so e resolvida por resposta explicita do owner. Silencio, timeout ou ausencia de resposta nunca seleciona uma opcao recomendada nem conclui o Grill.
+- A submissao parcial grava a tag `grill-pending` e devolve `continued_session` com a rodada seguinte. A tag so sai quando todas as decisoes materiais tiverem resposta explicita. Silencio e prazo nao retomam o planejamento.
+- Decisoes tecnicas reversiveis continuam automaticas; a fabrica registra a escolha e sua origem no ADR.
+- Um canario so e automatico quando existe politica explicita que o autoriza. A escolha e a origem dessa politica ficam registradas.
 - Correcoes e ajustes pequenos ("corrigir o erro de digitacao no menu") nao geram perguntas.
 - Uma demanda vaga como "Quero um painel que mostre minhas vendas do mes" so segue depois de objetivo, criterio de sucesso verificavel e modo de aceite (`auto` ou `owner`) definidos.
 

@@ -3,7 +3,8 @@
 The cloud `run_grill` handler, its pending-question state and the Telegram resend were retired with
 the cloud execution path; the fleet grills through the owner intake (Gate G1) and
 `core.demands.grill`. What remains here is what `stage_planning.run_planning` and the notification
-code still import.
+code still import. Material owner decisions stay pending until an explicit answer; that rule lives
+in `core.demands.grill`, not in this helper module.
 """
 
 from __future__ import annotations

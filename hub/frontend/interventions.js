@@ -323,7 +323,6 @@ function renderGrillQuestions(session) {
             type="radio" 
             name="grill_q_${escapeInterventionsHtml(q.id)}" 
             value="${escapeInterventionsHtml(opt.label)}" 
-            ${isRec ? "checked" : ""}
             class="mt-1 text-indigo-600 focus:ring-indigo-500 bg-slate-800 border-slate-700 cursor-pointer">
           <div class="space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
@@ -466,6 +465,17 @@ async function submitGrillModalAnswers(ticketId) {
     }
   });
 
+  if (!Object.keys(answers).length) {
+    if (typeof showToast === "function") {
+      showToast("Nenhuma resposta explicita. O Grill continua pendente.", "info");
+    }
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = "<span>Salvar Respostas e Refinar Ticket</span><span>✓</span>";
+    }
+    return;
+  }
+
   try {
     const request = typeof hubFetch === "function" ? hubFetch : fetch;
     let response = await request(`/api/demands/tickets/${encodeURIComponent(ticketId)}/grill/submit`, {
@@ -508,6 +518,15 @@ async function submitGrillModalAnswers(ticketId) {
     }
 
     const result = await response.json();
+    const next = result.continued_session;
+    if (next && Array.isArray(next.questions) && next.questions.length && next.status !== "answered") {
+      interventionsState.activeGrillSession = next;
+      renderGrillQuestions(next);
+      if (typeof showToast === "function") {
+        showToast("Rodada registrada. Ainda ha decisoes materiais pendentes.", "info");
+      }
+      return;
+    }
     if (typeof showToast === "function") {
       showToast(`Grill concluído com sucesso para [${ticketId}]. Ticket refinado!`, "success");
     }
