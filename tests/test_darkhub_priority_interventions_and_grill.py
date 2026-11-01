@@ -438,7 +438,9 @@ def test_frontend_interventions_js_structure():
     assert "openGrillModal" in js
     assert "closeGrillModal" in js
     assert "submitGrillModalAnswers" in js
-    assert "autoSelectRecommendedGrillOptions" in js
+    demands_js = Path("hub/frontend/demands.js").read_text(encoding="utf-8")
+    assert 'value="${escapeDemandsHtml(opt.label)}"' in demands_js
+    assert '${opt.is_recommended ? "checked" : ""}' not in demands_js
 
 
 def test_waiting_human_attempts_of_one_ticket_show_once_newest_wins(mock_hub_service: HubService):
