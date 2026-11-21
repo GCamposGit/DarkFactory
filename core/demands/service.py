@@ -7,7 +7,7 @@ import logging
 import os
 from pathlib import Path
 
-from core.demands.grill import DemandGrillEngine
+from core.demands.grill import MAX_OWNER_QUESTIONS, DemandGrillEngine
 from core.demands.models import (
     DemandInput,
     DemandSpecificationGuidance,
@@ -44,6 +44,34 @@ def _read_grill_sessions(store_path: Path) -> dict[str, GrillSession]:
         except Exception as exc:
             logger.warning("skipping grill session %s: %s", ticket_id, exc)
     return loaded
+
+
+def _followup_session(session: GrillSession, applied_answers: dict[str, str]) -> GrillSession | None:
+    """Next owner round for the hub. Answered items leave the active list; a finished round opens the queue."""
+    accumulated = {**session.answers, **applied_answers}
+    answered_ids = set(accumulated)
+    active_complete = bool(session.questions) and all(question.id in answered_ids for question in session.questions)
+    if active_complete and session.queued_questions:
+        followup = session.model_copy(update={
+            "status": "pending",
+            "resolved_questions": [*session.resolved_questions, *session.questions],
+            "questions": session.queued_questions[:MAX_OWNER_QUESTIONS],
+            "queued_questions": session.queued_questions[MAX_OWNER_QUESTIONS:],
+            "answers": accumulated,
+        })
+    else:
+        answered_active = [question for question in session.questions if question.id in answered_ids]
+        unanswered_active = [question for question in session.questions if question.id not in answered_ids]
+        still_open = any(question.id not in answered_ids for question in session.all_questions)
+        followup = session.model_copy(update={
+            "status": "pending" if still_open else "refined",
+            "resolved_questions": [*session.resolved_questions, *answered_active],
+            "questions": unanswered_active,
+            "answers": accumulated,
+        })
+    if any(question.id not in answered_ids for question in followup.all_questions):
+        return followup
+    return None
 
 
 def _write_grill_sessions(store_path: Path, sessions: dict[str, GrillSession]) -> None:
@@ -197,8 +225,17 @@ class DemandsService:
         session: GrillSession | None = None,
     ) -> GrillRefinementResult:
         """Apply answers from a grill session and update the persisted ticket."""
+        ticket = self.get_ticket(ticket_id)
+        if not ticket:
+            raise KeyError(f"Ticket '{ticket_id}' not found")
         result, _record = self.settle_grill(ticket_id, answers, session=session)
-        return result
+        followup = _followup_session(session, result.applied_answers) if session is not None else result.continued_session
+        pending = followup is not None
+        return result.model_copy(update={
+            "status": "waiting_human" if pending else "completed",
+            "ready_for_spec": not pending,
+            "next_session": followup,
+        })
 
 
 def build_default_demands_service(repository_root: Path | str | None = None) -> DemandsService:

@@ -655,7 +655,7 @@ async function submitGrillModalAnswers() {
     const res = await hubNetFetch(`/api/demands/tickets/${encodeURIComponent(ticketId)}/grill/submit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: jsonStringify({ answers: answers }),
+      body: jsonStringify({ answers: answers, session: currentGrillSession }),
     });
 
     if (!res.ok) {
@@ -669,6 +669,13 @@ async function submitGrillModalAnswers() {
       currentGrillSession = next;
       renderGrillModalSession(next);
       showToast("Rodada registrada. Ainda ha decisoes materiais pendentes.", "info");
+      return;
+    }
+
+    if (result.status === "waiting_human" && result.next_session) {
+      currentGrillSession = result.next_session;
+      renderGrillModalSession(result.next_session);
+      showToast(`Respostas salvas. Ainda há decisões materiais pendentes para ${ticketId}.`, "info");
       return;
     }
     showToast(`Ticket ${result.ticket_id} refinado com sucesso! (${result.summary_of_changes?.length || 0} alterações)`, "success");

@@ -178,7 +178,7 @@ se for o caso, quais fontes estão indisponíveis nessa leitura.
 ## Outros endpoints no mesmo arquivo (fora do escopo da prova da V0)
 
 `hub/backend/api.py` e `hub/backend/service_line.py` também hospedam endpoints sem relação com
-esta prova; esta nota só evita que uma mudança neles pareça não documentada. `GET /line/fleet-policy`
+esta prova; esta nota só evita que uma mudança neles pareça não documentada. `POST /api/demands/tickets/{id}/grill/submit` exige a sessão completa do Grill (o corpo sem `session`, ou com sessão de outro ticket, responde 422); o contrato do Grill está em `docs/manual/grill.md`. `GET /line/fleet-policy`
 (USR-471) devolve exatamente `core.line.fleet_policy.effective_policy_snapshot()` — ver
 `docs/manual/frota.md` e `docs/manual/roteamento.md` para o contrato completo (elegibilidade de
 host, auditoria de modelo e o recibo único `core.line.operational_context`).

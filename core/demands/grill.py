@@ -433,9 +433,8 @@ class DemandGrillEngine:
 
         # Keep the ticket pending until every material item in the full queue has
         # an explicit response. Recommendations are context, never consent.
-        has_pending = bool(session and any(
-            q.id not in effective_answers for q in session.all_questions
-        ))
+        answered_ids = set(session.answers if session else ()) | set(effective_answers)
+        has_pending = bool(session and any(q.id not in answered_ids for q in session.all_questions))
         updated_tags = [t for t in ticket.tags if t != "grill-completed"]
         if has_pending:
             if "grill-pending" not in updated_tags:

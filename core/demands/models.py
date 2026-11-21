@@ -179,6 +179,7 @@ class GrillAnswersPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     answers: dict[str, str] = Field(..., description="Mapping of question_id to chosen option label or custom text")
+    session: GrillSession = Field(..., description="Full session state, including queued material questions")
 
 
 class GrillRefinementResult(BaseModel):
@@ -195,3 +196,7 @@ class GrillRefinementResult(BaseModel):
         default=None,
         description="Next owner round when material questions remain unanswered",
     )
+
+    status: str = Field(default="completed", description="waiting_human while material questions remain")
+    ready_for_spec: bool = True
+    next_session: GrillSession | None = Field(default=None, description="Updated session or next owner round when still pending")

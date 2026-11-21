@@ -392,12 +392,6 @@ function renderGrillQuestions(session) {
         <div class="flex items-center gap-2">
           <button 
             type="button" 
-            onclick="autoSelectRecommendedGrillOptions()"
-            class="px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:text-white hover:border-slate-600 text-xs transition-colors">
-            ✨ Auto-adotar Recomendadas
-          </button>
-          <button 
-            type="button" 
             onclick="closeGrillModal()"
             class="px-3 py-1.5 rounded-xl text-slate-400 hover:text-white text-xs transition-colors">
             Cancelar
@@ -415,23 +409,6 @@ function renderGrillQuestions(session) {
       </div>
     </div>
   `;
-}
-
-function autoSelectRecommendedGrillOptions() {
-  const session = interventionsState.activeGrillSession;
-  if (!session) return;
-  (session.questions || []).forEach((q) => {
-    const radios = document.getElementsByName(`grill_q_${q.id}`);
-    const rec = (q.options || []).find((o) => o.is_recommended);
-    if (rec && radios) {
-      for (const r of radios) {
-        if (r.value === rec.label) {
-          r.checked = true;
-          break;
-        }
-      }
-    }
-  });
 }
 
 async function submitGrillModalAnswers(ticketId) {
@@ -483,6 +460,7 @@ async function submitGrillModalAnswers(ticketId) {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
         answers: answers,
+        session: session,
       }),
     });
 
@@ -504,6 +482,7 @@ async function submitGrillModalAnswers(ticketId) {
             },
             body: JSON.stringify({
               answers: answers,
+              session: session,
             }),
           });
         }
@@ -523,6 +502,12 @@ async function submitGrillModalAnswers(ticketId) {
       if (typeof showToast === "function") {
         showToast("Rodada registrada. Ainda ha decisoes materiais pendentes.", "info");
       }
+      return;
+    }
+
+    if (result.status === "waiting_human" && result.next_session) {
+      interventionsState.activeGrillSession = result.next_session;
+      renderGrillQuestions(result.next_session);
       return;
     }
     if (typeof showToast === "function") {
@@ -870,7 +855,6 @@ window.renderOwnerActionsSection = renderOwnerActionsSection;
 window.openGrillModal = openGrillModal;
 window.closeGrillModal = closeGrillModal;
 window.loadPriorityInterventions = loadPriorityInterventions;
-window.autoSelectRecommendedGrillOptions = autoSelectRecommendedGrillOptions;
 window.submitGrillModalAnswers = submitGrillModalAnswers;
 
 // ---------------------------------------------------------------------------
