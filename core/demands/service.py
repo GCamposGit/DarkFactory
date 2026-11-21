@@ -225,6 +225,8 @@ class DemandsService:
         session: GrillSession | None = None,
     ) -> GrillRefinementResult:
         """Apply answers from a grill session and update the persisted ticket."""
+        if session is not None and session.ticket_id != ticket_id:
+            raise ValueError("Grill session ticket_id does not match request ticket_id")
         ticket = self.get_ticket(ticket_id)
         if not ticket:
             raise KeyError(f"Ticket '{ticket_id}' not found")
