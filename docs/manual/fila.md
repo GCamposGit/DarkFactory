@@ -239,6 +239,11 @@ O grill da frota e local (`run_ticket.py`); a resposta chega por `/grill` ou pel
 sugestao: o radio nao vem marcado. Enviar sem escolha deixa a pergunta pendente e, se ainda houver
 rodada, o submit devolve `continued_session` com o modal aberto.
 
+No DarkHub, o modal envia somente as respostas que o owner selecionou explicitamente.
+Respostas parciais mantem as demais decisoes materiais pendentes para a rodada seguinte;
+silencio ou fechamento do modal nao aceita alternativas automaticamente. Clientes antigos
+podem continuar enviando `auto_accept_unanswered`, mas esse campo e ignorado pela API.
+
 
 ### Fonte unica de OAs no DarkHub
 
