@@ -87,6 +87,7 @@ Placar em 29/11/2026: `5/5`, `criterion_met=True` (PH-04, PH-03 e PH-05 pelo cha
 ## Portões técnicos de hoje
 - `main` verde no CI (Linux em todo PR; Windows em `main` e à noite).
 - PR: testes afetados, contratos de camada (`lint-imports`), ratchet de complexidade e docs-sync do manual.
+- G1 mantém o run em `WAITING_HUMAN` enquanto houver decisão material sem resposta explícita, inclusive após o prazo. O Grill apresenta até três perguntas por rodada e preserva as pendentes para as próximas rodadas.
 - Um lock canônico preexistente é aberto para leitura e travado sem alterar seus metadados. Se a ACL impedir essa leitura, a criação exclusiva de um lock ausente ou a gravação do sidecar de metadados, o harness usa um estado degradado por identidade: primeiro junto ao diretório configurado e, se essa árvore também não permitir o lock, em `%TEMP%`; o registro do gate informa o diretório efetivamente usado.
 - No escopo PR, a coleta dos testes afetados tem prazo `min(prazo_restante, 600, 120 + 10 * arquivos_selecionados)`; timeout de coleta é reportado como `[STEP_TIMEOUT] affected tests phase=collection` para que o dispatcher retenha a causa observada no log.
 - Canário diário da frota (`core/line/fleet_canary.py`, desde 29/11/2026) passando: ticket fixo no `pilot-hello` pelo caminho real da frota, com alerta ao owner se não concluir em 8 h; o canário da nuvem foi aposentado: o canário da frota é a única prova de entrega e alimenta o streak do Hub e do critério V2.
