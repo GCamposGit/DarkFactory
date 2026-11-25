@@ -36,6 +36,8 @@ Demanda do owner nasce com a tag `channel:<telegram|hub|chat>` (Hub em `create_d
 
 A leitura de `.factory/projects.json` continua aceitando um descritor legado sem `commands.validate`, para permitir recuperação de registros já existentes. Novos registros e atualizações por `ProjectRegistry.register_project()` exigem ao menos um comando não vazio em `commands.validate`; sem ele, a operação falha com uma mensagem que aponta o Project Adoption Gateway (skill 07), antes de gravar o arquivo. Assim, projetos novos não chegam ao registro executável sem o contrato usado pela frota.
 
+O bootstrap aplica a mesma regra antes de consultar credenciais ou criar o remoto. Listas vazias ou compostas apenas por espaços são recusadas. Ao retomar um projeto já registrado com validação em branco, o bootstrap atualiza o contrato com os comandos válidos fornecidos ou detectados e grava o registro reparado antes de concluir.
+
 `ProjectRegistry.dispatch_eligibility(project_id)` é a validação reutilizável de despacho:
 
 - Projeto registrado com ao menos um comando não vazio em `commands.validate`: resultado `eligible=true`, sem causa e sem bloqueio.

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from core.adoption.bootstrap import BootstrapBlockedError, bootstrap_project
-from core.projects.models import ProjectCommands
+from core.adoption.bootstrap import BootstrapBlockedError, LocalBareProvider, bootstrap_project
+from core.projects.models import ProjectCommands, ProjectDescriptor
+from core.projects.registry import ProjectRegistry, declares_validation_contract
 
 
 class _Provider:
@@ -47,4 +49,58 @@ def test_bootstrap_rejects_blank_validate_before_remote_side_effects(tmp_path: P
     assert provider.credentials_checked is False
     assert provider.repository_requested is False
     assert not (tmp_path / "projects.json").exists()
+
+
+def test_bootstrap_repairs_legacy_blank_validate_on_resume(tmp_path: Path) -> None:
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    subprocess.run(
+        ["git", "init", "-b", "main", str(project_root)], check=True, capture_output=True, text=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(project_root), "config", "user.name", "Test"],
+        check=True, capture_output=True, text=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(project_root), "config", "user.email", "test@example.com"],
+        check=True, capture_output=True, text=True,
+    )
+    (project_root / "README.md").write_text("project\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "-C", str(project_root), "add", "README.md"], check=True, capture_output=True, text=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(project_root), "commit", "-m", "initial"],
+        check=True, capture_output=True, text=True,
+    )
+
+    provider = LocalBareProvider(tmp_path / "remotes")
+    remote = provider.ensure_repository("owner", "acme")
+    registry_file = tmp_path / "projects.json"
+    legacy_project = ProjectDescriptor(
+        id="acme",
+        name="Acme",
+        path=str(project_root),
+        repo_url=remote.url,
+        commands=ProjectCommands(validate=["  ", ""]),
+    )
+    registry_file.write_text(
+        json.dumps([legacy_project.model_dump(by_alias=True)]), encoding="utf-8"
+    )
+
+    result = bootstrap_project(
+        project_root,
+        project_id="acme",
+        owner="owner",
+        provider=provider,
+        registry_file=registry_file,
+        validate_commands=["python -m pytest"],
+        require_tests=False,
+    )
+
+    registered = ProjectRegistry(registry_file).get_project("acme")
+    assert registered is not None
+    assert declares_validation_contract(registered)
+    assert registered.commands.validate_cmds == ["python -m pytest"]
+    assert result.validate_commands == ("python -m pytest",)
 

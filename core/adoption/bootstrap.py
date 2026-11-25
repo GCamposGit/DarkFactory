@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from core.projects.detect import detect_commands
 from core.projects.models import ProjectCommands, ProjectDescriptor, ProjectEnvironment, ProjectKind
-from core.projects.registry import ProjectRegistry
+from core.projects.registry import ProjectRegistry, declares_validation_contract
 
 logger = logging.getLogger(__name__)
 
@@ -321,8 +321,10 @@ def bootstrap_project(
                     project_id=project_id,
                 )
             reused.append("registry")
-            if existing.commands.validate_cmds:
-                commands = list(existing.commands.validate_cmds)
+            if declares_validation_contract(existing):
+                commands = [
+                    command for command in existing.commands.validate_cmds if command.strip()
+                ]
             else:
                 existing.commands = wanted.commands
                 registry.register_project(existing)

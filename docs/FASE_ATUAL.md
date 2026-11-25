@@ -15,6 +15,7 @@ Sessões de coordenação podem iniciar pelo pedido **“assuma a fábrica”** 
 
 ## Política de dados entre hosts
 - `.factory/config/data_policies.json` é a referência compartilhada e versionada do projeto. Uma política legada divergente em `.factory/enterprise/configs.json` é tratada como override local e gera diagnóstico estruturado `data_policy_host_divergence`; quando ela remove todas as rotas, a admissão retorna `route_wait` com `policy_cause` contendo a fonte efetiva e o diagnóstico com ambos os caminhos. Testes usam raízes temporárias e verificam por cenário que toda a árvore `.factory/enterprise` do checkout permanece inalterada.
+- O registro executável exige pelo menos um comando não vazio em `commands.validate` para novos projetos; registros legados continuam legíveis e a elegibilidade de despacho aponta os incompletos ao Project Adoption Gateway. O bootstrap valida antes dos efeitos remotos e repara registros legados em branco durante a retomada, para que a frota não descubra a lacuna depois de admitir o projeto.
 
 ## Ambiente e máquinas
 - Recuperação em vigor: testes remotos vão para o Desktop saudável (`100.78.181.90:8080`); Grokbox indisponível fica excluído. `DARKFAC_FLEET_RESUME_ONLY=1` mantém retomadas sem novos BUILDs até a saída estabilizar. A exclusão do Desktop descrita abaixo, por outra carga, não é esta recuperação.
