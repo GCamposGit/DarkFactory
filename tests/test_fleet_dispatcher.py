@@ -100,6 +100,75 @@ def test_selection_filters():
     assert sk["USR-02"].startswith("tag:") and sk["USR-04"] == "dependencia_aberta" and sk["USR-07"] == "em_voo"
 
 
+def test_invalid_project_is_aggregated_deduplicated_and_released_after_registry_fix(tmp_path, caplog):
+    import json
+
+    from core.projects.models import ProjectCommands, ProjectDescriptor
+    from core.projects.registry import ProjectRegistry
+
+    bad = ProjectDescriptor(id="bad-project", name="Sem validação")
+    valid = ProjectDescriptor(
+        id="valid-project", name="Com validação", commands=ProjectCommands(validate=["python -m pytest"]),
+    )
+    registry_path = tmp_path / "projects.json"
+    registry_path.write_text(json.dumps([
+        bad.model_dump(by_alias=True), valid.model_dump(by_alias=True),
+    ]), encoding="utf-8")
+    demands = [
+        {**_d("BAD-01"), "project_id": "bad-project"},
+        {**_d("BAD-02"), "project_id": "bad-project"},
+        {**_d("VAL-01"), "project_id": "valid-project"},
+    ]
+
+    def dispatcher(state_path):
+        env = Env(tmp_path, demands)
+        env.d.config.state_path = state_path
+        env.d.last_cycle = env.d._previous_cycle()
+        env.d.project_registry_factory = lambda: ProjectRegistry(projects_file=registry_path)
+        return env
+
+    state_path = tmp_path / "fleet-state.json"
+    first = dispatcher(state_path)
+    cycle1 = first.d.run_cycle()
+
+    assert cycle1["skipped"]["BAD-01"] == "project_validate_missing"
+    assert cycle1["skipped"]["BAD-02"] == "project_validate_missing"
+    assert cycle1["project_contract_blocks"] == {
+        "bad-project": {
+            "project_id": "bad-project",
+            "eligible": False,
+            "cause": "project_validate_missing",
+            "message": cycle1["project_contract_blocks"]["bad-project"]["message"],
+            "tickets": ["BAD-01", "BAD-02"],
+        },
+    }
+    assert "Project Adoption Gateway" in cycle1["project_contract_blocks"]["bad-project"]["message"]
+    assert first.launched == [("VAL-01", "notebook")]
+    assert caplog.text.count('dispatcher bloqueou projeto sem contrato') == 1
+
+    # A new dispatcher restores the deduplication key from persisted state.
+    caplog.clear()
+    second = dispatcher(state_path)
+    cycle2 = second.d.run_cycle()
+    assert cycle2["skipped"]["BAD-01"] == "project_validate_missing"
+    assert cycle2["skipped"]["BAD-02"] == "project_validate_missing"
+    assert caplog.text.count('dispatcher bloqueou projeto sem contrato') == 0
+    assert all(ticket != "BAD-01" and ticket != "BAD-02" for ticket, _ in second.launched)
+
+    # Reloading the registry each cycle makes a repaired project eligible at once.
+    repaired = ProjectDescriptor(
+        id="bad-project", name="Sem validação", commands=ProjectCommands(validate=["python -m pytest"]),
+    )
+    registry_path.write_text(json.dumps([
+        repaired.model_dump(by_alias=True), valid.model_dump(by_alias=True),
+    ]), encoding="utf-8")
+    third = dispatcher(state_path)
+    cycle3 = third.d.run_cycle()
+    assert "bad-project" not in cycle3["project_contract_blocks"]
+    assert "BAD-01" not in cycle3["skipped"]
+    assert any(ticket == "BAD-01" for ticket, _ in third.launched)
+
+
 def test_selection_orders_eligible_tickets_by_priority_then_stable_creation_and_id():
     demands = [
         {**_d("USR-04"), "priority": 2, "created_at": "2026-01-01"},

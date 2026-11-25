@@ -1,4 +1,4 @@
-<!-- covers: core/git/app_token.py, core/infra/node_sync.py, scripts/sync_usage_to_cloud.py, scripts/snapshot_queue.py, core/owner_actions/*.py, hub/backend/service*.py, hub/backend/api.py, hub/backend/main.py, hub/backend/models.py, hub/frontend/interventions.js, core/orchestrator/adapters/control_postgres.py, core/ops/briefing.py, deploy/dokploy/docker-compose.hub.yml, .env.example, core/demands/queue_store.py, core/demands/store.py -->
+<!-- covers: core/git/app_token.py, core/infra/node_sync.py, scripts/sync_usage_to_cloud.py, scripts/snapshot_queue.py, core/owner_actions/*.py, hub/backend/service*.py, hub/backend/api.py, hub/backend/main.py, hub/backend/models.py, hub/frontend/interventions.js, core/orchestrator/adapters/control_postgres.py, core/ops/briefing.py, deploy/dokploy/docker-compose.hub.yml, .env.example, core/demands/queue_store.py, core/demands/store.py, core/projects/registry.py -->
 # Fila de tickets (USR-343)
 
 Na fila de etapas, `not_before` define quando uma nova tentativa volta a disputar a capacidade da
@@ -32,6 +32,17 @@ O comando grava o ticket (status `planned`) no control store e termina. Não cri
 
 Demanda do owner nasce com a tag `channel:<telegram|hub|chat>` (Hub em `create_demand_ticket`, Telegram no `/demand`, intake autonomo pelo canal do comando); a prova da V0 so conta tickets com ela. Ticket da propria fabrica nao recebe a tag, nem os marcos filhos de uma demanda dividida.
 
+## Elegibilidade de despacho do projeto (USR-568)
+
+A leitura de `.factory/projects.json` continua aceitando um descritor legado sem `commands.validate` e sem ticket despachável (`status` `planned`). Esse descritor permanece em `ProjectRegistry`.
+
+`ProjectRegistry.dispatch_eligibility(project_id)` é a validação reutilizável de despacho:
+
+- Projeto registrado com ao menos um comando não vazio em `commands.validate`: resultado `eligible=true`, sem causa e sem bloqueio.
+- Projeto registrado sem esse contrato: erro estruturado `cause=project_validate_missing`. A `message` cita o Project Adoption Gateway (skill 07) e pede o comando de validação no onboarding.
+- Projeto ausente do registro: `cause=project_not_registered`. A causa é outra e a mensagem não cita o gateway.
+
+`ProjectRegistry.dispatch_contract(tickets)` aplica a mesma decisão só aos projetos que têm ticket `planned`. Cada projeto entra uma vez. Ticket concluído, cancelado ou em outro status não gera recusa. Projeto com contrato de validação e ticket `planned` não entra na lista.
 ## Leitura
 
 `core.demands.store.DemandsStore` (usado pelo despachante, Hub e `/tickets`) lê o control store
