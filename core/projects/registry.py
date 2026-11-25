@@ -155,7 +155,15 @@ class ProjectRegistry:
         return self._projects.get(project_id)
 
     def register_project(self, project: ProjectDescriptor) -> None:
-        """Register or update a managed project and save."""
+        """Register or update an executable project and save.
+
+        Legacy descriptors remain readable through ``_load`` so existing
+        registries can be repaired in place. New registrations must declare
+        at least one validation command, which prevents creating a project
+        that the fleet would refuse as soon as it receives a planned ticket.
+        """
+        if not declares_validation_contract(project):
+            raise ValueError(_missing_validate(project.id).message)
         self._projects[project.id] = project
         self.save()
 

@@ -34,7 +34,7 @@ Demanda do owner nasce com a tag `channel:<telegram|hub|chat>` (Hub em `create_d
 
 ## Elegibilidade de despacho do projeto (USR-568)
 
-A leitura de `.factory/projects.json` continua aceitando um descritor legado sem `commands.validate` e sem ticket despachável (`status` `planned`). Esse descritor permanece em `ProjectRegistry`.
+A leitura de `.factory/projects.json` continua aceitando um descritor legado sem `commands.validate`, para permitir recuperação de registros já existentes. Novos registros e atualizações por `ProjectRegistry.register_project()` exigem ao menos um comando não vazio em `commands.validate`; sem ele, a operação falha com uma mensagem que aponta o Project Adoption Gateway (skill 07), antes de gravar o arquivo. Assim, projetos novos não chegam ao registro executável sem o contrato usado pela frota.
 
 `ProjectRegistry.dispatch_eligibility(project_id)` é a validação reutilizável de despacho:
 

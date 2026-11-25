@@ -18,7 +18,17 @@ from core.roadmap.models import DeliveryStatus
 def _registry(tmp_path: Path, *projects: ProjectDescriptor) -> ProjectRegistry:
     registry = ProjectRegistry(projects_file=tmp_path / "projects.json")
     for project in projects:
-        registry.register_project(project)
+        # Seed legacy/malformed registry rows from disk; register_project is
+        # intentionally stricter for all new or updated entries.
+        if any(command.strip() for command in project.commands.validate_cmds):
+            registry.register_project(project)
+        else:
+            rows = []
+            if registry.projects_file.is_file():
+                rows = json.loads(registry.projects_file.read_text(encoding="utf-8"))
+            rows.append(project.model_dump(by_alias=True))
+            registry.projects_file.write_text(json.dumps(rows), encoding="utf-8")
+            registry = ProjectRegistry(projects_file=registry.projects_file)
     return registry
 
 
@@ -57,6 +67,40 @@ def test_project_without_validate_is_a_structured_gateway_error(tmp_path: Path) 
     assert payload["cause"] == CAUSE_PROJECT_VALIDATE_MISSING
     assert payload["project_id"] == "acme"
     assert payload["eligible"] is False
+
+
+def test_register_project_without_validate_fails_before_persisting(tmp_path: Path) -> None:
+    invalid_projects = [
+        ProjectDescriptor(id="acme", name="Acme"),
+        ProjectDescriptor(id="acme", name="Acme", commands=ProjectCommands(validate=["  ", ""])),
+    ]
+    for index, project in enumerate(invalid_projects):
+        path = tmp_path / f"projects-{index}.json"
+        registry = ProjectRegistry(projects_file=path)
+
+        try:
+            registry.register_project(project)
+        except ValueError as exc:
+            message = str(exc)
+        else:
+            raise AssertionError("project registration without commands.validate must fail")
+
+        assert "Project Adoption Gateway" in message
+        assert "commands.validate" in message
+        assert registry.get_project("acme") is None
+        assert not path.exists()
+
+
+def test_register_project_with_validate_persists_public_validate_key(tmp_path: Path) -> None:
+    path = tmp_path / "projects.json"
+    registry = ProjectRegistry(projects_file=path)
+    registry.register_project(ProjectDescriptor(
+        id="acme", name="Acme", commands=ProjectCommands(validate=["python -m pytest"]),
+    ))
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    item = next(project for project in data if project["id"] == "acme")
+    assert item["commands"]["validate"] == ["python -m pytest"]
 
 
 def test_blank_validate_commands_do_not_satisfy_the_contract(tmp_path: Path) -> None:

@@ -613,7 +613,7 @@ def test_previous_attempt_run_ids_is_fail_safe(store) -> None:
 
 
 def test_submit_ticket_with_allow_registered_projects(store, demands, tmp_path: Path) -> None:
-    from core.projects.models import ProjectDescriptor, ProjectKind
+    from core.projects.models import ProjectCommands, ProjectDescriptor, ProjectKind
     from core.projects.registry import ProjectRegistry
 
     reg_file = tmp_path / "projects.json"
@@ -625,6 +625,7 @@ def test_submit_ticket_with_allow_registered_projects(store, demands, tmp_path: 
             path=str(tmp_path / "ext"),
             kind=ProjectKind.CLIENT_PORTFOLIO,
             prefix="EXT",
+            commands=ProjectCommands(validate=["python -m pytest"]),
         )
     )
 

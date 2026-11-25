@@ -27,7 +27,7 @@ from core.line.context_retention import (
     sweep_recovery_contexts,
 )
 from core.paths import state_root
-from core.projects.models import ProjectDescriptor
+from core.projects.models import ProjectCommands, ProjectDescriptor
 
 NOW = datetime(2026, 10, 11, 12, 0, tzinfo=UTC).timestamp()
 _TERMINAL = {"completed", "failed", "cancelled", "succeeded"}
@@ -119,6 +119,7 @@ def _project(base: Path, project_id: str = "sample") -> ProjectDescriptor:
     _git(["push", "origin", "main"], seed)
     return ProjectDescriptor(
         id=project_id, name=project_id.title(), repo_url=str(origin), default_branch="main",
+        commands=ProjectCommands(validate=["python -m pytest"]),
     )
 
 
@@ -676,7 +677,10 @@ def test_cloud_worker_sweeps_contexts_every_interval_and_protects_active_runs(
 
     _registry_with(
         monkeypatch, tmp_path,
-        ProjectDescriptor(id="sample", name="Sample", repo_url="https://example.invalid/o/r.git"),
+        ProjectDescriptor(
+            id="sample", name="Sample", repo_url="https://example.invalid/o/r.git",
+            commands=ProjectCommands(validate=["python -m pytest"]),
+        ),
     )
     calls: list[dict[str, Any]] = []
 
