@@ -492,7 +492,7 @@ def test_holder_scan_is_lazy_and_snapshot_scans_each_process_once(
         info = {"pid": 7, "name": "editor"}
 
         def cwd(self) -> str:
-            return str(tmp_path)
+            return str(tmp_path / "src")
 
         def open_files(self) -> list[SimpleNamespace]:
             calls.append(1)
@@ -506,6 +506,7 @@ def test_holder_scan_is_lazy_and_snapshot_scans_each_process_once(
     )
     monkeypatch.setitem(sys.modules, "psutil", fake)
     (tmp_path / ".git").mkdir()
+    (tmp_path / "src").mkdir()
     probe = ticket_workspace.snapshot_holder_probe()
     for index in range(5):
         assert probe(tmp_path / f"wt{index}") == ()

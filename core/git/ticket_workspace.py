@@ -1956,8 +1956,10 @@ def probe_worktree_holders(
 def snapshot_holder_probe() -> HolderProbe:
     """A :func:`probe_worktree_holders` that memoizes per-process cwd and open files.
 
-    For classifying many worktrees in one pass: the slow ``open_files()`` scan runs at
-    most once per process. Never use it for the final pre-delete check.
+    For sweeping many worktrees in one pass: each invocation still enumerates current
+    processes, while the expensive per-process cwd and ``open_files()`` metadata is
+    collected at most once per process. Sharing this probe with cleanup avoids repeating
+    those metadata syscalls for every worktree removed in the same sweep.
     """
     cache: dict[int, dict[str, Any]] = {}
     return lambda path: probe_worktree_holders(path, _cache=cache)

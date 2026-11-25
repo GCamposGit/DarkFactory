@@ -90,7 +90,9 @@ def sweep_orphan_worktrees(
         summary.record("errors", main_root, "worktree_inventory_empty", "Git returned no registered worktrees")
         return summary
 
-    # One process scan for classification; cleanup() re-probes live before each delete.
+    # Share one per-sweep process metadata cache with cleanup. Each cleanup still
+    # invokes the probe immediately before destructive operations, but cwd/open-file
+    # metadata is collected at most once per process across classification/removal.
     classify_probe = holder_probe if holder_probe is not None else ticket_workspace.snapshot_holder_probe()
     for index, entry in enumerate(entries):
         _process_sweep_entry(
@@ -100,7 +102,7 @@ def sweep_orphan_worktrees(
             main_root=main_root,
             moment=moment,
             runner=runner,
-            holder_probe=holder_probe,
+            holder_probe=classify_probe,
             classify_probe=classify_probe,
             queue_lookup=queue_lookup,
             statuses=statuses,

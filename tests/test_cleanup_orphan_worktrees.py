@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Event, Thread
@@ -88,6 +89,40 @@ def test_sweep_delegates_removal_and_repeated_sweeps_are_idempotent(
     assert calls == [path]
     assert not path.exists()
     assert second.removed == 0
+
+
+def test_sweep_reuses_process_metadata_across_classification_and_removal(
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = _workspace(repo.local, "USR-611")
+    second = _workspace(repo.local, "USR-612")
+    calls: list[int] = []
+
+    class _Proc:
+        pid = 7
+        info = {"pid": 7, "name": "editor", "cwd": str(repo.local / ".git")}
+
+        def open_files(self) -> list[SimpleNamespace]:
+            calls.append(1)
+            return []
+
+    fake_psutil = SimpleNamespace(
+        process_iter=lambda _attrs: [_Proc()],
+        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
+        ZombieProcess=type("ZombieProcess", (Exception,), {}),
+        AccessDenied=type("AccessDenied", (Exception,), {}),
+    )
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
+
+    summary = sweep.sweep_orphan_worktrees(
+        repo.local,
+        now=BORN + timedelta(hours=49),
+        statuses={"USR-611": "completed", "USR-612": "cancelled"},
+    )
+
+    assert summary.removed == 2 and summary.errors == summary.blocked == 0
+    assert not first.exists() and not second.exists()
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("age", [timedelta(hours=48), timedelta(hours=48) - timedelta(seconds=1)])
