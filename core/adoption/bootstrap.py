@@ -255,9 +255,17 @@ def bootstrap_project(
             raise BootstrapBlockedError("missing_tests", "project has no tests; refusing to register as executable")
         if not validate_commands and project_commands is not None and project_commands.validate_cmds:
             validate_commands = list(project_commands.validate_cmds)
-        commands = list(validate_commands) if validate_commands else list(detect_commands(root).validate_cmds)
+        detected_commands = (
+            list(validate_commands)
+            if validate_commands
+            else list(detect_commands(root).validate_cmds)
+        )
+        commands = [command for command in detected_commands if command.strip()]
         if not commands:
-            raise BootstrapBlockedError("missing_validate_commands", "no commands.validate could be determined")
+            raise BootstrapBlockedError(
+                "missing_validate_commands",
+                "no non-blank commands.validate could be determined; run the Project Adoption Gateway (skill 07)",
+            )
         provider.check_credentials()
         done("preflight")
 
