@@ -801,15 +801,17 @@ def _reset_ignorable_changes(
     Generated ledgers are reset as-is; anything else only after a verified archive
     (``archive_root`` given). Registration, lock and live-holder checks run first.
     """
-    issue = _cleanup_safety_issue(path, main_root, runner, holder_probe, ignore_changes=True)
-    if issue:
-        return issue
     status = runner(["status", "--porcelain=v1", "-z", "--untracked-files=all"], path)
     if status.returncode != 0:
         return _CleanupSafetyIssue("error", "git_status_error", "could not inspect worktree changes; preserved")
     changes = _status_paths(status.stdout or "")
     if not changes:
         return None
+    # A clean tree has no reset/archive operation to protect. Its live holder
+    # check happens in the cleanup loop immediately before worktree removal.
+    issue = _cleanup_safety_issue(path, main_root, runner, holder_probe, ignore_changes=True)
+    if issue:
+        return issue
     real = [item for item in changes if not _is_generated_ledger(item)]
     if real:
         if archive_root is None:
@@ -1034,13 +1036,17 @@ def _cleanup_outside(
 
     attempts = max(1, retries)
     for attempt in range(1, attempts + 1):
-        issue = _cleanup_safety_issue(path, main_root, runner, inspect_holders, discardable)
-        if issue:
-            result.removed, result.method, result.attempts = False, "preserved", attempt - 1
-            result.outcome, result.reason = issue.outcome, issue.reason
-            result.detail = f"{path} {issue.detail}"
-            logger.warning(result.detail)
-            return result
+        # When there are no generated files to restore, the check below is the
+        # only check needed: it runs immediately before the destructive Git call.
+        # Avoid a second full process scan with no mutation between the two checks.
+        if discardable:
+            issue = _cleanup_safety_issue(path, main_root, runner, inspect_holders, discardable)
+            if issue:
+                result.removed, result.method, result.attempts = False, "preserved", attempt - 1
+                result.outcome, result.reason = issue.outcome, issue.reason
+                result.detail = f"{path} {issue.detail}"
+                logger.warning(result.detail)
+                return result
         issue = _restore_discard_paths(path, discardable, runner)
         if issue:
             result.removed, result.method, result.attempts = False, "preserved", attempt - 1

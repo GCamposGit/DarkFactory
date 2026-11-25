@@ -91,11 +91,12 @@ def test_sweep_delegates_removal_and_repeated_sweeps_are_idempotent(
     assert second.removed == 0
 
 
-def test_sweep_reuses_process_metadata_across_classification_and_removal(
+def test_sweep_uses_live_open_file_probe_and_preserves_held_worktree(
     repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     first = _workspace(repo.local, "USR-611")
     second = _workspace(repo.local, "USR-612")
+    held_file = first / "README.md"
     calls: list[int] = []
 
     class _Proc:
@@ -104,7 +105,7 @@ def test_sweep_reuses_process_metadata_across_classification_and_removal(
 
         def open_files(self) -> list[SimpleNamespace]:
             calls.append(1)
-            return []
+            return [SimpleNamespace(path=str(held_file))]
 
     fake_psutil = SimpleNamespace(
         process_iter=lambda _attrs: [_Proc()],
@@ -120,9 +121,12 @@ def test_sweep_reuses_process_metadata_across_classification_and_removal(
         statuses={"USR-611": "completed", "USR-612": "cancelled"},
     )
 
-    assert summary.removed == 2 and summary.errors == summary.blocked == 0
-    assert not first.exists() and not second.exists()
-    assert len(calls) == 1
+    assert summary.removed == 1 and summary.blocked == 1 and summary.errors == 0
+    assert first.is_dir() and held_file.is_file() and not second.exists()
+    # Classification defers the expensive inspection. Each cleanup receives a
+    # fresh open-file result immediately before removal, so the held worktree is
+    # preserved while the unrelated worktree is removed.
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize("age", [timedelta(hours=48), timedelta(hours=48) - timedelta(seconds=1)])
