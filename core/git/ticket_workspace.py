@@ -1863,11 +1863,16 @@ def probe_worktree_holders(
     found: list[str] = []
     warned_overflow = False
     try:
-        for proc in psutil.process_iter(["pid", "name"]):
+        # psutil can fetch these inexpensive fields together. Besides avoiding one
+        # metadata syscall per process, they let us identify direct worktree users
+        # before asking the much slower open_files() API for a process-wide handle
+        # list.
+        for proc in psutil.process_iter(["pid", "name", "cwd", "exe", "cmdline"]):
             memo = _cache.setdefault(proc.pid, {}) if _cache is not None else {}
             try:
                 if "cwd" not in memo:
-                    memo["cwd"] = proc.cwd()
+                    info = getattr(proc, "info", {})
+                    memo["cwd"] = info.get("cwd") if "cwd" in info else proc.cwd()
                 cwd = memo["cwd"]
             except (psutil.NoSuchProcess, psutil.ZombieProcess):
                 continue
@@ -1876,11 +1881,27 @@ def probe_worktree_holders(
             except Exception:  # noqa: BLE001 -- an unexpected per-process error must not look like "no holder"
                 logger.warning("Could not inspect process paths for %s; preserving it", path)
                 return None
-            using_path = cwd is not None and _is_within(cwd, path)
+            info = getattr(proc, "info", {})
+            executable = info.get("exe")
+            command_line = info.get("cmdline")
+            normalized_target = _norm(path)
+            target_in_command = False
+            if command_line:
+                command_text = " ".join(command_line) if isinstance(command_line, (list, tuple)) else str(command_line)
+                target_in_command = normalized_target in os.path.normcase(command_text.replace("\\", os.sep))
+            using_path = (
+                (cwd is not None and _is_within(cwd, path))
+                or (executable is not None and _is_within(executable, path))
+                or target_in_command
+            )
+            if using_path:
+                found.append(f"{info.get('name')} (pid {info.get('pid')})")
+                continue
             process_cwd_is_related = (
                 cwd is not None
                 and repository_root is not None
-                and (_is_within(path, cwd) or _is_within(repository_root, cwd))
+                and _is_within(cwd, repository_root)
+                and _norm(cwd) != _norm(repository_root)
             )
             if not using_path and process_cwd_is_related:
                 if not memo.get("files_overflow"):
@@ -1925,7 +1946,7 @@ def probe_worktree_holders(
                         return None
                     using_path = cmdline_match
             if using_path:
-                found.append(f"{proc.info.get('name')} (pid {proc.info.get('pid')})")
+                found.append(f"{info.get('name')} (pid {info.get('pid')})")
     except Exception:  # noqa: BLE001 -- cannot prove the worktree is idle
         logger.warning("Could not inspect processes for %s; preserving it", path)
         return None

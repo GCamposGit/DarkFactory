@@ -771,8 +771,10 @@ def test_cleanup_preserves_a_worktree_opened_by_a_process_with_an_external_cwd(
 ) -> None:
     ws = create_workspace("USR-218-open-file", cwd=repo.local)
     held_file = SimpleNamespace(path=str(ws.path / "README.md"))
+    specific_cwd = repo.local / "src"
+    specific_cwd.mkdir(exist_ok=True)
     process = SimpleNamespace(
-        cwd=lambda: str(repo.local),
+        cwd=lambda: str(specific_cwd),
         open_files=lambda: [held_file],
         info={"name": "worker", "pid": 314},
     )
@@ -790,6 +792,55 @@ def test_cleanup_preserves_a_worktree_opened_by_a_process_with_an_external_cwd(
     assert result.reason == "live_process"
     assert "worker (pid 314)" in result.detail
     assert ws.path.exists()
+
+
+def test_probe_holders_uses_cheap_worktree_metadata_before_open_files(
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ws = create_workspace("USR-569-direct-holder", cwd=repo.local)
+    process = SimpleNamespace(
+        cwd=lambda: str(repo.tmp),
+        open_files=lambda: (_ for _ in ()).throw(AssertionError("direct holder must not scan open files")),
+        info={"name": "editor", "pid": 569, "cwd": str(repo.tmp), "exe": None,
+              "cmdline": ["editor", str(ws.path / "README.md")]},
+    )
+    requested: list[list[str]] = []
+
+    def process_iter(attrs: list[str]) -> list[SimpleNamespace]:
+        requested.append(attrs)
+        return [process]
+
+    fake_psutil = SimpleNamespace(
+        process_iter=process_iter,
+        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
+        ZombieProcess=type("ZombieProcess", (Exception,), {}),
+        AccessDenied=type("AccessDenied", (Exception,), {}),
+    )
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
+
+    assert ticket_workspace.probe_worktree_holders(ws.path) == ("editor (pid 569)",)
+    assert requested == [["pid", "name", "cwd", "exe", "cmdline"]]
+
+
+def test_probe_holders_skips_open_files_for_processes_at_repository_root(
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ws = create_workspace("USR-569-root-cwd", cwd=repo.local)
+    process = SimpleNamespace(
+        cwd=lambda: str(repo.local),
+        open_files=lambda: (_ for _ in ()).throw(AssertionError("root-cwd process must be filtered")),
+        info={"name": "dispatcher", "pid": 570, "cwd": str(repo.local), "exe": None,
+              "cmdline": ["python", "dispatcher.py"]},
+    )
+    fake_psutil = SimpleNamespace(
+        process_iter=lambda _attrs: [process],
+        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
+        ZombieProcess=type("ZombieProcess", (Exception,), {}),
+        AccessDenied=type("AccessDenied", (Exception,), {}),
+    )
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
+
+    assert ticket_workspace.probe_worktree_holders(ws.path) == ()
 
 
 def test_cleanup_preserves_when_process_state_cannot_be_inspected(repo: SimpleNamespace) -> None:
