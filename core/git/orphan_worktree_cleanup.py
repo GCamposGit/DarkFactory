@@ -90,6 +90,10 @@ def sweep_orphan_worktrees(
         summary.record("errors", main_root, "worktree_inventory_empty", "Git returned no registered worktrees")
         return summary
 
+    # One sweep may remove many candidates. Recheck the live process list for
+    # each removal while sharing expensive cwd/open-files metadata per process.
+    live_holder_probe = holder_probe or ticket_workspace.snapshot_holder_probe()
+
     # Classification already proves ownership, age, registration, and clean Git
     # state. Defer the process scan to cleanup, which performs the authoritative
     # live probe immediately before its destructive operation. This avoids probing
@@ -104,7 +108,7 @@ def sweep_orphan_worktrees(
             main_root=main_root,
             moment=moment,
             runner=runner,
-            holder_probe=holder_probe,
+            holder_probe=live_holder_probe,
             classify_probe=classify_probe,
             queue_lookup=queue_lookup,
             statuses=statuses,

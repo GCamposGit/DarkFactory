@@ -123,10 +123,9 @@ def test_sweep_uses_live_open_file_probe_and_preserves_held_worktree(
 
     assert summary.removed == 1 and summary.blocked == 1 and summary.errors == 0
     assert first.is_dir() and held_file.is_file() and not second.exists()
-    # Classification defers the expensive inspection. Each cleanup receives a
-    # fresh open-file result immediately before removal, so the held worktree is
-    # preserved while the unrelated worktree is removed.
-    assert len(calls) == 2
+    # Classification defers inspection until cleanup. The sweep shares process
+    # metadata across removals, so open_files is fetched once for this process.
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("age", [timedelta(hours=48), timedelta(hours=48) - timedelta(seconds=1)])
