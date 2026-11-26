@@ -873,6 +873,20 @@ def _routable_candidates(
         if stage == "development" and effective_context == "headless" and harness == "antigravity":
             logger.info("Skipping harness antigravity for stage development (headless_context)")
             continue
+        if stage == "review" and effective_context == "headless" and harness == "antigravity":
+            from core.line.agent_cli import (
+                ANTIGRAVITY_HEADLESS_REVIEW_UNSUPPORTED,
+                antigravity_headless_review_supported,
+            )
+
+            if not antigravity_headless_review_supported():
+                # The CLI returns on conversation creation. Skipping here elects the next
+                # reviewer inside this same pick, so no review round is opened.
+                logger.info(
+                    "Skipping harness antigravity for stage review (%s)",
+                    ANTIGRAVITY_HEADLESS_REVIEW_UNSUPPORTED,
+                )
+                continue
         if harness in excluded_harnesses or (harness, model) in excluded_pairs:
             logger.info("Skipping harness %s for stage %s (excluded by caller)", harness, stage)
             continue
@@ -1638,6 +1652,8 @@ def pick(
 
     `execution_context` is `interactive` for an owner-operated chat and `headless` for fleet/worker
     routing. Headless development excludes Antigravity, even if present in host capabilities.
+    Headless review also excludes it while `antigravity_headless_review_supported` is false
+    (USR-582): the CLI cannot wait for a terminal verdict, and the skip does not open a review round.
     `operating_harness` is the owner-operated harness; when None it comes from
     `DARKFAC_OPERATING_HARNESS` or autodetection. It only matters in interactive development.
 

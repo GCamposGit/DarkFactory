@@ -10,6 +10,10 @@ Design notes:
 - Subprocesses are always invoked with argument lists (never
   `shell=True`); the prompt is sent via stdin for `claude` and `codex`,
   which both support it, mirroring what a human would pipe in.
+  `grok` and `antigravity` receive the prompt in a temporary file
+  (`--prompt-file`) so a `.bat` `%*` wrapper never sees the prompt text
+  (WinError 206 past `_MAX_ARGV_CHARS`). Antigravity falls back to stdin
+  only when the file path itself would exceed that limit.
 - Binary discovery is reused from `core.harness.remote_worker` so both
   the line and the ad hoc HTTP worker agree on where each CLI lives.
 - Error classification is intentionally simple regex matching over
@@ -103,8 +107,10 @@ AgentMode = Literal["write", "read"]
 # - claude: `--permission-mode bypassPermissions` (see `build_claude_argv`).
 # - codex: `--sandbox workspace-write` or the documented bypass (`build_codex_argv`).
 # - grok: `--permission-mode auto` plus `--prompt-file`/`--cwd` (see `build_grok_write_argv`).
-# - antigravity: only one-shot conversation calls that return text; it has no reliable headless
-#   write mode on this host.
+# - antigravity: one-shot `new-conversation`. That call returns when the conversation
+#   is created, not when the model finishes, and this adapter has no status/wait verb.
+#   Headless review therefore skips it until `antigravity_verdict_wait` reports `block`
+#   or `poll`. It has no reliable headless write mode on this host.
 # - openrouter: a plain chat-completion gateway, it cannot touch the filesystem.
 HARNESS_CAPABILITIES: dict[str, frozenset[str]] = {
     "claude": frozenset({"read", "write"}),
@@ -238,10 +244,19 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"sk-ant-[A-Za-z0-9_\-]+"),
     re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}"),
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]+"),
-    re.compile(r"(?i)\b(CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY)\s*[=:]\s*\S+"),
+    re.compile(
+        r"(?i)\b(CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY"
+        r"|ANTIGRAVITY_CSRF_TOKEN)\s*[=:]\s*\S+"
+    ),
 )
 _REDACTED = "[REDACTED]"
-_ENV_SECRET_NAMES = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY")
+_ENV_SECRET_NAMES = (
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "ANTIGRAVITY_CSRF_TOKEN",
+)
 
 
 def redact_secrets(text: Optional[str]) -> str:
@@ -1006,7 +1021,7 @@ def _run_bounded(
     start = time.perf_counter()
     if scrub_env:  # USR-172: agents never inherit deploy/backup/DB/delivery credentials
         from core.line.agent_env import build_agent_env
-        env = build_agent_env(env, capabilities=capabilities)
+        env = build_agent_env(env, capabilities=capabilities, runner=process_harness)
 
     if process_harness is not None:
         from core.line.operating_harness import harness_executor_env, resolve_process_identity
@@ -1877,33 +1892,317 @@ def _run_grok(req: AgentRequest) -> AgentResult:
     return AgentResult(ok=True, text=output_text, harness="grok", model=req.model, duration_s=duration, **diag)
 
 
-# Env var the Antigravity CLI needs to reach its language server; its absence is printed on stdout (USR-230).
+# Printed by the CLI when the language server is unreachable (USR-230). The preflight below refuses
+# to spawn when the variable itself is missing; this marker still classifies a server that is down.
 _ANTIGRAVITY_LS_ENV = "ANTIGRAVITY_LS_ADDRESS"
+# cmd.exe and a `.bat` `%*` wrapper raise WinError 206 once the command line reaches this length.
+_MAX_ARGV_CHARS = 8191
+_ANTIGRAVITY_PROMPT_PREFIX = "antigravity_prompt_"
 
 
-def _run_antigravity(req: AgentRequest) -> AgentResult:
-    # Read-only: `run_agent` refuses `write` via HARNESS_CAPABILITIES before reaching this runner.
-    executable = find_antigravity_binary()
-    if not executable:
-        return AgentResult(
-            ok=False, text="Antigravity executable/agentapi not found on PATH or known install locations.",
-            harness="antigravity", model=req.model, duration_s=0.0, error_kind="not_installed",
-        )
-    tier = req.model or "flash"
-    argv = [executable, "new-conversation", f"--model={tier}", req.prompt]
+def _command_line_chars(argv: list[str]) -> int:
+    """Characters of the command line Windows builds for `argv` (quotes included)."""
+    if not argv:
+        return 0
+    return len(subprocess.list2cmdline(argv))
+
+
+def _antigravity_env_names() -> tuple[str, ...]:
+    from core.line.agent_env import RUNNER_SCOPED_ENV
+
+    return RUNNER_SCOPED_ENV["antigravity"]
+
+
+def _missing_antigravity_env() -> list[str]:
+    """Scoped names that are absent or blank. The CLI is not started when this is non-empty."""
+    missing: list[str] = []
+    for name in _antigravity_env_names():
+        if not os.environ.get(name, "").strip():
+            missing.append(name)
+    return missing
+
+
+def _antigravity_unavailable(req: AgentRequest, missing: list[str]) -> AgentResult:
+    detail = "; ".join(f"{name} is not set" for name in missing)
+    return AgentResult(
+        ok=False,
+        text=redact_secrets(f"Antigravity harness unavailable: {detail}; the call did not run."),
+        harness="antigravity",
+        model=req.model,
+        duration_s=0.0,
+        error_kind="crash",
+    )
+
+
+# `new-conversation` returns an id or a creation ack. Headless review must not treat that as a verdict.
+ANTIGRAVITY_HEADLESS_REVIEW_UNSUPPORTED = "antigravity_headless_review_unsupported"
+_ANTIGRAVITY_POLL_INTERVAL_S = 0.25
+_ANTIGRAVITY_ID_KEYS = {"id", "conversation_id", "conversationid", "thread_id", "threadid"}
+_ANTIGRAVITY_ACK_KEYS = {"status", "state", "ok", "created", "accepted", "queued"}
+_ANTIGRAVITY_BODY_KEYS = ("text", "content", "message", "response", "output")
+_ANTIGRAVITY_NONTERMINAL = frozenset({
+    "created", "queued", "pending", "accepted", "started", "running", "submitted", "in_progress",
+})
+_ANTIGRAVITY_TERMINAL = frozenset({
+    "completed", "complete", "done", "finished", "succeeded", "success",
+})
+_ANTIGRAVITY_FAILED = frozenset({"failed", "error", "cancelled", "canceled"})
+_ANTIGRAVITY_UUID = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+_ANTIGRAVITY_ID_LINE = re.compile(
+    r"(?is)^(?:conversation[_\s-]?id|thread[_\s-]?id|id)\s*[:=]\s*(\S+)\s*$"
+)
+_ANTIGRAVITY_ACK_LINE = re.compile(
+    r"(?is)^(?:new\s+)?conversation\s+(?:created|started|queued|accepted|submitted)\b"
+    r"[:\s#-]*(?P<id>\S+)?\s*$"
+)
+_ANTIGRAVITY_NON_VERDICT_LABEL = {
+    "empty": "empty output",
+    "id": "only a conversation id",
+    "ack": "only a creation acknowledgement",
+}
+
+
+def antigravity_verdict_wait(executable: Optional[str] = None) -> str:
+    """How this CLI waits for a finished conversation: ``unsupported``, ``block`` or ``poll``.
+
+    The adapter only runs ``new-conversation``. That process exits on creation, and there is
+    no status verb to poll. A host or a test that grows a real wait replaces this function.
+    ``executable`` is accepted so a future probe can look at one binary; it is unused today.
+    """
+    del executable
+    return "unsupported"
+
+
+def antigravity_headless_review_supported() -> bool:
+    """True when a headless review can block or poll until the conversation is terminal."""
+    return antigravity_verdict_wait(None) in {"block", "poll"}
+
+
+def _antigravity_clock() -> float:
+    return time.monotonic()
+
+
+def _antigravity_sleep(seconds: float) -> None:
+    if seconds > 0:
+        time.sleep(seconds)
+
+
+def _antigravity_json_object(text: str) -> Optional[dict[str, Any]]:
+    if not text.startswith("{"):
+        return None
     try:
-        res = _run_bounded(
-            argv,
-            cwd=req.cwd,
-            timeout_s=req.timeout_s,
-            capabilities=tuple(req.capabilities),
-            process_harness=req.harness,
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _antigravity_status(payload: dict[str, Any]) -> str:
+    raw = payload.get("status", payload.get("state", ""))
+    return str(raw or "").strip().lower()
+
+
+def _antigravity_string_body(payload: dict[str, Any]) -> str:
+    folded = {key.lower(): value for key, value in payload.items()}
+    for key in _ANTIGRAVITY_BODY_KEYS:
+        value = folded.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def antigravity_conversation_id(raw: str) -> Optional[str]:
+    """Id carried by an ack, or None when the output is not an envelope."""
+    stripped = (raw or "").strip()
+    if _ANTIGRAVITY_UUID.fullmatch(stripped):
+        return stripped
+    id_line = _ANTIGRAVITY_ID_LINE.fullmatch(stripped)
+    if id_line:
+        return id_line.group(1)
+    ack_line = _ANTIGRAVITY_ACK_LINE.fullmatch(stripped)
+    if ack_line and ack_line.group("id"):
+        return ack_line.group("id").strip(".,;")
+    payload = _antigravity_json_object(stripped)
+    if payload is None:
+        return None
+    for key, value in payload.items():
+        if key.lower() in _ANTIGRAVITY_ID_KEYS and isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def antigravity_terminal_text(raw: str) -> Optional[str]:
+    """Final conversation text. None for empty output, an id, or a creation ack.
+
+    A JSON review document (for example a ``verdict`` object) is returned whole.
+    A status envelope returns its body only when the status is already terminal.
+    Partial text attached to ``running`` or ``created`` is not a verdict.
+    """
+    stripped = (raw or "").strip()
+    if not stripped:
+        return None
+    if _ANTIGRAVITY_UUID.fullmatch(stripped) or _ANTIGRAVITY_ID_LINE.fullmatch(stripped):
+        return None
+    if _ANTIGRAVITY_ACK_LINE.fullmatch(stripped):
+        return None
+    payload = _antigravity_json_object(stripped)
+    if payload is None:
+        return stripped
+    status = _antigravity_status(payload)
+    body = _antigravity_string_body(payload)
+    if status in _ANTIGRAVITY_NONTERMINAL or status in _ANTIGRAVITY_FAILED:
+        return None
+    if status in _ANTIGRAVITY_TERMINAL:
+        return body or None
+    meaningful = {key.lower() for key in payload}
+    if meaningful <= (_ANTIGRAVITY_ID_KEYS | _ANTIGRAVITY_ACK_KEYS):
+        return None
+    if body and meaningful <= (_ANTIGRAVITY_ID_KEYS | _ANTIGRAVITY_ACK_KEYS | set(_ANTIGRAVITY_BODY_KEYS)):
+        return body
+    return stripped
+
+
+def _antigravity_non_verdict_kind(raw: str) -> str:
+    stripped = (raw or "").strip()
+    if not stripped:
+        return "empty"
+    if _ANTIGRAVITY_UUID.fullmatch(stripped) or _ANTIGRAVITY_ID_LINE.fullmatch(stripped):
+        return "id"
+    payload = _antigravity_json_object(stripped)
+    if payload is not None:
+        if _antigravity_status(payload) in _ANTIGRAVITY_NONTERMINAL:
+            return "ack"
+        if {key.lower() for key in payload} <= _ANTIGRAVITY_ID_KEYS:
+            return "id"
+    return "ack"
+
+
+def _antigravity_non_verdict_result(
+    req: AgentRequest,
+    tier: str,
+    raw: str,
+    duration: float,
+    diag: dict[str, Any],
+) -> AgentResult:
+    kind = _antigravity_non_verdict_kind(raw)
+    label = _ANTIGRAVITY_NON_VERDICT_LABEL[kind]
+    detail = (
+        f"{ANTIGRAVITY_HEADLESS_REVIEW_UNSUPPORTED}: Antigravity returned {label} "
+        "and no final conversation text. This CLI does not wait for a terminal verdict, "
+        "so the output is not a review result."
+    )
+    snippet = redact_secrets(raw).strip()
+    if snippet:
+        detail = f"{detail} Output: {snippet[:500]}"
+    return AgentResult(
+        ok=False, text=detail, harness="antigravity", model=tier, duration_s=duration,
+        error_kind="harness_infra_error", **diag,
+    )
+
+
+def _antigravity_poll_once(
+    executable: str,
+    conversation_id: str,
+    *,
+    cwd: Path,
+    timeout_s: float,
+    capabilities: tuple[str, ...],
+    process_harness: str,
+) -> tuple[str, str]:
+    """One status read: ``(state, text)``. The shipped CLI has no status verb.
+
+    ``poll`` mode is the only caller. The default answers ``unsupported`` immediately
+    so a missing verb cannot burn ``timeout_s``. A CLI that grows a status command
+    replaces this function; tests do the same.
+    """
+    del executable, conversation_id, cwd, timeout_s, capabilities, process_harness
+    return "unsupported", ""
+
+
+def _await_antigravity_poll(
+    req: AgentRequest,
+    executable: str,
+    conversation_id: str,
+    *,
+    tier: str,
+    elapsed_s: float,
+    diag: dict[str, Any],
+) -> AgentResult:
+    """Poll until a terminal state, the status verb is missing, or ``req.timeout_s`` elapses.
+
+    Text observed while the state is still running is discarded. The caller receives
+    conversation text only from a terminal state.
+    """
+    budget = max(0.0, float(req.timeout_s) - max(0.0, elapsed_s))
+    started = _antigravity_clock()
+    deadline = started + budget
+
+    def _duration() -> float:
+        return round(max(0.0, elapsed_s) + max(0.0, _antigravity_clock() - started), 3)
+
+    while True:
+        remaining = deadline - _antigravity_clock()
+        if remaining <= 0:
+            return AgentResult(
+                ok=False,
+                text=f"timed out after {req.timeout_s}s waiting for the Antigravity conversation to finish",
+                harness="antigravity", model=tier, duration_s=float(req.timeout_s), error_kind="timeout",
+                **diag,
+            )
+        state, text = _antigravity_poll_once(
+            executable, conversation_id, cwd=req.cwd, timeout_s=remaining,
+            capabilities=tuple(req.capabilities), process_harness=req.harness,
         )
-    except OSError as exc:
-        return AgentResult(
-            ok=False, text=str(exc), harness="antigravity", model=req.model,
-            duration_s=0.0, error_kind="crash",
-        )
+        normalized = (state or "").strip().lower()
+        if normalized == "unsupported":
+            return _antigravity_non_verdict_result(req, tier, text or conversation_id, _duration(), diag)
+        if normalized in _ANTIGRAVITY_FAILED:
+            detail = redact_secrets(text).strip()
+            message = (
+                f"{ANTIGRAVITY_HEADLESS_REVIEW_UNSUPPORTED}: Antigravity conversation ended in "
+                f"{normalized} without a review verdict."
+            )
+            if detail:
+                message = f"{message} Output: {detail[:500]}"
+            return AgentResult(
+                ok=False, text=message, harness="antigravity", model=tier, duration_s=_duration(),
+                error_kind="harness_infra_error", **diag,
+            )
+        if normalized in _ANTIGRAVITY_TERMINAL:
+            body = antigravity_terminal_text(text)
+            if not body:
+                return _antigravity_non_verdict_result(req, tier, text, _duration(), diag)
+            return AgentResult(
+                ok=True, text=redact_secrets(body), harness="antigravity", model=tier,
+                duration_s=_duration(), **diag,
+            )
+        # Still running: the snapshot's text is not the verdict, whatever it says.
+        _antigravity_sleep(min(_ANTIGRAVITY_POLL_INTERVAL_S, remaining))
+
+
+def build_antigravity_argv(executable: str, model: str, prompt_file: Optional[Path] = None) -> list[str]:
+    """Argv for one read-only conversation. The prompt text is never an element (USR-582)."""
+    argv = [executable, "new-conversation", f"--model={model}"]
+    if prompt_file is not None:
+        argv += ["--prompt-file", str(prompt_file)]
+    return argv
+
+
+def _antigravity_launch(
+    executable: str, model: str, prompt: str, prompt_file: Path,
+) -> tuple[list[str], Optional[str]]:
+    """`--prompt-file` while that argv fits. Stdin only when the path itself exceeds `_MAX_ARGV_CHARS`."""
+    with_file = build_antigravity_argv(executable, model, prompt_file)
+    if _command_line_chars(with_file) < _MAX_ARGV_CHARS:
+        return with_file, None
+    return build_antigravity_argv(executable, model), prompt
+
+
+def _antigravity_result(
+    req: AgentRequest, tier: str, res: BoundedProcessResult, *, executable: str,
+) -> AgentResult:
     if res.timed_out:
         partial = redact_secrets(f"{res.stdout}\n{res.stderr}".strip())
         return AgentResult(
@@ -1937,7 +2236,61 @@ def _run_antigravity(req: AgentRequest) -> AgentResult:
             ok=False, text=failure_text, harness="antigravity", model=tier, duration_s=duration,
             error_kind=_classify_error(combined), reset_at=_extract_reset_at(combined), **diag,
         )
-    return AgentResult(ok=True, text=output_text, harness="antigravity", model=tier, duration_s=duration, **diag)
+    body = antigravity_terminal_text(output_text)
+    if body is None and antigravity_verdict_wait(executable) == "poll":
+        conversation_id = antigravity_conversation_id(output_text)
+        if conversation_id:
+            return _await_antigravity_poll(
+                req, executable, conversation_id, tier=tier, elapsed_s=duration, diag=diag,
+            )
+    if body is None:
+        return _antigravity_non_verdict_result(req, tier, output_text, duration, diag)
+    return AgentResult(
+        ok=True, text=redact_secrets(body), harness="antigravity", model=tier,
+        duration_s=duration, **diag,
+    )
+
+
+def _run_antigravity(req: AgentRequest) -> AgentResult:
+    # Read-only: `run_agent` refuses `write` via HARNESS_CAPABILITIES before reaching this runner.
+    missing = _missing_antigravity_env()
+    if missing:
+        return _antigravity_unavailable(req, missing)
+    executable = find_antigravity_binary()
+    if not executable:
+        return AgentResult(
+            ok=False, text="Antigravity executable/agentapi not found on PATH or known install locations.",
+            harness="antigravity", model=req.model, duration_s=0.0, error_kind="not_installed",
+        )
+    tier = req.model or "flash"
+    try:
+        with probe_sandbox(prefix=_ANTIGRAVITY_PROMPT_PREFIX) as directory:
+            prompt_file = directory / "prompt.txt"
+            prompt_file.write_bytes(req.prompt.encode("utf-8"))
+            argv, stdin_text = _antigravity_launch(executable, tier, req.prompt, prompt_file)
+            if _command_line_chars(argv) >= _MAX_ARGV_CHARS:
+                return AgentResult(
+                    ok=False,
+                    text=redact_secrets(
+                        f"Antigravity command line is longer than {_MAX_ARGV_CHARS} characters; "
+                        "the call did not run."
+                    ),
+                    harness="antigravity", model=req.model, duration_s=0.0, error_kind="crash",
+                )
+            res = _run_bounded(
+                argv,
+                input_text=stdin_text,
+                cwd=req.cwd,
+                timeout_s=req.timeout_s,
+                capabilities=tuple(req.capabilities),
+                process_harness=req.harness,
+            )
+    except OSError as exc:
+        return AgentResult(
+            ok=False, text=redact_secrets(str(exc)), harness="antigravity", model=req.model,
+            duration_s=0.0, error_kind="crash",
+        )
+    return _antigravity_result(req, tier, res, executable=executable)
 
 
 _DEFAULT_OPENROUTER_MODEL = resolve_model("distill.openrouter")  # USR-185: from the model registry

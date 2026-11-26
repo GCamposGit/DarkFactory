@@ -512,6 +512,9 @@ def test_a_timeout_keeps_the_partial_stderr_redacted_and_has_no_exit_code(
         raise subprocess.TimeoutExpired(cmd="fake-cli", timeout=1, output=b"", stderr=f"waiting for login {SECRET}".encode())
 
     monkeypatch.setattr(agent_cli.subprocess, "run", _hang)
+    if harness == "antigravity":
+        monkeypatch.setenv("ANTIGRAVITY_CSRF_TOKEN", "csrf-test-token-value")
+        monkeypatch.setenv("ANTIGRAVITY_LS_ADDRESS", "127.0.0.1:5387")
     mode = "write" if harness in ("claude", "codex") else "read"
 
     result = run_agent(AgentRequest(prompt="work", cwd=tmp_path, mode=mode, harness=harness, timeout_s=1))  # type: ignore[arg-type]

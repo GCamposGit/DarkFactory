@@ -1,6 +1,7 @@
 """USR-488: review cascade levels, absence of any route and contingency records."""
 from __future__ import annotations
 
+import logging
 from typing import Any, Optional
 
 import pytest
@@ -125,3 +126,95 @@ def test_contingency_record_must_carry_level_persona_and_reason() -> None:
 def test_openrouter_also_serves_level_three_so_a_balance_never_ends_in_no_route() -> None:
     route = _select("claude", "anthropic", None, ("openrouter", "sonnet"))
     assert route is not None and route.harness == "openrouter" and route.level == 3 and route.contingency
+
+
+def _excluding(kwargs: dict[str, Any]) -> set[str]:
+    names: set[str] = set()
+    for item in kwargs.get("exclude") or ():
+        names.add(item[0] if isinstance(item, (tuple, list)) and item else str(item))
+    return names
+
+
+def test_headless_review_skips_antigravity_and_does_not_spend_a_round(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The next family is elected at level 1. The skip itself is not a review round."""
+    monkeypatch.delenv("DARKFAC_FLEET_MODE", raising=False)
+    rounds = {"spent": 0}
+    seen: list[set[str]] = []
+
+    def pick(stage: str, caps: list[str], **kwargs: Any) -> Optional[tuple[str, Optional[str]]]:
+        assert stage == "review"
+        excluded = _excluding(kwargs)
+        seen.append(excluded)
+        if "antigravity" not in excluded:
+            return "antigravity", None
+        if "claude" not in excluded:
+            return "claude", None
+        return None
+
+    with caplog.at_level(logging.INFO, logger="core.line.review_cascade"):
+        route = select_review_route(
+            pick, ["harness:antigravity", "harness:claude"],
+            implementing_harness="codex", families={"openai"},
+            execution_context="headless",
+        )
+
+    assert route is not None
+    assert (route.level, route.harness, route.contingency) == (1, "claude", False)
+    assert rounds["spent"] == 0
+    assert seen[0] == set() and "antigravity" in seen[1]
+    assert any(
+        "antigravity_headless_review_unsupported" in record.getMessage() for record in caplog.records
+    )
+
+
+def test_headless_review_with_only_antigravity_logs_and_returns_no_route(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    rounds = {"spent": 0}
+
+    def pick(stage: str, caps: list[str], **kwargs: Any) -> Optional[tuple[str, Optional[str]]]:
+        del stage, caps
+        if "antigravity" in _excluding(kwargs):
+            return None
+        return "antigravity", None
+
+    with caplog.at_level(logging.INFO, logger="core.line.review_cascade"):
+        route = select_review_route(
+            pick, ["harness:antigravity"],
+            implementing_harness="codex", families={"openai"},
+            execution_context="headless",
+        )
+
+    assert route is None
+    assert rounds["spent"] == 0
+    assert any(
+        "antigravity_headless_review_unsupported" in record.getMessage() for record in caplog.records
+    )
+
+
+def test_interactive_review_still_accepts_antigravity() -> None:
+    route = select_review_route(
+        _pick(("antigravity", None), ("antigravity", None)),
+        ["harness:antigravity", "harness:claude"],
+        implementing_harness="codex", families={"openai"},
+        execution_context="interactive",
+    )
+    assert route is not None
+    assert (route.level, route.harness) == (1, "antigravity")
+
+
+def test_headless_review_keeps_antigravity_when_a_wait_mode_exists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "core.line.agent_cli.antigravity_verdict_wait", lambda _executable=None: "poll",
+    )
+    route = select_review_route(
+        _pick(("antigravity", None), ("antigravity", None)),
+        ["harness:antigravity"],
+        implementing_harness="codex", families={"openai"},
+        execution_context="headless",
+    )
+    assert route is not None and route.harness == "antigravity"

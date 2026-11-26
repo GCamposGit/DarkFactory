@@ -1022,8 +1022,10 @@ def test_pick_defaults_to_environment_headless_context_without_mismatch_and_rout
         config=cfg,
         quota_lookup=lambda p: 85.0 if p == "google" else 10.0,
         cooldown_path=tmp_path / "cd2.json",
+        openrouter_balance_lookup=lambda: 0.0,
     )
-    assert review_pick == ("antigravity", None)
+    # USR-582: the only healthy subscription cannot wait for a headless review verdict.
+    assert review_pick is None
 
     dev_pick = pick(
         "development",
