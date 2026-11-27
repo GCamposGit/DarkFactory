@@ -51,6 +51,34 @@ def test_bootstrap_rejects_blank_validate_before_remote_side_effects(tmp_path: P
     assert not (tmp_path / "projects.json").exists()
 
 
+def test_blank_explicit_validate_falls_back_to_validate_commands(tmp_path: Path) -> None:
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    for args in (
+        ["init", "-b", "main"],
+        ["-c", "user.name=Test", "-c", "user.email=test@example.com",
+         "commit", "--allow-empty", "-m", "initial"],
+    ):
+        subprocess.run(["git", "-C", str(project_root), *args], check=True, capture_output=True, text=True)
+    registry_file = tmp_path / "projects.json"
+
+    result = bootstrap_project(
+        project_root,
+        project_id="acme",
+        owner="owner",
+        provider=LocalBareProvider(tmp_path / "remotes"),
+        registry_file=registry_file,
+        validate_commands=["python -m pytest"],
+        require_tests=False,
+        project_commands=ProjectCommands(validate=["  ", ""]),
+    )
+
+    registered = ProjectRegistry(registry_file).get_project("acme")
+    assert registered is not None
+    assert registered.commands.validate_cmds == ["python -m pytest"]
+    assert result.validate_commands == ("python -m pytest",)
+
+
 def test_bootstrap_repairs_legacy_blank_validate_on_resume(tmp_path: Path) -> None:
     project_root = tmp_path / "project"
     project_root.mkdir()
@@ -103,4 +131,3 @@ def test_bootstrap_repairs_legacy_blank_validate_on_resume(tmp_path: Path) -> No
     assert declares_validation_contract(registered)
     assert registered.commands.validate_cmds == ["python -m pytest"]
     assert result.validate_commands == ("python -m pytest",)
-

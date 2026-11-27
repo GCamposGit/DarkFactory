@@ -205,13 +205,19 @@ def _has_tests(root: Path) -> bool:
     return False
 
 
+def _non_blank(commands: Sequence[str]) -> list[str]:
+    return [command for command in commands if command.strip()]
+
+
 def _merged_commands(explicit: ProjectCommands | None, validate: Sequence[str]) -> ProjectCommands:
-    """Explicit setup/build/smoke (and validate when given) win; otherwise use the validate list."""
+    """Explicit setup/build/smoke (and validate when given) win; otherwise use the validate list.
+
+    Blank commands are dropped, so an explicit validate list holding only whitespace counts as absent.
+    """
     if explicit is None:
-        return ProjectCommands(validate=list(validate))
+        return ProjectCommands(validate=_non_blank(validate))
     merged = explicit.model_copy(deep=True)
-    if not merged.validate_cmds:
-        merged.validate_cmds = list(validate)
+    merged.validate_cmds = _non_blank(merged.validate_cmds) or _non_blank(validate)
     return merged
 
 
@@ -253,14 +259,11 @@ def bootstrap_project(
         # Preflight: tests, commands, credentials.
         if require_tests and not _has_tests(root):
             raise BootstrapBlockedError("missing_tests", "project has no tests; refusing to register as executable")
-        if not validate_commands and project_commands is not None and project_commands.validate_cmds:
-            validate_commands = list(project_commands.validate_cmds)
-        detected_commands = (
-            list(validate_commands)
-            if validate_commands
-            else list(detect_commands(root).validate_cmds)
-        )
-        commands = [command for command in detected_commands if command.strip()]
+        fallback = _non_blank(validate_commands or [])
+        effective = _merged_commands(project_commands, fallback)
+        if not effective.validate_cmds:
+            effective.validate_cmds = _non_blank(detect_commands(root).validate_cmds)
+        commands = list(effective.validate_cmds)
         if not commands:
             raise BootstrapBlockedError(
                 "missing_validate_commands",
@@ -309,7 +312,7 @@ def bootstrap_project(
             prefix=prefix,
             repo_url=repo.url,
             default_branch=default_branch,
-            commands=_merged_commands(project_commands, commands),
+            commands=effective,
             environment=environment,
         )
         existing = registry.get_project(project_id)

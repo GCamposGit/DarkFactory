@@ -2112,6 +2112,7 @@ class FleetDispatcher:
         orphan_hosts: set[str],
         now: float,
         reservation_state: dict[str, Any],
+        contract_emptied_queue: bool = False,
     ) -> None:
         configured_disabled = {
             host_id.strip().casefold()
@@ -2149,7 +2150,7 @@ class FleetDispatcher:
             if reservation is not None:
                 idle[host.id] = f"host_reserved:{reservation.ticket_id}"
                 continue
-            if not queue and not any(d.get("status") == "planned" for d in demands):
+            if not queue and (contract_emptied_queue or not any(d.get("status") == "planned" for d in demands)):
                 idle[host.id] = "sem_ticket_executavel"
                 continue
             pr = self.probe(host)
@@ -2444,6 +2445,7 @@ class FleetDispatcher:
                 skipped.setdefault(tid, str(wait.get("reason", "")))
 
         project_contract_blocks = self._apply_project_dispatch_contract(demands, queue, skipped)
+        contract_emptied_queue = bool(project_contract_blocks) and not queue
         terminal = {str(d.get("id")) for d in demands if d.get("status") in _TERMINAL_STATUSES}
         recovery_list = self._recovery_list_status(terminal, busy, queue, now)
         queue, preempt_skips = order_fleet_queue(
@@ -2466,7 +2468,8 @@ class FleetDispatcher:
         except Exception as exc:  # noqa: BLE001 - capacity cannot be announced from an unknown snapshot
             reservation_state["error"] = type(exc).__name__
             logger.error("canonical reservation snapshot failed (%s)", reservation_state["error"])
-        self._dispatch_hosts(queue, demands, idle, skipped, dispatched, orphan_hosts, now, reservation_state)
+        self._dispatch_hosts(queue, demands, idle, skipped, dispatched, orphan_hosts, now, reservation_state,
+                             contract_emptied_queue)
         idle.update(lock_busy)  # trava de linha recusada no ciclo anterior tem precedencia
         host_policy, policy_snapshot = self._publish_cycle_policy(orphan_hosts)
         deployed = self._maybe_deploy()

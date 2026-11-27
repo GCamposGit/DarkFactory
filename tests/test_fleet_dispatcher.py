@@ -176,9 +176,15 @@ def test_ticket_without_project_id_is_blocked_when_darkfac_lacks_validation(tmp_
     registry_path.write_text('[{"id": "darkfac", "name": "Core"}]', encoding="utf-8")
     env = Env(tmp_path, [_d("USR-01")])
     env.d.project_registry_factory = lambda: ProjectRegistry(projects_file=registry_path)
+    probed: list[str] = []
+    reserved: list[dict] = []
+    env.d.probe = lambda host: probed.append(host.id) or fd.HostProbe(True, "x")
+    env.d.admission_store.reserve = lambda **kwargs: reserved.append(kwargs)
 
     cycle = env.d.run_cycle()
 
+    assert probed == []
+    assert reserved == []
     assert env.launched == []
     assert cycle["skipped"]["USR-01"] == "project_validate_missing"
     assert cycle["project_contract_blocks"]["darkfac"]["tickets"] == ["USR-01"]
