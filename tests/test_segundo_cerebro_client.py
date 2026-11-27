@@ -370,6 +370,16 @@ def test_probe_exception_stays_inside_status(
     _assert_clean(status.model_dump_json(), caplog.text, status.mcp_endpoint)
 
 
+@pytest.mark.parametrize(
+    "url", ["http://127.0.0.1:bad/mcp", "http://127.0.0.1:99999/mcp", "http://[::1/mcp"]
+)
+def test_malformed_url_is_unavailable_without_raising(url: str, tmp_path: Path) -> None:
+    status = _client(url, tmp_path).check_health(timeout_sec=0.5)
+    assert status.available is False
+    assert status.mcp_endpoint == CANONICAL_MCP_URL
+    assert (status.error_message or "").startswith("invalid_response:")
+
+
 def test_sanitize_diagnostic_strips_header_and_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SEGUNDO_CEREBRO_API_KEY", TOKEN)
     raw = f"Authorization: Bearer {TOKEN}\nhttp://user:{TOKEN}@127.0.0.1/mcp?api_key={TOKEN}"

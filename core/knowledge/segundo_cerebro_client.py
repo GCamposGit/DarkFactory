@@ -93,14 +93,15 @@ def _public_endpoint(url: str) -> str:
     """Return scheme/host/port/path only. Userinfo and query never leave this function."""
     try:
         parsed = urlparse(url)
-    except Exception:
+        host = parsed.hostname
+        port_number = parsed.port  # raises ValueError on a non-numeric or out-of-range port
+    except ValueError:
         return CANONICAL_MCP_URL
-    host = parsed.hostname
     if parsed.scheme not in ("http", "https") or not host:
         return CANONICAL_MCP_URL
     if ":" in host:
         host = f"[{host}]"
-    port = f":{parsed.port}" if parsed.port else ""
+    port = f":{port_number}" if port_number else ""
     path = parsed.path or ""
     return sanitize_diagnostic(f"{parsed.scheme}://{host}{port}{path}")
 
