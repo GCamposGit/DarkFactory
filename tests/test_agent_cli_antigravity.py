@@ -37,11 +37,10 @@ def _install_recorder(tmp_path: Path) -> tuple[str, Path]:
         "import json, os, sys\n"
         "argv = sys.argv[1:]\n"
         "prompt = ''\n"
-        "if '--prompt-file' in argv:\n"
-        "    idx = argv.index('--prompt-file')\n"
-        "    if idx + 1 < len(argv):\n"
-        "        with open(argv[idx + 1], encoding='utf-8') as handle:\n"
-        "            prompt = handle.read()\n"
+        "if argv and argv[0] == 'new-conversation':\n"
+        "    path = argv[-1].split(' file at ', 1)[1].split(' and follow ', 1)[0]\n"
+        "    with open(path, encoding='utf-8') as handle:\n"
+        "        prompt = handle.read()\n"
         "try:\n"
         "    stdin_data = sys.stdin.read()\n"
         "except Exception:\n"
@@ -64,6 +63,10 @@ def _install_recorder(tmp_path: Path) -> tuple[str, Path]:
         shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
         shim.chmod(0o755)
     return str(shim), record_path
+
+
+def _prompt_path(argv: list[str]) -> Path:
+    return Path(argv[-1].split(" file at ", 1)[1].split(" and follow ", 1)[0])
 
 
 def _refuse_spawn(*_args: object, **_kwargs: object) -> None:
@@ -118,8 +121,9 @@ def test_large_prompt_stays_off_argv_and_the_sandbox_is_removed(tmp_path: Path, 
     assert big not in subprocess.list2cmdline(argv)
     assert all("Z" * 64 not in part for part in argv)
     assert len(subprocess.list2cmdline(argv)) < agent_cli._MAX_ARGV_CHARS
-    assert "--prompt-file" in argv
-    prompt_path = Path(argv[argv.index("--prompt-file") + 1])
+    assert argv[1:3] == ["new-conversation", "--model=flash"]
+    assert len(argv) == 4 and not any(part.startswith("--prompt") for part in argv)
+    prompt_path = _prompt_path(argv)
     assert record["prompt"] == big
     assert record["stdin"] == ""
     assert record["found"][_CSRF] == _TOKEN
@@ -202,7 +206,7 @@ def test_prompt_sandbox_is_removed_after_timeout_and_oserror(
     parents: list[Path] = []
 
     def _timeout(argv: list[str], **_kwargs: object) -> BoundedProcessResult:
-        path = Path(argv[argv.index("--prompt-file") + 1])
+        path = _prompt_path(argv)
         assert path.read_text(encoding="utf-8") == prompt
         assert prompt not in subprocess.list2cmdline(argv)
         parents.append(path.parent)
@@ -215,7 +219,7 @@ def test_prompt_sandbox_is_removed_after_timeout_and_oserror(
     assert parents and not parents[0].exists()
 
     def _explode(argv: list[str], **_kwargs: object) -> None:
-        path = Path(argv[argv.index("--prompt-file") + 1])
+        path = _prompt_path(argv)
         assert path.is_file()
         parents.append(path.parent)
         raise OSError(f"spawn failed {_TOKEN}")
@@ -274,6 +278,10 @@ def _install_bounded(
         ('{"conversation_id": "conv-9", "status": "created"}', "only a creation acknowledgement"),
         ("Conversation created: conv-9", "only a creation acknowledgement"),
         ('{"ok": true}', "only a creation acknowledgement"),
+        ('{"conversation_id": "conv-9", "message": "Conversation created"}', "only a creation acknowledgement"),
+        ('{"message": "Conversation created successfully."}', "only a creation acknowledgement"),
+        ('{"response": {"newConversation": {"conversationId": "conv-9"}}}', "only a creation acknowledgement"),
+        ('{"response": {}, "error": "failed to fetch available models"}', "only a creation acknowledgement"),
     ],
 )
 def test_non_terminal_antigravity_output_is_not_a_verdict(

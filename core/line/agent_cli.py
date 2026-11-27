@@ -10,10 +10,11 @@ Design notes:
 - Subprocesses are always invoked with argument lists (never
   `shell=True`); the prompt is sent via stdin for `claude` and `codex`,
   which both support it, mirroring what a human would pipe in.
-  `grok` and `antigravity` receive the prompt in a temporary file
-  (`--prompt-file`) so a `.bat` `%*` wrapper never sees the prompt text
-  (WinError 206 past `_MAX_ARGV_CHARS`). Antigravity falls back to stdin
-  only when the file path itself would exceed that limit.
+  `grok` and `antigravity` receive the prompt in a temporary file so a
+  `.bat` `%*` wrapper never sees the prompt text (WinError 206 past
+  `_MAX_ARGV_CHARS`). Grok takes it through `--prompt-file`; `agentapi`
+  has no such flag and no stdin input, so its positional argument only
+  points at the file.
 - Binary discovery is reused from `core.harness.remote_worker` so both
   the line and the ad hoc HTTP worker agree on where each CLI lives.
 - Error classification is intentionally simple regex matching over
@@ -1898,6 +1899,10 @@ _ANTIGRAVITY_LS_ENV = "ANTIGRAVITY_LS_ADDRESS"
 # cmd.exe and a `.bat` `%*` wrapper raise WinError 206 once the command line reaches this length.
 _MAX_ARGV_CHARS = 8191
 _ANTIGRAVITY_PROMPT_PREFIX = "antigravity_prompt_"
+# No cmd.exe metacharacters: the argument crosses the `agentapi.bat` `%*` wrapper.
+ANTIGRAVITY_PROMPT_POINTER = (
+    "Read the UTF-8 file at {path} and follow the instructions in it. Reply with the requested result only."
+)
 
 
 def _command_line_chars(argv: list[str]) -> int:
@@ -1954,8 +1959,8 @@ _ANTIGRAVITY_ID_LINE = re.compile(
     r"(?is)^(?:conversation[_\s-]?id|thread[_\s-]?id|id)\s*[:=]\s*(\S+)\s*$"
 )
 _ANTIGRAVITY_ACK_LINE = re.compile(
-    r"(?is)^(?:new\s+)?conversation\s+(?:created|started|queued|accepted|submitted)\b"
-    r"[:\s#-]*(?P<id>\S+)?\s*$"
+    r"(?is)^(?:new\s+)?conversation\s+(?:was\s+)?(?:created|started|queued|accepted|submitted)\b"
+    r"(?:\s+successfully\b)?(?:\s+with\s+id\b)?[.!:\s#-]*(?P<id>\S+)?\s*$"
 )
 _ANTIGRAVITY_NON_VERDICT_LABEL = {
     "empty": "empty output",
@@ -1967,8 +1972,9 @@ _ANTIGRAVITY_NON_VERDICT_LABEL = {
 def antigravity_verdict_wait(executable: Optional[str] = None) -> str:
     """How this CLI waits for a finished conversation: ``unsupported``, ``block`` or ``poll``.
 
-    The adapter only runs ``new-conversation``. That process exits on creation, and there is
-    no status verb to poll. A host or a test that grows a real wait replaces this function.
+    The adapter only runs ``new-conversation``. That process exits on creation. The CLI's
+    read verb, ``get-conversation-metadata``, has not been validated as a source of a terminal
+    state and final text. A host or a test that grows a real wait replaces this function.
     ``executable`` is accepted so a future probe can look at one binary; it is unused today.
     """
     del executable
@@ -2027,10 +2033,32 @@ def antigravity_conversation_id(raw: str) -> Optional[str]:
     payload = _antigravity_json_object(stripped)
     if payload is None:
         return None
+    return _antigravity_payload_id(payload)
+
+
+def _antigravity_payload_id(payload: dict[str, Any]) -> Optional[str]:
     for key, value in payload.items():
         if key.lower() in _ANTIGRAVITY_ID_KEYS and isinstance(value, str) and value.strip():
             return value.strip()
+    for value in payload.values():
+        if isinstance(value, dict):
+            nested = _antigravity_payload_id(value)
+            if nested:
+                return nested
     return None
+
+
+def _antigravity_ack_only(payload: dict[str, Any]) -> bool:
+    """True when nothing in the envelope is more than an id, an ack flag or an ack sentence."""
+    for key, value in payload.items():
+        if key.lower() in _ANTIGRAVITY_ID_KEYS | _ANTIGRAVITY_ACK_KEYS:
+            continue
+        if isinstance(value, dict) and _antigravity_ack_only(value):
+            continue
+        if isinstance(value, str) and (not value.strip() or _ANTIGRAVITY_ACK_LINE.fullmatch(value.strip())):
+            continue
+        return False
+    return True
 
 
 def antigravity_terminal_text(raw: str) -> Optional[str]:
@@ -2038,7 +2066,9 @@ def antigravity_terminal_text(raw: str) -> Optional[str]:
 
     A JSON review document (for example a ``verdict`` object) is returned whole.
     A status envelope returns its body only when the status is already terminal.
-    Partial text attached to ``running`` or ``created`` is not a verdict.
+    Partial text attached to ``running`` or ``created`` is not a verdict. Neither is a JSON
+    envelope that carries an error, only acknowledges the creation, or pairs a conversation
+    id with a message without a terminal status.
     """
     stripped = (raw or "").strip()
     if not stripped:
@@ -2052,15 +2082,19 @@ def antigravity_terminal_text(raw: str) -> Optional[str]:
         return stripped
     status = _antigravity_status(payload)
     body = _antigravity_string_body(payload)
-    if status in _ANTIGRAVITY_NONTERMINAL or status in _ANTIGRAVITY_FAILED:
+    if status in _ANTIGRAVITY_NONTERMINAL or status in _ANTIGRAVITY_FAILED or payload.get("error"):
+        return None
+    if _ANTIGRAVITY_ACK_LINE.fullmatch(body):
         return None
     if status in _ANTIGRAVITY_TERMINAL:
         return body or None
-    meaningful = {key.lower() for key in payload}
-    if meaningful <= (_ANTIGRAVITY_ID_KEYS | _ANTIGRAVITY_ACK_KEYS):
+    if _antigravity_ack_only(payload):
         return None
-    if body and meaningful <= (_ANTIGRAVITY_ID_KEYS | _ANTIGRAVITY_ACK_KEYS | set(_ANTIGRAVITY_BODY_KEYS)):
-        return body
+    meaningful = {key.lower() for key in payload}
+    if meaningful <= (_ANTIGRAVITY_ID_KEYS | _ANTIGRAVITY_ACK_KEYS | set(_ANTIGRAVITY_BODY_KEYS)):
+        if meaningful & _ANTIGRAVITY_ID_KEYS:
+            return None
+        return body or stripped
     return stripped
 
 
@@ -2182,22 +2216,15 @@ def _await_antigravity_poll(
         _antigravity_sleep(min(_ANTIGRAVITY_POLL_INTERVAL_S, remaining))
 
 
-def build_antigravity_argv(executable: str, model: str, prompt_file: Optional[Path] = None) -> list[str]:
-    """Argv for one read-only conversation. The prompt text is never an element (USR-582)."""
-    argv = [executable, "new-conversation", f"--model={model}"]
-    if prompt_file is not None:
-        argv += ["--prompt-file", str(prompt_file)]
-    return argv
+def build_antigravity_argv(executable: str, model: str, prompt_file: Path) -> list[str]:
+    """Argv for one read-only conversation. The prompt text is never an element (USR-582).
 
-
-def _antigravity_launch(
-    executable: str, model: str, prompt: str, prompt_file: Path,
-) -> tuple[list[str], Optional[str]]:
-    """`--prompt-file` while that argv fits. Stdin only when the path itself exceeds `_MAX_ARGV_CHARS`."""
-    with_file = build_antigravity_argv(executable, model, prompt_file)
-    if _command_line_chars(with_file) < _MAX_ARGV_CHARS:
-        return with_file, None
-    return build_antigravity_argv(executable, model), prompt
+    `agentapi new-conversation` accepts the prompt only as its positional argument: it has no
+    `--prompt-file` flag and does not read stdin. The argument is therefore a short pointer to
+    the UTF-8 file that holds the real prompt.
+    """
+    pointer = ANTIGRAVITY_PROMPT_POINTER.format(path=prompt_file)
+    return [executable, "new-conversation", f"--model={model}", pointer]
 
 
 def _antigravity_result(
@@ -2267,7 +2294,7 @@ def _run_antigravity(req: AgentRequest) -> AgentResult:
         with probe_sandbox(prefix=_ANTIGRAVITY_PROMPT_PREFIX) as directory:
             prompt_file = directory / "prompt.txt"
             prompt_file.write_bytes(req.prompt.encode("utf-8"))
-            argv, stdin_text = _antigravity_launch(executable, tier, req.prompt, prompt_file)
+            argv = build_antigravity_argv(executable, tier, prompt_file)
             if _command_line_chars(argv) >= _MAX_ARGV_CHARS:
                 return AgentResult(
                     ok=False,
@@ -2279,18 +2306,19 @@ def _run_antigravity(req: AgentRequest) -> AgentResult:
                 )
             res = _run_bounded(
                 argv,
-                input_text=stdin_text,
+                input_text=None,
                 cwd=req.cwd,
                 timeout_s=req.timeout_s,
                 capabilities=tuple(req.capabilities),
                 process_harness=req.harness,
             )
+            # Inside the sandbox: a polled conversation may still be reading the prompt file.
+            return _antigravity_result(req, tier, res, executable=executable)
     except OSError as exc:
         return AgentResult(
             ok=False, text=redact_secrets(str(exc)), harness="antigravity", model=req.model,
             duration_s=0.0, error_kind="crash",
         )
-    return _antigravity_result(req, tier, res, executable=executable)
 
 
 _DEFAULT_OPENROUTER_MODEL = resolve_model("distill.openrouter")  # USR-185: from the model registry
