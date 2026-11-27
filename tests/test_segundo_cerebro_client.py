@@ -108,6 +108,11 @@ class FakeMcp:
                 "Connection: close\r\n"
                 "\r\n"
             ).encode("ascii", errors="strict")
+            if self.mode == "sse_open":
+                head = head.replace(f"Content-Length: {len(body)}\r\n".encode(), b"")
+                conn.sendall(head + body)
+                self._stop.wait(5)
+                return
             conn.sendall(head + body)
         except Exception:
             return
@@ -142,7 +147,7 @@ class FakeMcp:
                 }
             ).encode("utf-8")
             return 200, "application/json", body, f"X-Api-Key: {self.token}\r\n"
-        if self.mode == "sse":
+        if self.mode in ("sse", "sse_open"):
             payload = json.dumps(
                 {
                     "jsonrpc": "2.0",
@@ -283,6 +288,14 @@ def test_initialize_handshake_marks_server_available(mcp_server, tmp_path: Path)
     accept = server.requests[0]["accept"]
     assert "application/json" in accept
     assert "text/event-stream" in accept
+
+
+def test_sse_open_stream_without_content_length_is_healthy(mcp_server, tmp_path: Path) -> None:
+    server = mcp_server("sse_open")
+    started = time.monotonic()
+    status = _client(server.url, tmp_path).check_health(timeout_sec=1.0)
+    assert status.available is True
+    assert time.monotonic() - started < 0.9
 
 
 def test_sse_initialize_is_healthy(mcp_server, tmp_path: Path) -> None:

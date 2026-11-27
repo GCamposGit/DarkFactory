@@ -204,7 +204,9 @@ def _read_mcp_body(resp: http.client.HTTPResponse) -> bytes:
     content_type = resp.getheader("Content-Type") or ""
     buf = bytearray()
     while len(buf) < 65536:
-        chunk = resp.read(min(4096, 65536 - len(buf)))
+        want = min(4096, 65536 - len(buf))
+        # read1 devolve o que ja chegou; read(n) bloquearia em SSE aberto sem Content-Length.
+        chunk = resp.read1(want) if hasattr(resp, "read1") else resp.read(want)
         if not chunk:
             break
         buf.extend(chunk)
