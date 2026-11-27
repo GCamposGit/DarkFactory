@@ -777,10 +777,7 @@ def test_antigravity_exit_zero_with_text_is_success(tmp_path, make_fake_cli, mon
     assert result.model == "flash"
     assert result.model_source == "harness_default"
     record = json.loads(record_path.read_text(encoding="utf-8"))
-    assert record["argv"][:2] == ["new-conversation", "--model=flash"]
-    assert all("review the diff" not in part for part in record["argv"])
-    prompt_path = record["argv"][2].split(" file at ", 1)[1].split(" and follow ", 1)[0]
-    assert not Path(prompt_path).exists()
+    assert record["argv"] == ["new-conversation", "--model=flash", "review the diff"]
 
 
 def test_antigravity_ls_address_missing_on_stdout_is_harness_unavailable(tmp_path, make_fake_cli, monkeypatch):

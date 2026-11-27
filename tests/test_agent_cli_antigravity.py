@@ -1,9 +1,8 @@
-"""USR-582 T1: Antigravity CSRF/LS env stays on that runner, and the prompt stays off argv."""
+"""USR-582 T1: Antigravity CSRF/LS env stays on that runner, and the prompt is delivered whole or not at all."""
 
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -30,17 +29,12 @@ def _request(tmp_path: Path, prompt: str = "review the diff", **extra: object) -
 
 
 def _install_recorder(tmp_path: Path) -> tuple[str, Path]:
-    """A .cmd/.sh shim that records argv, stdin, the prompt file and the scoped env."""
+    """A .cmd/.sh shim that records argv, stdin and the scoped env."""
     record_path = tmp_path / "child_record.json"
     script = tmp_path / "record_env.py"
     script.write_text(
         "import json, os, sys\n"
         "argv = sys.argv[1:]\n"
-        "prompt = ''\n"
-        "if argv and argv[0] == 'new-conversation':\n"
-        "    path = argv[-1].split(' file at ', 1)[1].split(' and follow ', 1)[0]\n"
-        "    with open(path, encoding='utf-8') as handle:\n"
-        "        prompt = handle.read()\n"
         "try:\n"
         "    stdin_data = sys.stdin.read()\n"
         "except Exception:\n"
@@ -51,7 +45,7 @@ def _install_recorder(tmp_path: Path) -> tuple[str, Path]:
         "        found[key] = value\n"
         f"destination = {str(record_path)!r}\n"
         "with open(destination, 'w', encoding='utf-8') as handle:\n"
-        "    json.dump({'argv': argv, 'prompt': prompt, 'stdin': stdin_data, 'found': found}, handle)\n"
+        "    json.dump({'argv': argv, 'stdin': stdin_data, 'found': found}, handle)\n"
         "sys.stdout.write('ok\\n')\n",
         encoding="utf-8",
     )
@@ -63,10 +57,6 @@ def _install_recorder(tmp_path: Path) -> tuple[str, Path]:
         shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
         shim.chmod(0o755)
     return str(shim), record_path
-
-
-def _prompt_path(argv: list[str]) -> Path:
-    return Path(argv[-1].split(" file at ", 1)[1].split(" and follow ", 1)[0])
 
 
 def _refuse_spawn(*_args: object, **_kwargs: object) -> None:
@@ -98,39 +88,69 @@ def test_scoped_env_comes_from_the_runner_not_the_policy_file() -> None:
     assert _LS.encode("ascii") not in before
 
 
-def test_large_prompt_stays_off_argv_and_the_sandbox_is_removed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    big = "Z" * (170 * 1024)
+def test_prompt_that_fits_is_the_positional_argument_with_the_scoped_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     policy_before = POLICY_PATH.read_bytes()
     shim, record_path = _install_recorder(tmp_path)
     _grant(monkeypatch)
-    captured: dict[str, list[str]] = {}
-    real = agent_cli._run_bounded
-
-    def _capture(argv: list[str], **kwargs: object) -> BoundedProcessResult:
-        captured["argv"] = list(argv)
-        return real(argv, **kwargs)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(agent_cli, "_run_bounded", _capture)
     monkeypatch.setattr(agent_cli, "find_antigravity_binary", lambda: shim)
 
-    result = run_agent(_request(tmp_path, big, timeout_s=30))
+    result = run_agent(_request(tmp_path, "review the diff", timeout_s=30))
 
-    argv = captured["argv"]
     record = json.loads(record_path.read_text(encoding="utf-8"))
     assert result.ok is True
-    assert big not in subprocess.list2cmdline(argv)
-    assert all("Z" * 64 not in part for part in argv)
-    assert len(subprocess.list2cmdline(argv)) < agent_cli._MAX_ARGV_CHARS
-    assert argv[1:3] == ["new-conversation", "--model=flash"]
-    assert len(argv) == 4 and not any(part.startswith("--prompt") for part in argv)
-    prompt_path = _prompt_path(argv)
-    assert record["prompt"] == big
+    assert record["argv"] == ["new-conversation", "--model=flash", "review the diff"]
     assert record["stdin"] == ""
     assert record["found"][_CSRF] == _TOKEN
     assert record["found"][_LS] == _ADDRESS
-    assert not prompt_path.exists()
-    assert not prompt_path.parent.exists()
     assert POLICY_PATH.read_bytes() == policy_before
+
+
+@pytest.mark.parametrize(
+    ("executable", "prompt"),
+    [
+        ("agentapi.bat", "Z" * (170 * 1024)),
+        ("agentapi", "Z" * (170 * 1024)),
+        ("agentapi.bat", "Z" * (agent_cli._MAX_ARGV_CHARS - 200)),
+        ("agentapi.bat", "review\nthe diff"),
+        ("agentapi.BAT", "review %PATH% now"),
+        ("agentapi.cmd", "a&whoami"),
+        ("agentapi", "--help"),
+        ("agentapi", "nul\0byte"),
+    ],
+    ids=["large-bat", "large-native", "bat-margin", "newline", "percent", "ampersand", "flag", "nul"],
+)
+def test_undeliverable_prompt_fails_closed_without_starting_the_cli(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, executable: str, prompt: str
+) -> None:
+    _grant(monkeypatch)
+    monkeypatch.setattr(agent_cli, "find_antigravity_binary", lambda: executable)
+    monkeypatch.setattr(agent_cli, "_run_bounded", _refuse_spawn)
+
+    result = run_agent(_request(tmp_path, prompt))
+
+    assert result.ok is False
+    assert result.error_kind == "harness_infra_error"
+    assert agent_cli.ANTIGRAVITY_PROMPT_UNDELIVERABLE in result.text
+
+
+def test_native_executable_receives_a_multiline_prompt_unchanged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prompt = 'review "this"\n100% & more'
+    captured: list[list[str]] = []
+    _grant(monkeypatch)
+    monkeypatch.setattr(agent_cli, "find_antigravity_binary", lambda: "agentapi")
+
+    def _capture(argv: list[str], **_kwargs: object) -> BoundedProcessResult:
+        captured.append(list(argv))
+        return _bounded("final review body")
+
+    monkeypatch.setattr(agent_cli, "_run_bounded", _capture)
+
+    assert run_agent(_request(tmp_path, prompt)).ok is True
+    assert captured[0][-1] == prompt
 
 
 @pytest.mark.parametrize("harness", ["claude", "codex", "grok"])
@@ -197,38 +217,26 @@ def test_blank_scoped_env_is_treated_as_missing(tmp_path: Path, monkeypatch: pyt
     assert _TOKEN not in result.text
 
 
-def test_prompt_sandbox_is_removed_after_timeout_and_oserror(
+def test_token_is_redacted_after_timeout_and_oserror(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _grant(monkeypatch)
     monkeypatch.setattr(agent_cli, "find_antigravity_binary", lambda: "agentapi.bat")
-    prompt = "Z" * (agent_cli._MAX_ARGV_CHARS + 64)
-    parents: list[Path] = []
-
-    def _timeout(argv: list[str], **_kwargs: object) -> BoundedProcessResult:
-        path = _prompt_path(argv)
-        assert path.read_text(encoding="utf-8") == prompt
-        assert prompt not in subprocess.list2cmdline(argv)
-        parents.append(path.parent)
-        return BoundedProcessResult(timed_out=True, duration_s=1.0, stderr=f"tail {_TOKEN}")
-
-    monkeypatch.setattr(agent_cli, "_run_bounded", _timeout)
-    timed = run_agent(_request(tmp_path, prompt, timeout_s=1))
+    monkeypatch.setattr(
+        agent_cli, "_run_bounded",
+        lambda *_args, **_kwargs: BoundedProcessResult(timed_out=True, duration_s=1.0, stderr=f"tail {_TOKEN}"),
+    )
+    timed = run_agent(_request(tmp_path, timeout_s=1))
     assert timed.ok is False and timed.error_kind == "timeout"
     assert _TOKEN not in timed.text and _TOKEN not in timed.stderr_tail
-    assert parents and not parents[0].exists()
 
-    def _explode(argv: list[str], **_kwargs: object) -> None:
-        path = _prompt_path(argv)
-        assert path.is_file()
-        parents.append(path.parent)
+    def _explode(*_args: object, **_kwargs: object) -> None:
         raise OSError(f"spawn failed {_TOKEN}")
 
     monkeypatch.setattr(agent_cli, "_run_bounded", _explode)
-    crashed = run_agent(_request(tmp_path, prompt))
+    crashed = run_agent(_request(tmp_path))
     assert crashed.ok is False and crashed.error_kind == "crash"
     assert _TOKEN not in crashed.text and _TOKEN not in crashed.stderr_tail
-    assert not parents[-1].exists()
 
 
 def test_token_value_is_redacted_from_text_and_stderr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

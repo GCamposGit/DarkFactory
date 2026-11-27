@@ -10,11 +10,11 @@ Design notes:
 - Subprocesses are always invoked with argument lists (never
   `shell=True`); the prompt is sent via stdin for `claude` and `codex`,
   which both support it, mirroring what a human would pipe in.
-  `grok` and `antigravity` receive the prompt in a temporary file so a
-  `.bat` `%*` wrapper never sees the prompt text (WinError 206 past
-  `_MAX_ARGV_CHARS`). Grok takes it through `--prompt-file`; `agentapi`
-  has no such flag and no stdin input, so its positional argument only
-  points at the file.
+  `grok` receives it in a temporary file through `--prompt-file`.
+  `agentapi` has no such flag and no stdin input: its only channel is the
+  positional argument, so `antigravity` fails closed without starting the
+  CLI whenever the prompt cannot cross that argument intact
+  (`antigravity_prompt_block`).
 - Binary discovery is reused from `core.harness.remote_worker` so both
   the line and the ad hoc HTTP worker agree on where each CLI lives.
 - Error classification is intentionally simple regex matching over
@@ -1898,11 +1898,11 @@ def _run_grok(req: AgentRequest) -> AgentResult:
 _ANTIGRAVITY_LS_ENV = "ANTIGRAVITY_LS_ADDRESS"
 # cmd.exe and a `.bat` `%*` wrapper raise WinError 206 once the command line reaches this length.
 _MAX_ARGV_CHARS = 8191
-_ANTIGRAVITY_PROMPT_PREFIX = "antigravity_prompt_"
-# No cmd.exe metacharacters: the argument crosses the `agentapi.bat` `%*` wrapper.
-ANTIGRAVITY_PROMPT_POINTER = (
-    "Read the UTF-8 file at {path} and follow the instructions in it. Reply with the requested result only."
-)
+# `agentapi.bat` forwards `%*` through cmd.exe, which cuts the argument at a newline, expands `%VAR%`
+# and executes metacharacters. The wrapper also expands into a longer line (interpreter path).
+_BATCH_UNSAFE_CHARS = frozenset('\r\n"%!&|<>^()')
+_BATCH_EXPANSION_MARGIN = 512
+ANTIGRAVITY_PROMPT_UNDELIVERABLE = "antigravity_prompt_undeliverable"
 
 
 def _command_line_chars(argv: list[str]) -> int:
@@ -2216,15 +2216,29 @@ def _await_antigravity_poll(
         _antigravity_sleep(min(_ANTIGRAVITY_POLL_INTERVAL_S, remaining))
 
 
-def build_antigravity_argv(executable: str, model: str, prompt_file: Path) -> list[str]:
-    """Argv for one read-only conversation. The prompt text is never an element (USR-582).
+def build_antigravity_argv(executable: str, model: str, prompt: str) -> list[str]:
+    """Argv for one read-only conversation.
 
     `agentapi new-conversation` accepts the prompt only as its positional argument: it has no
-    `--prompt-file` flag and does not read stdin. The argument is therefore a short pointer to
-    the UTF-8 file that holds the real prompt.
+    `--prompt-file` flag and does not read stdin. Check `antigravity_prompt_block` before spawning.
     """
-    pointer = ANTIGRAVITY_PROMPT_POINTER.format(path=prompt_file)
-    return [executable, "new-conversation", f"--model={model}", pointer]
+    return [executable, "new-conversation", f"--model={model}", prompt]
+
+
+def antigravity_prompt_block(argv: list[str]) -> Optional[str]:
+    """Why the prompt (last element of `argv`) cannot reach the CLI intact, or None when it can (USR-582)."""
+    executable, prompt = argv[0], argv[-1]
+    batch = executable.lower().endswith((".bat", ".cmd"))
+    if prompt.startswith("-"):
+        return "it starts with '-' and would be read as a flag"
+    if "\0" in prompt:
+        return "it contains a NUL character"
+    if batch and _BATCH_UNSAFE_CHARS.intersection(prompt):
+        return "it contains line breaks or cmd.exe metacharacters that the batch wrapper would alter"
+    limit = _MAX_ARGV_CHARS - (_BATCH_EXPANSION_MARGIN if batch else 0)
+    if _command_line_chars(argv) >= limit:
+        return f"the command line would reach the {limit} character limit"
+    return None
 
 
 def _antigravity_result(
@@ -2290,35 +2304,33 @@ def _run_antigravity(req: AgentRequest) -> AgentResult:
             harness="antigravity", model=req.model, duration_s=0.0, error_kind="not_installed",
         )
     tier = req.model or "flash"
+    argv = build_antigravity_argv(executable, tier, req.prompt)
+    blocked = antigravity_prompt_block(argv)
+    if blocked:
+        # This rung cannot take this prompt: `harness_infra_error` lets the cascade move on.
+        return AgentResult(
+            ok=False,
+            text=(
+                f"{ANTIGRAVITY_PROMPT_UNDELIVERABLE}: agentapi takes the prompt only as a command "
+                f"line argument and {blocked}; the call did not run."
+            ),
+            harness="antigravity", model=tier, duration_s=0.0, error_kind="harness_infra_error",
+        )
     try:
-        with probe_sandbox(prefix=_ANTIGRAVITY_PROMPT_PREFIX) as directory:
-            prompt_file = directory / "prompt.txt"
-            prompt_file.write_bytes(req.prompt.encode("utf-8"))
-            argv = build_antigravity_argv(executable, tier, prompt_file)
-            if _command_line_chars(argv) >= _MAX_ARGV_CHARS:
-                return AgentResult(
-                    ok=False,
-                    text=redact_secrets(
-                        f"Antigravity command line is longer than {_MAX_ARGV_CHARS} characters; "
-                        "the call did not run."
-                    ),
-                    harness="antigravity", model=req.model, duration_s=0.0, error_kind="crash",
-                )
-            res = _run_bounded(
-                argv,
-                input_text=None,
-                cwd=req.cwd,
-                timeout_s=req.timeout_s,
-                capabilities=tuple(req.capabilities),
-                process_harness=req.harness,
-            )
-            # Inside the sandbox: a polled conversation may still be reading the prompt file.
-            return _antigravity_result(req, tier, res, executable=executable)
+        res = _run_bounded(
+            argv,
+            input_text=None,
+            cwd=req.cwd,
+            timeout_s=req.timeout_s,
+            capabilities=tuple(req.capabilities),
+            process_harness=req.harness,
+        )
     except OSError as exc:
         return AgentResult(
             ok=False, text=redact_secrets(str(exc)), harness="antigravity", model=req.model,
             duration_s=0.0, error_kind="crash",
         )
+    return _antigravity_result(req, tier, res, executable=executable)
 
 
 _DEFAULT_OPENROUTER_MODEL = resolve_model("distill.openrouter")  # USR-185: from the model registry
