@@ -91,24 +91,25 @@ def test_sweep_delegates_removal_and_repeated_sweeps_are_idempotent(
     assert second.removed == 0
 
 
-def test_sweep_uses_live_open_file_probe_and_preserves_held_worktree(
+def test_sweep_of_20_candidates_bounds_open_files_and_preserves_the_held_worktree(
     repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    first = _workspace(repo.local, "USR-611")
-    second = _workspace(repo.local, "USR-612")
-    held_file = first / "README.md"
+    tickets = [f"USR-{number}" for number in range(620, 640)]
+    paths = [_workspace(repo.local, ticket) for ticket in tickets]
+    held_file = paths[0] / "README.md"
     calls: list[int] = []
 
-    class _Proc:
-        pid = 7
-        info = {"pid": 7, "name": "editor", "cwd": str(repo.local)}
+    def _proc(pid: int, cwd: Path, held: tuple[Path, ...] = ()) -> SimpleNamespace:
+        return SimpleNamespace(
+            info={"pid": pid, "name": "p", "cwd": str(cwd), "exe": None, "cmdline": ["p"]},
+            open_files=lambda: calls.append(pid) or [SimpleNamespace(path=str(item)) for item in held],
+        )
 
-        def open_files(self) -> list[SimpleNamespace]:
-            calls.append(1)
-            return [SimpleNamespace(path=str(held_file))]
-
+    # 200 unrelated processes (half on a generic ancestor of the checkout) and one editor in it.
+    processes = [_proc(pid, repo.tmp if pid % 2 else repo.tmp / "elsewhere") for pid in range(100, 300)]
+    processes.append(_proc(7, repo.local, (held_file,)))
     fake_psutil = SimpleNamespace(
-        process_iter=lambda _attrs: [_Proc()],
+        process_iter=lambda _attrs: processes,
         NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
         ZombieProcess=type("ZombieProcess", (Exception,), {}),
         AccessDenied=type("AccessDenied", (Exception,), {}),
@@ -116,15 +117,16 @@ def test_sweep_uses_live_open_file_probe_and_preserves_held_worktree(
     monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
 
     summary = sweep.sweep_orphan_worktrees(
-        repo.local,
-        now=BORN + timedelta(hours=49),
-        statuses={"USR-611": "completed", "USR-612": "cancelled"},
+        repo.local, now=BORN + timedelta(hours=49), statuses={ticket: "completed" for ticket in tickets}
     )
 
-    assert summary.removed == 1 and summary.blocked == 1 and summary.errors == 0
-    assert first.is_dir() and held_file.is_file() and not second.exists()
-    # No snapshot: each removal probes live, and classification does not probe at all.
-    assert len(calls) == 2
+    assert (summary.removed, summary.blocked, summary.errors) == (19, 1, 0)
+    assert paths[0].is_dir() and held_file.is_file() and not any(path.exists() for path in paths[1:])
+    # One live probe per removal attempt, none during classification, only the related process scanned.
+    assert calls == [7] * 20
+    metrics = summary.to_dict()["metrics"]
+    assert (metrics["probes"], metrics["processes"]) == (20, 20 * 201)
+    assert (metrics["candidates"], metrics["open_files_calls"]) == (20, 20)
 
 
 @pytest.mark.parametrize("age", [timedelta(hours=48), timedelta(hours=48) - timedelta(seconds=1)])

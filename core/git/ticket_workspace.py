@@ -43,7 +43,8 @@ import sys
 import time
 from contextlib import contextmanager
 import dataclasses
-from dataclasses import dataclass, field
+from contextvars import ContextVar
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Literal, Mapping, Optional, Sequence
@@ -1839,6 +1840,35 @@ def _args_mention_path(args: Sequence[str], path: Path, resolved_path: Path) -> 
     return any(marker in arg.replace("\\", "/").casefold() for arg in args for marker in markers)
 
 
+@dataclass
+class ProbeStats:
+    """Cost counters of live holder probes; numbers only, never command lines."""
+
+    probes: int = 0
+    processes: int = 0
+    candidates: int = 0
+    open_files_calls: int = 0
+    duration_s: float = 0.0
+
+    def add(self, other: "ProbeStats") -> None:
+        for item in fields(self):
+            setattr(self, item.name, getattr(self, item.name) + getattr(other, item.name))
+
+
+_PROBE_STATS: ContextVar[Optional[ProbeStats]] = ContextVar("darkfac_probe_stats", default=None)
+
+
+@contextmanager
+def collect_probe_stats() -> Iterator[ProbeStats]:
+    """Aggregate the counters of every live probe run inside the block."""
+    total = ProbeStats()
+    token = _PROBE_STATS.set(total)
+    try:
+        yield total
+    finally:
+        _PROBE_STATS.reset(token)
+
+
 def probe_worktree_holders(path: Path) -> Optional[tuple[str, ...]]:
     """``name (pid)`` of processes using ``path`` as cwd, executable or through an open file.
 
@@ -1848,12 +1878,31 @@ def probe_worktree_holders(path: Path) -> Optional[tuple[str, ...]]:
     ``AccessDenied`` for an individual property is skipped. Every call reads the
     live process table; nothing is cached between calls. The cheap fields come
     first: a cwd or executable below ``path`` is a holder outright. The slow
-    ``open_files()`` runs only for processes whose cwd is the repository root or
-    one of its parents, or whose command line mentions ``path``, which avoids a
-    machine-wide handle scan. Non-forced Git and filesystem removal still refuse
-    a blocking open handle. An empty tuple means no holder was found among the
-    relevant accessible process data. This does not remove anything.
+    ``open_files()`` runs only for processes whose cwd is the main checkout (or
+    inside it), or whose command line mentions ``path``; a cwd on a generic
+    ancestor of the repository does not qualify, which avoids a machine-wide
+    handle scan. Non-forced Git and filesystem removal still refuse a blocking
+    open handle. An empty tuple means no holder was found among the relevant
+    accessible process data. Duration and process, candidate and ``open_files()``
+    counts are logged. This does not remove anything.
     """
+    stats = ProbeStats(probes=1)
+    started = time.perf_counter()
+    try:
+        return _scan_holders(path, stats)
+    finally:
+        stats.duration_s = time.perf_counter() - started
+        total = _PROBE_STATS.get()
+        if total is not None:
+            total.add(stats)
+        logger.info(
+            "worktree holder probe path=%s duration_s=%.2f processes=%d candidates=%d open_files_calls=%d",
+            path, stats.duration_s, stats.processes, stats.candidates, stats.open_files_calls,
+        )
+
+
+def _scan_holders(path: Path, stats: ProbeStats) -> Optional[tuple[str, ...]]:
+    """Body of :func:`probe_worktree_holders`; fills ``stats`` as it goes."""
     try:
         import psutil  # optional
     except ImportError:
@@ -1874,6 +1923,7 @@ def probe_worktree_holders(path: Path) -> Optional[tuple[str, ...]]:
     try:
         # These attributes are prefetched into ``proc.info``; denied ones come back as None.
         for proc in psutil.process_iter(["pid", "name", "cwd", "exe", "cmdline"]):
+            stats.processes += 1
             info = getattr(proc, "info", {})
             try:
                 cwd = info["cwd"] if "cwd" in info else proc.cwd()
@@ -1890,13 +1940,15 @@ def probe_worktree_holders(path: Path) -> Optional[tuple[str, ...]]:
             using_path = (cwd is not None and _is_within(cwd, path)) or bool(
                 executable and os.path.isabs(executable) and _is_within(executable, path)
             )
-            needs_open_files = (
-                cwd is not None
-                and repository_root is not None
-                and (_is_within(path, cwd) or _is_within(repository_root, cwd))
-            ) or _args_mention_path(info.get("cmdline") or (), path, resolved_path)
-            if not using_path and needs_open_files:
+            # Cheap checks only: never an ancestor of the repository (``C:\``, a home dir).
+            needs_open_files = not using_path and (
+                (cwd is not None and repository_root is not None and _is_within(cwd, repository_root))
+                or _args_mention_path(info.get("cmdline") or (), path, resolved_path)
+            )
+            if needs_open_files:
+                stats.candidates += 1
                 try:
+                    stats.open_files_calls += 1
                     using_path = any(_is_within(item.path, path) for item in proc.open_files())
                 except (psutil.NoSuchProcess, psutil.ZombieProcess, psutil.AccessDenied):
                     continue

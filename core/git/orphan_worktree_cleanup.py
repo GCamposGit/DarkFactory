@@ -6,6 +6,7 @@ import argparse
 import json
 import logging
 import os
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -47,6 +48,7 @@ class CleanupSummary:
     ignored: int = 0
     errors: int = 0
     details: list[dict[str, str]] = field(default_factory=list)
+    metrics: dict[str, float] = field(default_factory=dict)
 
     def record(self, category: str, path: Path | str, reason: str, detail: str = "") -> None:
         setattr(self, category, getattr(self, category) + 1)
@@ -93,27 +95,37 @@ def sweep_orphan_worktrees(
     # Classification proves ownership, age, registration and Git state without a
     # process scan: cleanup() probes live right before each destructive call, and a
     # holder found there is still recorded as blocked and preserved.
-    for index, entry in enumerate(entries):
-        _process_sweep_entry(
-            index,
-            entry,
-            summary=summary,
-            main_root=main_root,
-            moment=moment,
-            runner=runner,
-            holder_probe=holder_probe,
-            classify_probe=lambda _path: (),
-            queue_lookup=queue_lookup,
-            statuses=statuses,
-        )
+    started = time.perf_counter()
+    with ticket_workspace.collect_probe_stats() as probes:
+        for index, entry in enumerate(entries):
+            _process_sweep_entry(
+                index,
+                entry,
+                summary=summary,
+                main_root=main_root,
+                moment=moment,
+                runner=runner,
+                holder_probe=holder_probe,
+                classify_probe=lambda _path: (),
+                queue_lookup=queue_lookup,
+                statuses=statuses,
+            )
+    summary.metrics = {**asdict(probes), "probe_duration_s": probes.duration_s, "duration_s": time.perf_counter() - started}
 
     logger.info(
-        "orphan worktree sweep: removed=%d preserved=%d failures=%d (blocked=%d ignored=%d)",
+        "orphan worktree sweep: removed=%d preserved=%d failures=%d (blocked=%d ignored=%d) "
+        "duration_s=%.2f probes=%d probe_duration_s=%.2f processes=%d candidates=%d open_files_calls=%d",
         summary.removed,
         summary.blocked + summary.ignored,
         summary.errors,
         summary.blocked,
         summary.ignored,
+        summary.metrics["duration_s"],
+        probes.probes,
+        probes.duration_s,
+        probes.processes,
+        probes.candidates,
+        probes.open_files_calls,
     )
     return summary
 
