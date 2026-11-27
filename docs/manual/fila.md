@@ -44,7 +44,10 @@ O bootstrap aplica a mesma regra antes de consultar credenciais ou criar o remot
 - Projeto registrado sem esse contrato: erro estruturado `cause=project_validate_missing`. A `message` cita o Project Adoption Gateway (skill 07) e pede o comando de validação no onboarding.
 - Projeto ausente do registro: `cause=project_not_registered`. A causa é outra e a mensagem não cita o gateway.
 
-`ProjectRegistry.dispatch_contract(tickets)` aplica a mesma decisão só aos projetos que têm ticket `planned`. Cada projeto entra uma vez. Ticket concluído, cancelado ou em outro status não gera recusa. Projeto com contrato de validação e ticket `planned` não entra na lista.
+`ProjectRegistry.dispatch_contract(tickets)` aplica a mesma decisão só aos projetos que têm ticket `planned`. Cada projeto entra uma vez. Ticket sem `project_id` (ou com ele vazio) pertence a `darkfac` e passa pela mesma regra. Ticket concluído, cancelado ou em outro status não gera recusa. Projeto com contrato de validação e ticket `planned` não entra na lista.
+
+A carga do registro é integral: se o arquivo não puder ser lido, a raiz não for uma lista ou qualquer entrada for inválida, nenhuma entrada do arquivo é publicada. Todo projeto é recusado com `cause=project_registry_unavailable`, e `register_project()`/`save()` falham sem sobrescrever o arquivo, até uma leitura completa válida.
+
 ## Leitura
 
 `core.demands.store.DemandsStore` (usado pelo despachante, Hub e `/tickets`) lê o control store

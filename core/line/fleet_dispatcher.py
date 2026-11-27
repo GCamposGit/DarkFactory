@@ -1136,6 +1136,8 @@ class FleetDispatcher:
         cycles and dispatcher restarts, while allowing a corrected project to
         become eligible immediately.
         """
+        from core.projects.registry import ticket_project_id
+
         registry = self.project_registry_factory()
         refusals = registry.dispatch_contract(demands)
         if not refusals:
@@ -1147,7 +1149,7 @@ class FleetDispatcher:
         for demand in demands:
             if demand.get("status") != "planned":
                 continue
-            project_id = str(demand.get("project_id") or demand.get("project") or "")
+            project_id = ticket_project_id(demand)
             if project_id in refused_by_project:
                 tickets_by_project.setdefault(project_id, []).append(str(demand.get("id", "")))
 

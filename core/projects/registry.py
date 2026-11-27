@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 DISPATCHABLE_TICKET_STATUS = "planned"
 CAUSE_PROJECT_NOT_REGISTERED = "project_not_registered"
 CAUSE_PROJECT_VALIDATE_MISSING = "project_validate_missing"
+CAUSE_PROJECT_REGISTRY_UNAVAILABLE = "project_registry_unavailable"
+# A ticket that names no project belongs to the factory itself (same default as
+# the ticket models, the fleet selection and the launcher).
+DEFAULT_TICKET_PROJECT_ID = "darkfac"
 
 _ADOPTION_GATEWAY_HINT = (
     "Execute o Project Adoption Gateway (skill 07) no onboarding e declare "
@@ -34,7 +38,8 @@ class ProjectDispatchEligibility:
     ``eligible`` is true only when the project is registered and declares
     ``commands.validate``. ``cause`` keeps a missing project
     (``project_not_registered``) distinct from a missing validation contract
-    (``project_validate_missing``).
+    (``project_validate_missing``) and from a registry that could not be read
+    in full (``project_registry_unavailable``).
     """
 
     project_id: str
@@ -84,6 +89,20 @@ def ticket_is_dispatchable(ticket: object) -> bool:
     return _ticket_status(ticket) == DISPATCHABLE_TICKET_STATUS
 
 
+def ticket_project_id(ticket: object) -> str:
+    """Project that owns a ticket; an absent or empty id means ``darkfac``."""
+    return str(_ticket_value(ticket, "project_id", "project") or DEFAULT_TICKET_PROJECT_ID)
+
+
+def _registry_unavailable(project_id: str, detail: str) -> ProjectDispatchEligibility:
+    return ProjectDispatchEligibility(
+        project_id=project_id,
+        eligible=False,
+        cause=CAUSE_PROJECT_REGISTRY_UNAVAILABLE,
+        message=f"Registro de projetos indisponível; corrija o arquivo antes de despachar. {detail}",
+    )
+
+
 def _missing_project(project_id: str) -> ProjectDispatchEligibility:
     return ProjectDispatchEligibility(
         project_id=project_id,
@@ -122,24 +141,45 @@ class ProjectRegistry:
     def __init__(self, projects_file: Optional[Path] = None) -> None:
         self.projects_file = projects_file or (project_root() / ".factory" / "projects.json")
         self._projects: Dict[str, ProjectDescriptor] = {}
+        self._load_error: Optional[str] = None
         self._load()
 
     def _load(self) -> None:
-        """Load projects from disk or initialize with defaults."""
-        self._projects = {p.id: p for p in DEFAULT_PROJECTS}
+        """Load projects from disk or initialize with defaults.
 
-        if self.projects_file.is_file():
-            try:
-                data = json.loads(self.projects_file.read_text(encoding="utf-8"))
-                if isinstance(data, list):
-                    for item in data:
-                        proj = ProjectDescriptor.model_validate(item)
-                        self._projects[proj.id] = proj
-            except Exception as exc:
-                logger.error(f"Failed to load projects from {self.projects_file}: {exc}")
+        The load is all-or-nothing: entries are published only after every one
+        of them validates. A file that cannot be read in full leaves just the
+        defaults and marks the registry unavailable, which refuses dispatch and
+        writes until a later load succeeds.
+        """
+        projects = {p.id: p for p in DEFAULT_PROJECTS}
+        self._projects = dict(projects)
+        self._load_error = None
+
+        if not self.projects_file.exists():
+            return
+        try:
+            data = json.loads(self.projects_file.read_text(encoding="utf-8"))
+            if not isinstance(data, list):
+                raise ValueError("the registry root must be a JSON list")
+            for item in data:
+                proj = ProjectDescriptor.model_validate(item)
+                projects[proj.id] = proj
+        except Exception as exc:
+            # The exception text may echo file values; the refusal carries only its type.
+            self._load_error = f"Falha ao ler {self.projects_file} ({type(exc).__name__})."
+            logger.error(f"Failed to load projects from {self.projects_file}: {exc}")
+            return
+        self._projects = projects
 
     def save(self) -> None:
-        """Persist registered projects to disk."""
+        """Persist registered projects to disk.
+
+        Refused while the registry is unavailable, so a partial view never
+        overwrites the file that still has to be repaired.
+        """
+        if self._load_error:
+            raise ValueError(_registry_unavailable("", self._load_error).message)
         self.projects_file.parent.mkdir(parents=True, exist_ok=True)
         # by_alias=True keeps ProjectCommands.validate_cmds serialized under
         # its public JSON key "validate" (see models.ProjectCommands).
@@ -162,6 +202,8 @@ class ProjectRegistry:
         at least one validation command, which prevents creating a project
         that the fleet would refuse as soon as it receives a planned ticket.
         """
+        if self._load_error:
+            raise ValueError(_registry_unavailable(project.id, self._load_error).message)
         if not declares_validation_contract(project):
             raise ValueError(_missing_validate(project.id).message)
         self._projects[project.id] = project
@@ -184,7 +226,11 @@ class ProjectRegistry:
         message points at the Project Adoption Gateway. An unknown id uses
         a different cause from a missing contract. Loading the registry does
         not call this: a legacy descriptor stays readable either way.
+        When the registry file could not be read in full, every project is
+        refused.
         """
+        if self._load_error:
+            return _registry_unavailable(project_id, self._load_error)
         project = self.get_project(project_id)
         if project is None:
             return _missing_project(project_id)
@@ -206,8 +252,8 @@ class ProjectRegistry:
         for ticket in tickets:
             if not ticket_is_dispatchable(ticket):
                 continue
-            project_id = str(_ticket_value(ticket, "project_id", "project") or "")
-            if not project_id or project_id in seen:
+            project_id = ticket_project_id(ticket)
+            if project_id in seen:
                 continue
             seen.add(project_id)
             verdict = self.dispatch_eligibility(project_id)

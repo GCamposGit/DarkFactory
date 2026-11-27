@@ -169,6 +169,21 @@ def test_invalid_project_is_aggregated_deduplicated_and_released_after_registry_
     assert any(ticket == "BAD-01" for ticket, _ in third.launched)
 
 
+def test_ticket_without_project_id_is_blocked_when_darkfac_lacks_validation(tmp_path):
+    from core.projects.registry import ProjectRegistry
+
+    registry_path = tmp_path / "projects.json"
+    registry_path.write_text('[{"id": "darkfac", "name": "Core"}]', encoding="utf-8")
+    env = Env(tmp_path, [_d("USR-01")])
+    env.d.project_registry_factory = lambda: ProjectRegistry(projects_file=registry_path)
+
+    cycle = env.d.run_cycle()
+
+    assert env.launched == []
+    assert cycle["skipped"]["USR-01"] == "project_validate_missing"
+    assert cycle["project_contract_blocks"]["darkfac"]["tickets"] == ["USR-01"]
+
+
 def test_selection_orders_eligible_tickets_by_priority_then_stable_creation_and_id():
     demands = [
         {**_d("USR-04"), "priority": 2, "created_at": "2026-01-01"},

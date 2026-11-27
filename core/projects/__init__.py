@@ -11,6 +11,7 @@ from .models import (
 )
 from .registry import (
     CAUSE_PROJECT_NOT_REGISTERED,
+    CAUSE_PROJECT_REGISTRY_UNAVAILABLE,
     CAUSE_PROJECT_VALIDATE_MISSING,
     ProjectDispatchEligibility,
     ProjectRegistry,
@@ -22,6 +23,7 @@ from .registry import (
 
 __all__ = [
     "CAUSE_PROJECT_NOT_REGISTERED",
+    "CAUSE_PROJECT_REGISTRY_UNAVAILABLE",
     "CAUSE_PROJECT_VALIDATE_MISSING",
     "DeployConfig",
     "DeployTargetType",

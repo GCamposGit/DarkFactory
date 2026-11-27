@@ -9,6 +9,7 @@ from core.demands.models import UserTicket
 from core.projects.models import ProjectCommands, ProjectDescriptor
 from core.projects.registry import (
     CAUSE_PROJECT_NOT_REGISTERED,
+    CAUSE_PROJECT_REGISTRY_UNAVAILABLE,
     CAUSE_PROJECT_VALIDATE_MISSING,
     ProjectRegistry,
 )
@@ -188,3 +189,44 @@ def test_dispatch_contract_refuses_only_projects_with_dispatchable_tickets(tmp_p
     assert by_project["aberto"].cause != by_project["fantasma"].cause
     assert registry.get_project("quieto") is not None
     assert registry.get_project("aberto") is not None
+
+
+def test_ticket_without_project_id_is_held_to_the_darkfac_contract(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, ProjectDescriptor(id="darkfac", name="Core"))
+
+    refusals = registry.dispatch_contract([
+        {"id": "USR-1", "status": "planned"},
+        {"id": "USR-2", "project_id": "", "status": "planned"},
+    ])
+
+    assert [(item.project_id, item.cause) for item in refusals] == [
+        ("darkfac", CAUSE_PROJECT_VALIDATE_MISSING),
+    ]
+
+
+def test_partially_invalid_registry_refuses_every_project_and_is_not_overwritten(tmp_path: Path) -> None:
+    path = tmp_path / "projects.json"
+    valid = ProjectDescriptor(
+        id="acme", name="Acme", commands=ProjectCommands(validate=["python -m pytest"]),
+    )
+    rows = [valid.model_dump(by_alias=True)]
+    for content in (json.dumps(rows + [{"name": "sem id"}]), "{not json", json.dumps({"id": "acme"})):
+        path.write_text(content, encoding="utf-8")
+
+        registry = ProjectRegistry(projects_file=path)
+
+        assert registry.get_project("acme") is None
+        for project_id in ("acme", "darkfac"):
+            verdict = registry.dispatch_eligibility(project_id)
+            assert verdict.eligible is False
+            assert verdict.cause == CAUSE_PROJECT_REGISTRY_UNAVAILABLE
+        try:
+            registry.register_project(valid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("an unavailable registry must refuse writes")
+        assert path.read_text(encoding="utf-8") == content
+
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    assert ProjectRegistry(projects_file=path).dispatch_eligibility("acme").eligible is True
