@@ -101,7 +101,7 @@ def test_sweep_uses_live_open_file_probe_and_preserves_held_worktree(
 
     class _Proc:
         pid = 7
-        info = {"pid": 7, "name": "editor", "cwd": str(repo.local / ".git")}
+        info = {"pid": 7, "name": "editor", "cwd": str(repo.local)}
 
         def open_files(self) -> list[SimpleNamespace]:
             calls.append(1)
@@ -123,9 +123,8 @@ def test_sweep_uses_live_open_file_probe_and_preserves_held_worktree(
 
     assert summary.removed == 1 and summary.blocked == 1 and summary.errors == 0
     assert first.is_dir() and held_file.is_file() and not second.exists()
-    # Classification defers inspection until cleanup. The sweep shares process
-    # metadata across removals, so open_files is fetched once for this process.
-    assert len(calls) == 1
+    # No snapshot: each removal probes live, and classification does not probe at all.
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize("age", [timedelta(hours=48), timedelta(hours=48) - timedelta(seconds=1)])

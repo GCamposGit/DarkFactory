@@ -393,7 +393,10 @@ alterado pelo próprio ticket depois do hash gravado na criação; como o HEAD d
 commits fora da base, eles seguem preservados (`detached_outside_base`).
 
 Cada remoção é delegada a `ticket_workspace.cleanup`, que revalida alterações e processos
-logo antes de remover. Registros `cleanup_pending` permanecem para observabilidade e são
+logo antes de remover. A sonda de processos é sempre ao vivo, sem cache, e a classificação da
+varredura não a repete (USR-569). `cwd` ou executável dentro da worktree bloqueiam direto;
+`open_files()`, a parte lenta, só é consultado para processos com `cwd` na raiz do repositório
+ou acima dela, ou cuja linha de comando cita a worktree. Registros `cleanup_pending` permanecem para observabilidade e são
 retentados pela varredura diária. O resumo JSON registra contagens agregadas de `removed`, `preserved`
 e `failures`, além de `blocked`, `ignored` e `errors`, com o motivo por caminho. Falha de
 leitura ou de limpeza de uma worktree é registrada e a análise continua nas demais. Para

@@ -717,20 +717,6 @@ def test_cleanup_skips_windows_open_files_handle_buffer_overflow_only(
     assert denied_res.reason == "process_state_unknown"
     assert ws_unreadable_cmd.path.exists()
 
-    ws_cached_1 = create_workspace("USR-win-cache-1", cwd=repo.local)
-    ws_cached_2 = create_workspace("USR-win-cache-2", cwd=repo.local)
-    shared_proc = SimpleNamespace(
-        pid=9005,
-        cwd=lambda: str(repo.local),
-        open_files=lambda: (_ for _ in ()).throw(RuntimeError("SystemExtendedHandleInformation buffer too big")),
-        cmdline=lambda: ["python.exe", str(ws_cached_2.path / "held.py")],
-        info={"name": "python.exe", "pid": 9005},
-    )
-    fake_psutil.process_iter = lambda _attrs: [shared_proc]
-    snapshot_probe = ticket_workspace.snapshot_holder_probe()
-    assert snapshot_probe(ws_cached_1.path) == ()
-    assert snapshot_probe(ws_cached_2.path) == ("python.exe (pid 9005)",)
-
     ws_posix_flag = create_workspace("USR-win-posix-flag", cwd=repo.local)
     posix_flag_proc = SimpleNamespace(
         cwd=lambda: str(repo.local),
@@ -771,10 +757,8 @@ def test_cleanup_preserves_a_worktree_opened_by_a_process_with_an_external_cwd(
 ) -> None:
     ws = create_workspace("USR-218-open-file", cwd=repo.local)
     held_file = SimpleNamespace(path=str(ws.path / "README.md"))
-    specific_cwd = repo.local / "src"
-    specific_cwd.mkdir(exist_ok=True)
     process = SimpleNamespace(
-        cwd=lambda: str(specific_cwd),
+        cwd=lambda: str(repo.local),
         open_files=lambda: [held_file],
         info={"name": "worker", "pid": 314},
     )
@@ -794,43 +778,16 @@ def test_cleanup_preserves_a_worktree_opened_by_a_process_with_an_external_cwd(
     assert ws.path.exists()
 
 
+@pytest.mark.parametrize("field", ["cwd", "exe"])
 def test_probe_holders_uses_cheap_worktree_metadata_before_open_files(
-    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, field: str
 ) -> None:
-    ws = create_workspace("USR-569-direct-holder", cwd=repo.local)
+    ws = create_workspace(f"USR-569-direct-{field}", cwd=repo.local)
+    info = {"name": "editor", "pid": 569, "cwd": str(repo.tmp), "exe": None, "cmdline": ["editor"]}
+    info[field] = str(ws.path / "tool")
     process = SimpleNamespace(
-        cwd=lambda: str(repo.tmp),
         open_files=lambda: (_ for _ in ()).throw(AssertionError("direct holder must not scan open files")),
-        info={"name": "editor", "pid": 569, "cwd": str(repo.tmp), "exe": None,
-              "cmdline": ["editor", str(ws.path / "README.md")]},
-    )
-    requested: list[list[str]] = []
-
-    def process_iter(attrs: list[str]) -> list[SimpleNamespace]:
-        requested.append(attrs)
-        return [process]
-
-    fake_psutil = SimpleNamespace(
-        process_iter=process_iter,
-        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
-        ZombieProcess=type("ZombieProcess", (Exception,), {}),
-        AccessDenied=type("AccessDenied", (Exception,), {}),
-    )
-    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
-
-    assert ticket_workspace.probe_worktree_holders(ws.path) == ("editor (pid 569)",)
-    assert requested == [["pid", "name", "cwd", "exe", "cmdline"]]
-
-
-def test_probe_holders_skips_open_files_for_processes_at_repository_root(
-    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ws = create_workspace("USR-569-root-cwd", cwd=repo.local)
-    process = SimpleNamespace(
-        cwd=lambda: str(repo.local),
-        open_files=lambda: (_ for _ in ()).throw(AssertionError("root-cwd process must be filtered")),
-        info={"name": "dispatcher", "pid": 570, "cwd": str(repo.local), "exe": None,
-              "cmdline": ["python", "dispatcher.py"]},
+        info=info,
     )
     fake_psutil = SimpleNamespace(
         process_iter=lambda _attrs: [process],
@@ -840,6 +797,12 @@ def test_probe_holders_skips_open_files_for_processes_at_repository_root(
     )
     monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
 
+    assert ticket_workspace.probe_worktree_holders(ws.path) == ("editor (pid 569)",)
+
+    # A bare pseudo-process exe name is not a location, even while we stand in the worktree.
+    process.info = {**info, "cwd": str(repo.tmp), "exe": "Registry"}
+    process.open_files = lambda: []
+    monkeypatch.chdir(ws.path)
     assert ticket_workspace.probe_worktree_holders(ws.path) == ()
 
 

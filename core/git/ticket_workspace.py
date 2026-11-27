@@ -1825,31 +1825,34 @@ def _cmdline_references_path(
         except Exception:  # noqa: BLE001 -- unexpected cmdline failure must not look like "no holder"
             memo["cmdline_unknown"] = True
             return None
-    raw_marker = str(path).replace("\\", "/").casefold()
-    resolved_marker = str(resolved_path).replace("\\", "/").casefold()
-    for arg in memo["cmdline"]:
-        if _is_within(arg, path):
-            return True
-        lowered = arg.replace("\\", "/").casefold()
-        if raw_marker in lowered or resolved_marker in lowered:
-            return True
-    return False
+    if any(_is_within(arg, path) for arg in memo["cmdline"]):
+        return True
+    return _args_mention_path(memo["cmdline"], path, resolved_path)
 
 
-def probe_worktree_holders(
-    path: Path, *, _cache: Optional[dict[int, dict[str, Any]]] = None
-) -> Optional[tuple[str, ...]]:
-    """``name (pid)`` of processes using ``path`` as cwd or through an open file.
+def _args_mention_path(args: Sequence[str], path: Path, resolved_path: Path) -> bool:
+    """True when any command-line argument embeds a location of the worktree.
+
+    Text comparison only: resolving every argument of every process is too slow.
+    """
+    markers = {str(item).replace("\\", "/").casefold() for item in (path, resolved_path)}
+    return any(marker in arg.replace("\\", "/").casefold() for arg in args for marker in markers)
+
+
+def probe_worktree_holders(path: Path) -> Optional[tuple[str, ...]]:
+    """``name (pid)`` of processes using ``path`` as cwd, executable or through an open file.
 
     ``None`` when ``psutil`` is unavailable or process enumeration fails;
     callers must preserve the worktree because its state is unknown. Windows
     commonly denies metadata access to unrelated protected processes, so an
-    ``AccessDenied`` for an individual property is skipped. Open-file paths are
-    inspected for processes whose cwd is the repository root or one of its
-    parents; unrelated processes are excluded to avoid a machine-wide handle
-    scan. Non-forced Git and filesystem removal still refuse a blocking open
-    handle. An empty tuple means no holder was found among the relevant
-    accessible process data. This does not remove anything.
+    ``AccessDenied`` for an individual property is skipped. Every call reads the
+    live process table; nothing is cached between calls. The cheap fields come
+    first: a cwd or executable below ``path`` is a holder outright. The slow
+    ``open_files()`` runs only for processes whose cwd is the repository root or
+    one of its parents, or whose command line mentions ``path``, which avoids a
+    machine-wide handle scan. Non-forced Git and filesystem removal still refuse
+    a blocking open handle. An empty tuple means no holder was found among the
+    relevant accessible process data. This does not remove anything.
     """
     try:
         import psutil  # optional
@@ -1869,17 +1872,11 @@ def probe_worktree_holders(
     found: list[str] = []
     warned_overflow = False
     try:
-        # psutil can fetch these inexpensive fields together. Besides avoiding one
-        # metadata syscall per process, they let us identify direct worktree users
-        # before asking the much slower open_files() API for a process-wide handle
-        # list.
+        # These attributes are prefetched into ``proc.info``; denied ones come back as None.
         for proc in psutil.process_iter(["pid", "name", "cwd", "exe", "cmdline"]):
-            memo = _cache.setdefault(proc.pid, {}) if _cache is not None else {}
+            info = getattr(proc, "info", {})
             try:
-                if "cwd" not in memo:
-                    info = getattr(proc, "info", {})
-                    memo["cwd"] = info.get("cwd") if "cwd" in info else proc.cwd()
-                cwd = memo["cwd"]
+                cwd = info["cwd"] if "cwd" in info else proc.cwd()
             except (psutil.NoSuchProcess, psutil.ZombieProcess):
                 continue
             except psutil.AccessDenied:
@@ -1887,60 +1884,37 @@ def probe_worktree_holders(
             except Exception:  # noqa: BLE001 -- an unexpected per-process error must not look like "no holder"
                 logger.warning("Could not inspect process paths for %s; preserving it", path)
                 return None
-            info = getattr(proc, "info", {})
             executable = info.get("exe")
-            command_line = info.get("cmdline")
-            normalized_target = _norm(path)
-            target_in_command = False
-            if command_line:
-                command_text = " ".join(command_line) if isinstance(command_line, (list, tuple)) else str(command_line)
-                target_in_command = normalized_target in os.path.normcase(command_text.replace("\\", os.sep))
-            using_path = (
-                (cwd is not None and _is_within(cwd, path))
-                or (executable is not None and _is_within(executable, path))
-                or target_in_command
+            # Windows pseudo-processes report a bare name ("Registry") as exe; a relative
+            # value would resolve against our own cwd and look like a holder.
+            using_path = (cwd is not None and _is_within(cwd, path)) or bool(
+                executable and os.path.isabs(executable) and _is_within(executable, path)
             )
-            if using_path:
-                found.append(f"{info.get('name')} (pid {info.get('pid')})")
-                continue
-            process_cwd_is_related = (
+            needs_open_files = (
                 cwd is not None
                 and repository_root is not None
-                and _is_within(cwd, repository_root)
-                and _norm(cwd) != _norm(repository_root)
-            )
-            if not using_path and process_cwd_is_related:
-                if not memo.get("files_overflow"):
-                    try:
-                        if "files" not in memo:
-                            memo["files"] = tuple(open_file.path for open_file in proc.open_files())
-                        using_path = any(_is_within(open_path, path) for open_path in memo["files"])
-                    except (psutil.NoSuchProcess, psutil.ZombieProcess):
-                        continue
-                    except psutil.AccessDenied:
-                        continue
-                    except RuntimeError as exc:
-                        if "SystemExtendedHandleInformation" in str(exc):
-                            if not warned_overflow:
-                                logger.warning(
-                                    "Windows open_files() handle buffer overflow while probing %s; falling back to cmdline inspection",
-                                    path,
-                                )
-                                warned_overflow = True
-                            memo["files"] = ()
-                            memo["files_overflow"] = True
-                        else:
-                            logger.warning("Could not inspect process paths for %s; preserving it", path)
-                            return None
-                    except Exception:  # noqa: BLE001 -- unexpected errors must not look like "no holder"
+                and (_is_within(path, cwd) or _is_within(repository_root, cwd))
+            ) or _args_mention_path(info.get("cmdline") or (), path, resolved_path)
+            if not using_path and needs_open_files:
+                try:
+                    using_path = any(_is_within(item.path, path) for item in proc.open_files())
+                except (psutil.NoSuchProcess, psutil.ZombieProcess, psutil.AccessDenied):
+                    continue
+                except RuntimeError as exc:
+                    if "SystemExtendedHandleInformation" not in str(exc):
                         logger.warning("Could not inspect process paths for %s; preserving it", path)
                         return None
-                if not using_path and memo.get("files_overflow"):
+                    if not warned_overflow:
+                        logger.warning(
+                            "Windows open_files() handle buffer overflow while probing %s; falling back to cmdline inspection",
+                            path,
+                        )
+                        warned_overflow = True
                     cmdline_match = _cmdline_references_path(
                         proc,
                         path,
                         resolved_path,
-                        memo,
+                        {},
                         gone_exceptions=(psutil.NoSuchProcess, psutil.ZombieProcess),
                         unknown_exceptions=(psutil.AccessDenied, OSError),
                     )
@@ -1951,24 +1925,15 @@ def probe_worktree_holders(
                         )
                         return None
                     using_path = cmdline_match
+                except Exception:  # noqa: BLE001 -- unexpected errors must not look like "no holder"
+                    logger.warning("Could not inspect process paths for %s; preserving it", path)
+                    return None
             if using_path:
                 found.append(f"{info.get('name')} (pid {info.get('pid')})")
     except Exception:  # noqa: BLE001 -- cannot prove the worktree is idle
         logger.warning("Could not inspect processes for %s; preserving it", path)
         return None
     return tuple(found)
-
-
-def snapshot_holder_probe() -> HolderProbe:
-    """A :func:`probe_worktree_holders` that memoizes per-process cwd and open files.
-
-    For sweeping many worktrees in one pass: each invocation still enumerates current
-    processes, while the expensive per-process cwd and ``open_files()`` metadata is
-    collected at most once per process. Sharing this probe with cleanup avoids repeating
-    those metadata syscalls for every worktree removed in the same sweep.
-    """
-    cache: dict[int, dict[str, Any]] = {}
-    return lambda path: probe_worktree_holders(path, _cache=cache)
 
 
 def _ledger_ticket_status(ledger: Path, ticket_id: str) -> tuple[Optional[str], bool]:
