@@ -49,6 +49,8 @@ class FakeMcp:
         self.token = token
         self.requests: list[dict[str, Any]] = []
         self._seen = 0
+        self.session_id = "sess-4b1d" if mode == "ok" else ""
+        self._initialized = False
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -93,9 +95,11 @@ class FakeMcp:
             if self.mode == "garbage" or (self.mode == "init_then_drop" and seen > 1):
                 conn.sendall(b"HELLO\n")
                 return
-            message, accept, has_auth = _read_request(conn)
-            self.requests.append({"body": message, "accept": accept, "has_auth": has_auth})
-            status, content_type, body, extra = self._reply(message)
+            message, accept, has_auth, session = _read_request(conn)
+            self.requests.append(
+                {"body": message, "accept": accept, "has_auth": has_auth, "session": session}
+            )
+            status, content_type, body, extra = self._reply(message, session)
             head = (
                 f"HTTP/1.1 {status} OK\r\n"
                 f"Content-Type: {content_type}\r\n"
@@ -113,7 +117,7 @@ class FakeMcp:
             except OSError:
                 pass
 
-    def _reply(self, message: dict[str, Any]) -> tuple[int, str, bytes, str]:
+    def _reply(self, message: dict[str, Any], session: str) -> tuple[int, str, bytes, str]:
         if self.mode == "plain":
             return 200, "text/plain", b"ok", ""
         if self.mode == "protocol":
@@ -153,7 +157,14 @@ class FakeMcp:
             body = f"event: message\ndata: {payload}\n\n".encode("utf-8")
             return 200, "text/event-stream", body, ""
         method = message.get("method")
+        if method != "initialize" and session != self.session_id:
+            return 400, "text/plain", b"missing session", ""
+        if method == "notifications/initialized":
+            self._initialized = True
+            return 202, "text/plain", b"", ""
         if method == "tools/call":
+            if not self._initialized:
+                return 400, "text/plain", b"not initialized", ""
             name = (message.get("params") or {}).get("name")
             if name == "search":
                 result: dict[str, Any] = {
@@ -183,10 +194,11 @@ class FakeMcp:
                 },
             }
         ).encode("utf-8")
-        return 200, "application/json", body, ""
+        issued = f"Mcp-Session-Id: {self.session_id}\r\n" if self.session_id else ""
+        return 200, "application/json", body, issued
 
 
-def _read_request(conn: socket.socket) -> tuple[dict[str, Any], str, bool]:
+def _read_request(conn: socket.socket) -> tuple[dict[str, Any], str, bool, str]:
     conn.settimeout(2)
     data = b""
     while b"\r\n\r\n" not in data:
@@ -198,6 +210,7 @@ def _read_request(conn: socket.socket) -> tuple[dict[str, Any], str, bool]:
     length = 0
     accept = ""
     has_auth = False
+    session = ""
     for line in head.decode("iso-8859-1", errors="replace").split("\r\n"):
         lower = line.lower()
         if lower.startswith("content-length:"):
@@ -206,6 +219,8 @@ def _read_request(conn: socket.socket) -> tuple[dict[str, Any], str, bool]:
             accept = line.split(":", 1)[1].strip()
         elif lower.startswith("authorization:"):
             has_auth = True
+        elif lower.startswith("mcp-session-id:"):
+            session = line.split(":", 1)[1].strip()
     while len(rest) < length:
         piece = conn.recv(4096)
         if not piece:
@@ -216,7 +231,7 @@ def _read_request(conn: socket.socket) -> tuple[dict[str, Any], str, bool]:
         message = json.loads(raw.decode("utf-8")) if raw else {}
     except json.JSONDecodeError:
         message = {}
-    return message if isinstance(message, dict) else {}, accept, has_auth
+    return message if isinstance(message, dict) else {}, accept, has_auth, session
 
 
 @pytest.fixture
@@ -401,8 +416,9 @@ def test_search_after_broken_tool_call_stays_insufficient(mcp_server, tmp_path: 
     assert result.citations == []
 
 
-def test_live_search_uses_mcp_result(mcp_server, tmp_path: Path) -> None:
-    server = mcp_server("ok")
+@pytest.mark.parametrize("mode", ["ok", "stateless"])
+def test_live_search_completes_mcp_lifecycle(mcp_server, tmp_path: Path, mode: str) -> None:
+    server = mcp_server(mode)
     result = _client(server.url, tmp_path).search(
         KnowledgeQuery(query="timeout do supervisor", project_id="darkfac", min_score=0.55)
     )
@@ -410,7 +426,9 @@ def test_live_search_uses_mcp_result(mcp_server, tmp_path: Path) -> None:
     assert len(result.citations) == 1
     assert result.citations[0].file_path == "darkfac/nota.md"
     methods = [item["body"].get("method") for item in server.requests]
-    assert methods == ["initialize", "tools/call"]
+    # First initialize is the healthcheck; the tool call then runs its own full session.
+    assert methods == ["initialize", "initialize", "notifications/initialized", "tools/call"]
+    assert [item["session"] for item in server.requests] == ["", "", server.session_id, server.session_id]
 
 
 def test_mock_search_still_returns_citations() -> None:

@@ -217,10 +217,21 @@ class _McpHttpResult:
     kind: str
     payload: Optional[dict]
     http_status: Optional[int]
+    session_id: Optional[str] = None
 
 
-def _post_mcp(url: str, message: Dict[str, Any], timeout_sec: float, *, expect: str) -> _McpHttpResult:
-    """POST one JSON-RPC message and classify the MCP/HTTP reply. Never raises."""
+def _post_mcp(
+    url: str,
+    message: Dict[str, Any],
+    timeout_sec: float,
+    *,
+    expect: str,
+    session_id: Optional[str] = None,
+) -> _McpHttpResult:
+    """POST one JSON-RPC message and classify the MCP/HTTP reply. Never raises.
+
+    ``expect="notification"`` accepts any 2xx without a body, as the server owes no reply.
+    """
     try:
         parsed = urlparse(url)
         host = parsed.hostname
@@ -233,11 +244,18 @@ def _post_mcp(url: str, message: Dict[str, Any], timeout_sec: float, *, expect: 
         body = json.dumps(message).encode("utf-8")
         connection_cls = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
         conn = connection_cls(host, port, timeout=timeout_sec)
+        headers = _auth_headers()
+        if session_id:
+            headers["Mcp-Session-Id"] = session_id
         try:
-            conn.request("POST", path, body=body, headers=_auth_headers())
+            conn.request("POST", path, body=body, headers=headers)
             resp = conn.getresponse()
-            raw = _read_mcp_body(resp)
             status = resp.status
+            if expect == "notification":
+                kind = "ok" if 200 <= status < 300 else "protocol_failure"
+                return _McpHttpResult(kind, None, status)
+            raw = _read_mcp_body(resp)
+            issued_session = resp.getheader("Mcp-Session-Id")
             content_type = resp.getheader("Content-Type") or ""
         finally:
             conn.close()
@@ -257,7 +275,7 @@ def _post_mcp(url: str, message: Dict[str, Any], timeout_sec: float, *, expect: 
     kind = _classify_message(payload, expect=expect)
     if kind == "ok" and not (200 <= status < 300):
         kind = "protocol_failure"
-    return _McpHttpResult(kind, payload, status)
+    return _McpHttpResult(kind, payload, status, issued_session)
 
 
 def _initialize_message() -> Dict[str, Any]:
@@ -271,6 +289,24 @@ def _initialize_message() -> Dict[str, Any]:
             "clientInfo": {"name": "darkfac-knowledge", "version": "1"},
         },
     }
+
+
+def _open_mcp_session(url: str, timeout_sec: float) -> _McpHttpResult:
+    """Run the MCP lifecycle: initialize, then notifications/initialized. Never raises.
+
+    On success ``session_id`` holds the server's Mcp-Session-Id, or None for stateless servers.
+    """
+    opened = _post_mcp(url, _initialize_message(), timeout_sec, expect="initialize")
+    if opened.kind != "ok":
+        return opened
+    notified = _post_mcp(
+        url,
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        timeout_sec,
+        expect="notification",
+        session_id=opened.session_id,
+    )
+    return opened if notified.kind == "ok" else notified
 
 
 def _registered_tools(payload: Optional[dict]) -> List[str]:
@@ -562,11 +598,15 @@ except Exception as exc:
         endpoint = _public_endpoint(self.mcp_url or CANONICAL_MCP_URL)
         message = {
             "jsonrpc": "2.0",
-            "id": 1,
+            "id": 2,
             "method": "tools/call",
             "params": {"name": tool_name, "arguments": arguments},
         }
-        probed = _post_mcp(self.mcp_url or "", message, timeout, expect="tool")
+        probed = _open_mcp_session(self.mcp_url or "", timeout)
+        if probed.kind == "ok":
+            probed = _post_mcp(
+                self.mcp_url or "", message, timeout, expect="tool", session_id=probed.session_id
+            )
         if probed.kind != "ok" or not isinstance(probed.payload, dict):
             code = "mcp_unavailable" if probed.kind in {"connection_refused", "timeout"} else "mcp_request_failed"
             logger.warning("[MCP] tool %s degradada em %s (%s)", tool_name, endpoint, probed.kind)
