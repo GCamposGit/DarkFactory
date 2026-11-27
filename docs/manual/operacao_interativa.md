@@ -1,4 +1,4 @@
-<!-- covers: core/ops/briefing.py, core/ops/turn_guard.py, core/line/operating_harness.py, core/line/routing.py, core/line/express_lane.py, core/line/sentinel.py, run_ticket.py, core/notifications/telegram_delivery.py, scripts/telegram_delivery_check.py, core/integrations/telegram.py, core/line/failure_alerts.py, core/line/human.py, core/notifications/service.py -->
+<!-- covers: core/ops/briefing.py, core/ops/turn_guard.py, core/line/operating_harness.py, core/line/routing.py, core/line/express_lane.py, core/line/sentinel.py, run_ticket.py, core/notifications/telegram_delivery.py, scripts/telegram_delivery_check.py, core/integrations/telegram.py, core/line/failure_alerts.py, core/line/human.py, core/notifications/service.py, core/knowledge/segundo_cerebro_client.py, core/knowledge/cli.py -->
 # Operacao interativa por Claude Code, Codex, Grok Build e Antigravity (USR-431, USR-433, USR-539)
 
 ## Assumir a coordenação
@@ -284,6 +284,20 @@ python C:\dev\DarkFac\scripts\telegram_delivery_check.py --notification-id notif
 ```
 
 Estado consolidado do canal Telegram: o alerta usa o bot owner e o primeiro destino efetivo de `load_telegram_config` (ambiente do processo ou `.env` do checkout; id zero fica de fora). Sem token ou sem destino o comando recusa e nao chama `sendMessage`. O diagnostico de `notif_3e46d90ee946` neste processo encontrou o evento e recusou com `missing_token`, sem imprimir titulo, texto, token ou chat. Quando token e destino existem, o replay imprime `notification_id`, `role`, `message_id` e `timestamp`; a execucao seguinte do mesmo id devolve `already_delivered`.
+
+## Saude do MCP Segundo Cerebro (USR-584)
+
+O conector auxiliar em `core/knowledge/segundo_cerebro_client.py` sonda o endpoint canonico `http://127.0.0.1:18788/mcp`. `SEGUNDO_CEREBRO_MCP_URL` troca o endereco. `off` (ou vazio) mantem o runner local legado. A sonda faz POST JSON-RPC `initialize` e so considera o servidor no ar quando a resposta HTTP e uma mensagem MCP valida, em JSON ou SSE, dentro de 2 segundos. Porta TCP aberta, sem essa resposta, fica indisponivel.
+
+Conexao recusada, timeout, corpo invalido e handshake rejeitado devolvem `SecondBrainStatus.available=false` com diagnostico sanitizado. Nenhuma dessas falhas escapa como excecao. `search` devolve `INSUFFICIENT_EVIDENCE` e `citations` vazio. `read`, `neighbors` e as demais chamadas devolvem erro estruturado com `code` `mcp_unavailable` ou `mcp_request_failed` e `available` falso.
+
+O diagnostico da CLI continua sendo um JSON valido, tambem com o servidor fora:
+
+```powershell
+python -m core.knowledge.cli status --json
+```
+
+Token, valor de header e segredo de `SEGUNDO_CEREBRO_API_KEY` ou `MCP_AUTH_TOKEN` nao entram no JSON nem no log. O campo `mcp_endpoint` fica so com esquema, host, porta e caminho.
 
 ## Alertas de hold (USR-549)
 

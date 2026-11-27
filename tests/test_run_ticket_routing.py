@@ -1148,3 +1148,159 @@ def test_stage_review_does_not_burn_review_rounds_on_route_fallback_retries(
         _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", rws
     ) is None
     assert repeated["review"] == before and skipped == [rws]
+
+def _changes_required(round_num: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        outcome="retry",
+        cause_code=f"retry:development\nchanges_required:round={round_num}",
+    )
+
+
+def _plant_review_resume_artifacts(tmp_path: Path) -> dict[str, str]:
+    """Candidate plus review artifacts a later resume must still find."""
+    from core.line.workspace import RunWorkspace, context_dir, write_context
+
+    rws = RunWorkspace(
+        project_id="darkfac",
+        run_id="USR-99",
+        branch="ticket/usr-99",
+        path=tmp_path,
+        base_sha="abc123",
+    )
+    write_context(rws, "review-1.md", "# Review round 1\n\nVerdict: changes_required\n")
+    write_context(rws, "review_state.json", '{"rounds":[{"round":1,"verdict":"changes_required"}]}\n')
+    (tmp_path / "feature.py").write_text("print('candidate')\n", encoding="utf-8")
+    ctx = context_dir(rws)
+    return {
+        "review": (ctx / "review-1.md").read_text(encoding="utf-8"),
+        "state": (ctx / "review_state.json").read_text(encoding="utf-8"),
+        "candidate": (tmp_path / "feature.py").read_text(encoding="utf-8"),
+        "review_path": str(ctx / "review-1.md"),
+        "state_path": str(ctx / "review_state.json"),
+        "candidate_path": str(tmp_path / "feature.py"),
+    }
+
+
+def _bind_stage_review_doubles(
+    monkeypatch: pytest.MonkeyPatch,
+    outcomes: list[SimpleNamespace],
+    review_rounds: int,
+    calls: dict[str, Any],
+) -> None:
+    pending = iter(outcomes)
+
+    def fake_review(*_a: Any, **_kw: Any) -> Any:
+        calls["review"] += 1
+        calls["fix_before"].append(calls["fix"])
+        calls["gate_before"].append(calls["gate"])
+        return next(pending)
+
+    monkeypatch.setattr(run_ticket, "_reuse_current_approval", lambda *_a, **_kw: False)
+    monkeypatch.setattr(
+        run_ticket,
+        "load_routing_config",
+        lambda: SimpleNamespace(
+            run_caps=SimpleNamespace(review_rounds=review_rounds, review_required=True)
+        ),
+    )
+    monkeypatch.setattr(run_ticket, "_review_candidate", fake_review)
+    monkeypatch.setattr(run_ticket, "_latest_review_feedback", lambda _rws: "fix me")
+    monkeypatch.setattr(
+        run_ticket, "_invoke_fix_agent", lambda *_a, **_kw: calls.__setitem__("fix", calls["fix"] + 1)
+    )
+    monkeypatch.setattr(
+        run_ticket,
+        "_commit_fix_agent_changes_safely",
+        lambda *_a, **_kw: (calls.__setitem__("commit", calls["commit"] + 1) or (True, None)),
+    )
+    monkeypatch.setattr(
+        run_ticket,
+        "_run_gate_with_self_correction",
+        lambda *_a, **_kw: calls.__setitem__("gate", calls["gate"] + 1),
+    )
+
+
+def _run_scripted_stage_review(tmp_path: Path) -> Any:
+    return run_ticket._stage_review(
+        _TICKET,
+        tmp_path,
+        "ticket/usr-99",
+        "deadbeef",
+        "python C:\\dev\\DarkFac\\run_ticket.py USR-99 --resume-delivery",
+        True,
+        False,
+        True,
+        MagicMock(),
+        lambda: "CANCELLED",
+        SimpleNamespace(),
+    )
+
+
+def test_stage_review_refuses_last_changes_required_without_fix_or_gate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The review of the last allowed fix must not spend a fix no review will see."""
+    calls: dict[str, Any] = {"review": 0, "fix": 0, "commit": 0, "gate": 0, "fix_before": [], "gate_before": []}
+    planted = _plant_review_resume_artifacts(tmp_path)
+    _bind_stage_review_doubles(
+        monkeypatch,
+        [
+            _changes_required(1),
+            SimpleNamespace(outcome="retry", cause_code="review_agent_crash"),
+            _changes_required(2),
+        ],
+        review_rounds=1,
+        calls=calls,
+    )
+
+    result = _run_scripted_stage_review(tmp_path)
+
+    assert result["ok"] is False
+    assert result["exit_code"] == 1
+    assert result["cause"] == "review_changes_required"
+    assert "changes_required:round=2" in result["error"]
+    assert "review_agent_crash" not in result["error"]
+    assert result["worktree"] == str(tmp_path)
+    assert result["branch"] == "ticket/usr-99"
+    assert result["resume_command"].endswith("--resume-delivery")
+    assert calls["review"] == 3
+    assert calls["fix"] == 1
+    assert calls["commit"] == 1
+    assert calls["gate"] == 1
+    assert calls["fix_before"] == [0, 1, 1]
+    assert calls["gate_before"] == [0, 1, 1]
+    assert Path(planted["review_path"]).read_text(encoding="utf-8") == planted["review"]
+    assert Path(planted["state_path"]).read_text(encoding="utf-8") == planted["state"]
+    assert Path(planted["candidate_path"]).read_text(encoding="utf-8") == planted["candidate"]
+
+
+def test_stage_review_infra_retry_does_not_consume_the_only_review_round(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A route crash does not consume the round budget; with no fix allowed nothing is fixed."""
+    calls: dict[str, Any] = {"review": 0, "fix": 0, "commit": 0, "gate": 0, "fix_before": [], "gate_before": []}
+    planted = _plant_review_resume_artifacts(tmp_path)
+    _bind_stage_review_doubles(
+        monkeypatch,
+        [
+            SimpleNamespace(outcome="retry", cause_code="review_agent_crash"),
+            _changes_required(1),
+        ],
+        review_rounds=0,
+        calls=calls,
+    )
+
+    result = _run_scripted_stage_review(tmp_path)
+
+    assert result["cause"] == "review_changes_required"
+    assert "changes_required:round=1" in result["error"]
+    assert calls == {
+        "review": 2,
+        "fix": 0,
+        "commit": 0,
+        "gate": 0,
+        "fix_before": [0, 0],
+        "gate_before": [0, 0],
+    }
+    assert Path(planted["candidate_path"]).read_text(encoding="utf-8") == planted["candidate"]
+    assert Path(planted["state_path"]).read_text(encoding="utf-8") == planted["state"]

@@ -269,6 +269,130 @@ def test_review_may_approve_on_final_independent_round(
     assert len(agent.calls) == 3
 
 
+def _changes_required(issue: str) -> dict:
+    return {
+        "verdict": "changes_required",
+        "blocking": [{"file": "feature.py", "line": 1, "issue": issue, "fix": "fix it"}],
+        "non_blocking": [],
+    }
+
+
+def _commit_candidate(ws, run_id: str, source: str) -> None:
+    (ws.path / "feature.py").write_text(source, encoding="utf-8")
+    token = hashlib.sha256(source.encode("utf-8")).hexdigest()[:8]
+    ws_mod.commit(ws, "change candidate", job_key=f"{run_id}:candidate-{token}")
+
+
+def test_exhausted_review_same_candidate_fails_without_invoking_the_agent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """USR-584: replaying the exhausted candidate is idempotent and does not call the reviewer."""
+    from core.line import stage_review
+
+    origin = _init_bare_origin(tmp_path)
+    project = _project(str(origin))
+    run_id = "run-exhausted-same-candidate"
+    ws = _prepare_run(tmp_path, monkeypatch, project, run_id, harness="claude")
+    agent = _ScriptedAgent([_changes_required("stale objection")] * 3)
+    stage = ReviewStage(run_agent_func=agent, pick_func=_isolated_pick(tmp_path), routing_config=load_routing_config())
+
+    for _ in range(2):
+        assert stage.run(project, run_id).outcome == "retry"
+    exhausted = stage.run(project, run_id)
+    ctx = ws_mod.context_dir(ws)
+    before = json.loads((ctx / "review_state.json").read_text(encoding="utf-8"))
+    digest = stage_review._candidate_digest(ws, "main")
+
+    replay = stage.run(project, run_id)
+
+    after = json.loads((ctx / "review_state.json").read_text(encoding="utf-8"))
+    assert exhausted.outcome == "failed"
+    assert exhausted.cause_code == "review_exhausted_changes_required:round=3"
+    assert replay.outcome == "failed"
+    assert replay.cause_code == exhausted.cause_code
+    assert replay.output_refs == exhausted.output_refs
+    assert len(agent.calls) == 3
+    assert digest
+    assert [item["candidate_digest"] for item in after["rounds"]] == [digest, digest, digest]
+    assert after["rounds"] == before["rounds"]
+
+
+def test_candidate_change_before_exhaustion_keeps_consumed_rounds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """USR-584: a new tree before the cap is the normal fix loop and does not restart at round 1."""
+    from core.line import stage_review
+
+    origin = _init_bare_origin(tmp_path)
+    project = _project(str(origin))
+    run_id = "run-candidate-before-exhaustion"
+    ws = _prepare_run(tmp_path, monkeypatch, project, run_id, harness="claude")
+    agent = _ScriptedAgent([_changes_required("still open")] * 3)
+    stage = ReviewStage(run_agent_func=agent, pick_func=_isolated_pick(tmp_path), routing_config=load_routing_config())
+    ctx = ws_mod.context_dir(ws)
+
+    assert stage.run(project, run_id).outcome == "retry"
+    first_digest = stage_review._candidate_digest(ws, "main")
+    _commit_candidate(ws, run_id, "def add(a, b):\n    return a + b + 1\n")
+    second = stage.run(project, run_id)
+    second_digest = stage_review._candidate_digest(ws, "main")
+    midway = json.loads((ctx / "review_state.json").read_text(encoding="utf-8"))
+
+    _commit_candidate(ws, run_id, "def add(a, b):\n    return a + b + 2\n")
+    third = stage.run(project, run_id)
+    third_digest = stage_review._candidate_digest(ws, "main")
+    finished = json.loads((ctx / "review_state.json").read_text(encoding="utf-8"))
+    replay = stage.run(project, run_id)
+
+    assert second.outcome == "retry"
+    assert second.cause_code.startswith("retry:development\nchanges_required:round=2")
+    assert [item["round"] for item in midway["rounds"]] == [1, 2]
+    assert midway["rounds"][0]["candidate_digest"] == first_digest
+    assert midway["rounds"][1]["candidate_digest"] == second_digest
+    assert first_digest != second_digest
+    assert third.outcome == "failed"
+    assert third.cause_code == "review_exhausted_changes_required:round=3"
+    assert [item["round"] for item in finished["rounds"]] == [1, 2, 3]
+    assert finished["rounds"][0]["candidate_digest"] == first_digest
+    assert finished["rounds"][1]["candidate_digest"] == second_digest
+    assert finished["rounds"][2]["candidate_digest"] == third_digest
+    assert third_digest not in {first_digest, second_digest}
+    assert replay.outcome == "failed"
+    assert replay.cause_code == third.cause_code
+    assert len(agent.calls) == 3
+
+
+def test_exhausted_review_without_recorded_digest_does_not_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing digest is not proof of a new candidate, so exhaustion stays closed."""
+    origin = _init_bare_origin(tmp_path)
+    project = _project(str(origin))
+    run_id = "run-exhausted-missing-digest"
+    ws = _prepare_run(tmp_path, monkeypatch, project, run_id, harness="claude")
+    ws_mod.write_context(
+        ws,
+        "review_state.json",
+        json.dumps({
+            "rounds": [
+                {"round": 1, "verdict": "changes_required"},
+                {"round": 2, "verdict": "changes_required"},
+                {"round": 3, "verdict": "changes_required"},
+            ]
+        }),
+    )
+    agent = _ScriptedAgent([_changes_required("should not run")])
+    stage = ReviewStage(run_agent_func=agent, pick_func=_isolated_pick(tmp_path), routing_config=load_routing_config())
+
+    result = stage.run(project, run_id)
+
+    state = json.loads((ws_mod.context_dir(ws) / "review_state.json").read_text(encoding="utf-8"))
+    assert result.outcome == "failed"
+    assert result.cause_code == "review_exhausted_changes_required:round=3"
+    assert agent.calls == []
+    assert [item["round"] for item in state["rounds"]] == [1, 2, 3]
+
+
 @pytest.mark.parametrize("publish", [True, False])
 def test_resume_after_approval_is_idempotent_and_does_not_call_agent_again(
     publish: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

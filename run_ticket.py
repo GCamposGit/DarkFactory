@@ -2694,6 +2694,112 @@ def _deliver_sync(
     return False, current_sha
 
 
+_TERMINAL_QUEUE_STATUSES = frozenset({"completed", "cancelled", "canceled"})
+
+
+def _commercial_acceptance_evidence(current: str | None, pr_url: str) -> str:
+    """Keep prior evidence and record ``pr_url`` once, on its own line."""
+    text = (current or "").strip()
+    if not text:
+        return pr_url
+    if pr_url in text.splitlines():
+        return text
+    return f"{text}\n{pr_url}"
+
+
+def _queue_status_value(ticket: UserTicket | None) -> str:
+    if ticket is None:
+        return ""
+    status = ticket.status
+    return str(getattr(status, "value", status) or "")
+
+
+def _park_commercial_acceptance(ticket: UserTicket, pr_url: str) -> Optional[str]:
+    """Persist ``waiting_human`` and the PR URL in the queue store.
+
+    ``None`` means the row is confirmed. A string is a stable error code: the
+    delivery must not report success. A second call with the same URL does not
+    append another line and does not rewrite an already parked row.
+    """
+    from core.common.time import utc_now
+    from core.demands import queue_store
+
+    url = pr_url.strip()
+    if not url:
+        return "commercial_acceptance_missing_pr_url"
+    try:
+        current = queue_store.get_ticket(ticket.id)
+    except queue_store.ControlStoreUnavailableError:
+        logger.warning("Control store unavailable while parking %s for commercial acceptance", ticket.id)
+        return "commercial_acceptance_persist_failed"
+    except Exception:  # noqa: BLE001 - a queue outage must not look like a parked delivery
+        logger.warning("Could not read %s before commercial-acceptance park", ticket.id, exc_info=True)
+        return "commercial_acceptance_persist_failed"
+    if current is not None and current.project_id != ticket.project_id:
+        logger.warning(
+            "Refusing to park %s: queue project_id %s does not match %s",
+            ticket.id, current.project_id, ticket.project_id,
+        )
+        return "commercial_acceptance_persist_failed"
+    status_value = _queue_status_value(current)
+    if status_value in _TERMINAL_QUEUE_STATUSES:
+        logger.warning("Refusing to park %s: queue status is %s", ticket.id, status_value)
+        return "commercial_acceptance_persist_failed"
+    base = current if current is not None else ticket
+    evidence = _commercial_acceptance_evidence(base.delivery_evidence, url)
+    if (
+        current is not None
+        and status_value == DeliveryStatus.WAITING_HUMAN.value
+        and (current.delivery_evidence or "").strip() == evidence
+    ):
+        return None
+    updated = base.model_copy(update={
+        "status": DeliveryStatus.WAITING_HUMAN,
+        "delivery_evidence": evidence,
+        "updated_at": utc_now(),
+    })
+    try:
+        queue_store.register_ticket(updated)
+        confirmed = queue_store.get_ticket(ticket.id)
+    except queue_store.ControlStoreUnavailableError:
+        logger.warning("Control store unavailable while writing commercial acceptance for %s", ticket.id)
+        return "commercial_acceptance_persist_failed"
+    except Exception:  # noqa: BLE001 - a queue outage must not look like a parked delivery
+        logger.warning("Could not park %s for commercial acceptance", ticket.id, exc_info=True)
+        return "commercial_acceptance_persist_failed"
+    confirmed_evidence = (confirmed.delivery_evidence or "") if confirmed is not None else ""
+    confirmed_ok = (
+        _queue_status_value(confirmed) == DeliveryStatus.WAITING_HUMAN.value
+        and url in confirmed_evidence.splitlines()
+    )
+    if not confirmed_ok:
+        logger.warning("Commercial acceptance park for %s did not read back", ticket.id)
+        return "commercial_acceptance_persist_failed"
+    return None
+
+
+def _gate_commercial_acceptance_park(ticket: UserTicket, project: Any, delivery: Any) -> Any:
+    """Failed report when a commercial-acceptance PR could not be parked; otherwise None."""
+    if not getattr(delivery, "ok", False):
+        return None
+    if not getattr(project, "requires_commercial_acceptance", False):
+        return None
+    if getattr(delivery, "action", None) != "awaiting_commercial_acceptance":
+        return None
+    error = _park_commercial_acceptance(ticket, str(getattr(delivery, "pr_url", None) or ""))
+    if error is None:
+        return None
+    from core.git.autonomy import DeliveryReport
+
+    return DeliveryReport(
+        ok=False,
+        action="error",
+        pr_url=getattr(delivery, "pr_url", None),
+        branch=getattr(delivery, "branch", None),
+        message=error,
+    )
+
+
 def _deliver_external_project(
     git_mgr: Any,
     ticket: UserTicket,
@@ -2762,6 +2868,10 @@ def _deliver_external_project(
             smoke_ran = True
     if delivery.ok and delivery.merge_sha and not project.requires_commercial_acceptance:
         _complete_external_ticket(ticket, delivery.merge_sha, getattr(delivery, "pr_url", None))
+
+    parked = _gate_commercial_acceptance_park(ticket, project, delivery)
+    if parked is not None:
+        return parked, smoke_ran
     return delivery, smoke_ran
 
 
@@ -3320,7 +3430,9 @@ def _stage_review(
     """REVIEW stage: None once the verdict is `approve`; otherwise the refusal/failure payload.
 
     `changes_required` reinvokes the development agent with the review, commits its fix and re-runs
-    the gate before the next round (rounds are capped by `run_caps.review_rounds` in the stage).
+    the gate before the next round. `run_caps.review_rounds` caps the fixes, and the final corrected
+    candidate is always reviewed; when that review still returns `changes_required` the stage refuses
+    without `fix_agent` or the gate, keeping the worktree and the review artifacts for resume.
     Infra route-fallback retries (`review_agent_crash`, timeouts, invalid JSON) switch routes
     without consuming `review_rounds`, bounded separately so they never loop forever.
 
