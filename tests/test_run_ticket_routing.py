@@ -1304,3 +1304,107 @@ def test_stage_review_infra_retry_does_not_consume_the_only_review_round(
     }
     assert Path(planted["candidate_path"]).read_text(encoding="utf-8") == planted["candidate"]
     assert Path(planted["state_path"]).read_text(encoding="utf-8") == planted["state"]
+
+
+def test_stage_review_real_exhaustion_persists_for_same_digest_and_resets_for_new_digest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``_stage_review`` + ``ReviewStage`` agree on exhaustion across resume and fresh candidates."""
+    from core.line import routing as routing_mod, workspace as ws_mod
+    from core.projects.models import ProjectDescriptor
+    from tests.line.conftest import copy_bare_origin
+
+    origin = copy_bare_origin(tmp_path / "origin.git")
+    wt = tmp_path / "wt"
+    subprocess.run(["git", "clone", str(origin), str(wt)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(wt), "config", "user.email", "t@t.local"], check=True)
+    subprocess.run(["git", "-C", str(wt), "config", "user.name", "T"], check=True)
+    subprocess.run(["git", "-C", str(wt), "checkout", "-b", "ticket/usr-99", "origin/main"], check=True, capture_output=True)
+    (wt / "feature.py").write_text("v1\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(wt), "add", "feature.py"], check=True)
+    subprocess.run(["git", "-C", str(wt), "commit", "-m", "v1"], check=True, capture_output=True)
+
+    monkeypatch.setenv("DARKFAC_ARTIFACTS_ROOT", str(tmp_path / "artifacts"))
+    rws = ws_mod.RunWorkspace(project_id="darkfac", run_id="USR-99", branch="ticket/usr-99", path=wt, base_sha="abc")
+    ws_mod.write_context(rws, "progress.json", json.dumps({"harness": "claude"}))
+    ws_mod.write_context(rws, "SPEC.md", "# SPEC\n")
+    ws_mod.write_context(
+        rws,
+        "tickets.json",
+        json.dumps([{"id": "USR-99", "acceptance": ["revisao respeita limite e reinicia"]}]),
+    )
+
+    cfg = routing_mod.load_routing_config().model_copy(
+        update={"run_caps": routing_mod.load_routing_config().run_caps.model_copy(update={"review_rounds": 1, "review_required": True})}
+    )
+    agent_calls: list[str] = []
+
+    def fake_agent(req: AgentRequest) -> AgentResult:
+        agent_calls.append(req.harness)
+        payload = {
+            "verdict": "changes_required",
+            "blocking": [{"file": "feature.py", "line": 1, "issue": "defect", "fix": "repair"}],
+            "non_blocking": [],
+        }
+        return AgentResult(ok=True, text=json.dumps(payload), harness=req.harness, model=req.model, duration_s=0.01)
+
+    monkeypatch.setattr(run_ticket, "_reuse_current_approval", lambda *_a, **_kw: False)
+    monkeypatch.setattr(run_ticket, "load_routing_config", lambda: cfg)
+    monkeypatch.setattr(
+        run_ticket,
+        "_resolve_project",
+        lambda _t: ProjectDescriptor(id="darkfac", name="DarkFac", repo_url=str(origin), default_branch="main"),
+    )
+    monkeypatch.setattr(
+        run_ticket,
+        "_review_candidate",
+        lambda t, w, ws: run_ticket.stage_review.ReviewStage(
+            run_agent_func=fake_agent,
+            pick_func=lambda *_a, **_kw: ("codex", None),
+            routing_config=cfg,
+        ).run(run_ticket._resolve_project(t), t.id, ws=ws, repo_dir=w, publish=False),
+    )
+
+    fixes = {"count": 0}
+    fix_changes_candidate = True
+
+    def fix_commit(*_a: Any, **_kw: Any) -> tuple[bool, Optional[str]]:
+        fixes["count"] += 1
+        if not fix_changes_candidate:
+            return True, None
+        (wt / "feature.py").write_text(f"v{fixes['count'] + 1}\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(wt), "commit", "-am", f"fix {fixes['count']}"], check=True, capture_output=True)
+        return True, None
+
+    monkeypatch.setattr(run_ticket, "_invoke_fix_agent", lambda *_a, **_kw: None)
+    monkeypatch.setattr(run_ticket, "_commit_fix_agent_changes_safely", fix_commit)
+    monkeypatch.setattr(run_ticket, "_run_gate_with_self_correction", lambda *_a, **_kw: None)
+
+    first = run_ticket._stage_review(
+        _TICKET, wt, "ticket/usr-99", "abc", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", rws
+    )
+    assert first["cause"] == "review_changes_required"
+    assert "round=2" in first["error"]
+    assert fixes["count"] == 1
+    assert len(agent_calls) == 2
+
+    # Resume applies the recorded feedback once; a fix that changes nothing keeps the digest,
+    # so the exhausted verdict is replayed without calling the reviewer again.
+    fix_changes_candidate = False
+    replayed = run_ticket._stage_review(
+        _TICKET, wt, "ticket/usr-99", "abc", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", rws
+    )
+    assert replayed["cause"] == "review_changes_required"
+    assert "round=2" in replayed["error"]
+    assert fixes["count"] == 2
+    assert len(agent_calls) == 2
+
+    (wt / "feature.py").write_text("v3_new_candidate\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(wt), "commit", "-am", "new candidate"], check=True, capture_output=True)
+    fresh = run_ticket._stage_review(
+        _TICKET, wt, "ticket/usr-99", "abc", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", rws
+    )
+    assert fresh["cause"] == "review_changes_required"
+    assert "round=3" in fresh["error"]
+    assert fixes["count"] == 3
+    assert len(agent_calls) == 3

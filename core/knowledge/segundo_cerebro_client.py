@@ -51,7 +51,7 @@ _HEADER_ASSIGNMENT = re.compile(
 _BEARER = re.compile(r"(?i)\bbearer\s+\S+")
 _USERINFO = re.compile(r"(?i)(https?://)(?:[^/\s@]+)@")
 _QUERY_SECRET = re.compile(
-    r"(?i)([?&](?:token|key|api_key|access_token|auth|api-key)=)[^&\s]+"
+    r"(?i)([?&](?:[a-z0-9._-]*?(?:token|secret|key|auth|password|passwd|pwd|credential|signature|sig|jwt)|sid)=)[^&\s'\"]+"
 )
 _DIAGNOSIS = {
     "connection_refused": "connection_refused: MCP recusou a conexao em {endpoint}",
@@ -200,10 +200,27 @@ def _classify_message(payload: dict, *, expect: str) -> str:
     return "ok"
 
 
-def _read_mcp_body(resp: http.client.HTTPResponse) -> bytes:
+def _apply_remaining_timeout(resp: http.client.HTTPResponse, deadline: float) -> float:
+    """Enforce wall-clock ``deadline`` across keepalives by clamping socket timeout and checking expiry."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("mcp_read_deadline_exceeded")
+    raw = getattr(getattr(resp, "fp", None), "raw", None)
+    sock = getattr(raw, "_sock", None)
+    if sock is not None and hasattr(sock, "settimeout"):
+        try:
+            sock.settimeout(max(0.01, remaining))
+        except OSError:
+            pass
+    return remaining
+
+
+def _read_mcp_body(resp: http.client.HTTPResponse, *, deadline: Optional[float] = None) -> bytes:
     content_type = resp.getheader("Content-Type") or ""
     buf = bytearray()
     while len(buf) < 65536:
+        if deadline is not None:
+            _apply_remaining_timeout(resp, deadline)
         want = min(4096, 65536 - len(buf))
         # read1 devolve o que ja chegou; read(n) bloquearia em SSE aberto sem Content-Length.
         chunk = resp.read1(want) if hasattr(resp, "read1") else resp.read(want)
@@ -212,6 +229,8 @@ def _read_mcp_body(resp: http.client.HTTPResponse) -> bytes:
         buf.extend(chunk)
         if _parse_mcp_body(bytes(buf), content_type) is not None:
             break
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError("mcp_read_deadline_exceeded")
     return bytes(buf)
 
 
@@ -245,6 +264,7 @@ def _post_mcp(
         if parsed.query:
             path = f"{path}?{parsed.query}"
         body = json.dumps(message).encode("utf-8")
+        deadline = time.monotonic() + max(0.05, float(timeout_sec))
         connection_cls = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
         conn = connection_cls(host, port, timeout=timeout_sec)
         headers = _auth_headers()
@@ -257,18 +277,19 @@ def _post_mcp(
             if expect == "notification":
                 kind = "ok" if 200 <= status < 300 else "protocol_failure"
                 return _McpHttpResult(kind, None, status)
-            raw = _read_mcp_body(resp)
+            raw = _read_mcp_body(resp, deadline=deadline)
             issued_session = resp.getheader("Mcp-Session-Id")
             content_type = resp.getheader("Content-Type") or ""
         finally:
             conn.close()
     except Exception as exc:
         kind = _failure_kind(exc)
+        detail = "invalid_url" if isinstance(exc, http.client.InvalidURL) else sanitize_diagnostic(str(exc))
         logger.warning(
             "[MCP] POST %s falhou (%s): %s",
             _public_endpoint(url),
             type(exc).__name__,
-            sanitize_diagnostic(str(exc)),
+            detail,
         )
         return _McpHttpResult(kind, None, None)
 

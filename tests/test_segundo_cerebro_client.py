@@ -113,6 +113,19 @@ class FakeMcp:
                 conn.sendall(head + body)
                 self._stop.wait(5)
                 return
+            if self.mode == "sse_keepalive":
+                sse_head = (
+                    "HTTP/1.1 200 OK\r\n"
+                    "Content-Type: text/event-stream\r\n"
+                    "Connection: close\r\n"
+                    "\r\n"
+                ).encode("ascii")
+                conn.sendall(sse_head)
+                for _ in range(25):
+                    if self._stop.wait(0.06):
+                        break
+                    conn.sendall(b": ping\n\n")
+                return
             conn.sendall(head + body)
         except Exception:
             return
@@ -296,6 +309,16 @@ def test_sse_open_stream_without_content_length_is_healthy(mcp_server, tmp_path:
     status = _client(server.url, tmp_path).check_health(timeout_sec=1.0)
     assert status.available is True
     assert time.monotonic() - started < 0.9
+
+
+def test_sse_keepalives_respect_overall_deadline(mcp_server, tmp_path: Path) -> None:
+    server = mcp_server("sse_keepalive")
+    started = time.monotonic()
+    status = _client(server.url, tmp_path).check_health(timeout_sec=0.25)
+    elapsed = time.monotonic() - started
+    assert status.available is False
+    assert (status.error_message or "").startswith("timeout:")
+    assert elapsed < 0.9
 
 
 def test_sse_initialize_is_healthy(mcp_server, tmp_path: Path) -> None:
@@ -520,3 +543,15 @@ def test_cli_search_and_read_json_when_down(
     assert read_payload["available"] is False
     assert read_payload["code"] == "mcp_unavailable"
     assert "citations" not in read_payload
+
+
+def test_invalid_url_query_client_secret_is_redacted_from_logs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("SEGUNDO_CEREBRO_API_KEY", TOKEN)
+    caplog.set_level(logging.WARNING, logger="darkfac.knowledge.segundo_cerebro")
+    url = f"http://127.0.0.1:9/mcp?client_secret={TOKEN}&invalid=unescaped space"
+    status = _client(url, tmp_path).check_health(timeout_sec=0.5)
+    assert status.available is False
+    assert (status.error_message or "").startswith("invalid_response:")
+    _assert_clean(status.model_dump_json(), caplog.text, status.mcp_endpoint)
