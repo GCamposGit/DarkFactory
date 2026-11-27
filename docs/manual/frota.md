@@ -210,6 +210,8 @@ Cada transição reconciliada é registrada em `pending_delivery/reconciliations
 
 Hold, backoff de um ticket, espera `pending_delivery` ou falha de lançamento (`lancamento_falhou`) não retiram do mesmo ciclo os outros tickets `planned` independentes. Reserva global de recuperação, reserva de admissão e store indisponível continuam devolvendo o ticket à frente da fila daquele host.
 
+Antes de despachar, o ciclo exige que o projeto de cada ticket `planned` esteja em `.factory/projects.json` e declare `commands.validate` (USR-568). Os recusados saem da fila com `project_validate_missing` ou `project_not_registered` em `skipped`, aparecem agrupados por projeto em `project_contract_blocks` e geram um único aviso por mudança de causa. O registro é relido a cada ciclo, então o projeto corrigido volta a ser elegível no ciclo seguinte. O contrato completo está em [`fila.md`](fila.md).
+
 O contador de fila bloqueada (`blocked_cycles`) só continua quando o fingerprint, os tickets e os motivos atuais coincidem com o ciclo anterior. Estado legado sem esse vínculo recomeça em um ciclo; sem bloqueio atual, o contador e as causas são zerados. Assim uma espera antiga não prolonga a contagem para outro conjunto de tickets.
 
 Cada ciclo grava `activity`. O valor `running` exige filho (`status` `running` com pid), `in_flight`, despacho ou mudança de etapa de um ticket já observado. A primeira leitura de uma etapa não é avanço. Sem isso, o ciclo fica `blocked` quando há retomada `blocked` ou `dispatcher_busy`, ou quando `blocked_causes` está preenchido; nos demais casos fica `idle`. O processo do despachante estar vivo não é esteira em execução.
