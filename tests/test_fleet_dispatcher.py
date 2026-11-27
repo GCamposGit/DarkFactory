@@ -11,11 +11,25 @@ import pytest
 
 from core.line import failure_alerts as failure_alerts_mod
 from core.line import fleet_dispatcher as fd
+from core.line import run_outcome as run_outcome_mod
 from core.line.admission_store import AdmissionStore
 
 _REAL_DETERMINISTIC_ALERT = failure_alerts_mod.notify_deterministic_failure
+_REAL_MAIN_SHA = run_outcome_mod.main_sha
+_REAL_CHECKOUT_SHA = fd._default_checkout_sha
 
 HOSTS = [fd.HostSpec("notebook", 1, None), fd.HostSpec("grokbox", 2, "http://g"), fd.HostSpec("desktop", 3, "http://d")]
+
+
+@pytest.fixture(autouse=True)
+def _no_git_sha_subprocesses(monkeypatch):
+    """Every dispatcher build and cycle reads two SHAs through ``git``.
+
+    Process creation can take seconds on a loaded Windows host, and this file has to finish inside
+    the deadline of the nested run in ``test_pytest_cache_dir_worktree.py``.
+    """
+    monkeypatch.setattr(fd.run_outcome, "main_sha", lambda _repo: "c" * 40)
+    monkeypatch.setattr(fd, "_default_checkout_sha", lambda: "c" * 40)
 
 
 def _d(i, status="planned", tags=(), deps=()):
@@ -3105,6 +3119,8 @@ def test_sha_comparison_uses_project_root_head_without_env_or_origin_main(tmp_pa
         commands.append(cmd)
         return real_run(cmd, *args, **kwargs)  # type: ignore[arg-type]
 
+    monkeypatch.setattr(fd.run_outcome, "main_sha", _REAL_MAIN_SHA)
+    monkeypatch.setattr(fd, "_default_checkout_sha", _REAL_CHECKOUT_SHA)
     monkeypatch.setattr(fd, "current_git_sha", fake)
     monkeypatch.setattr(fd.subprocess, "run", spy)
     monkeypatch.setenv("DARKFAC_GIT_SHA", _SHA_B)
