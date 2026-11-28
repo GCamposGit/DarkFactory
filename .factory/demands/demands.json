@@ -15456,5 +15456,36 @@
     "dependencies": [],
     "created_at": "2026-11-26T01:14:53.490629Z",
     "updated_at": "2026-11-28T13:47:11.349092Z"
+  },
+  {
+    "id": "USR-568",
+    "project_id": "darkfac",
+    "priority": 0,
+    "title": "Registro aceita projeto sem commands.validate e a frota so descobre ao despachar",
+    "origin": "user",
+    "status": "planned",
+    "delivery_evidence": null,
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand"
+    ],
+    "express_causes": [],
+    "problem_statement": "24/11: projeto mansaodolago entrou em .factory/projects.json sem commands.validate (#931, CI verde). O despachante mandou MDL-02 ao grokbox, que falhou com 'nao declara commands.validate' e devolveu o ticket a fila sem backoff. O contrato de onboarding so e checado na criacao da worktree, nao no registro nem na elegibilidade do despachante.",
+    "core_journey": [
+      "24/11: projeto mansaodolago entrou em .factory/projects.json sem commands.validate (#931, CI verde). O despachante mandou MDL-02 ao grokbox, que falhou com 'nao declara commands.validate' e devolveu o ticket a fila sem backoff. O contrato de onboarding so e checado na criacao da worktree, nao no registro nem na elegibilidade do despachante."
+    ],
+    "non_goals": [],
+    "reachability_contract": "",
+    "acceptance_criteria": [
+      "Validacao do registro (teste de contrato de projects.json ou ProjectDescriptor) recusa projeto com tickets despachaveis sem commands.validate, com mensagem que aponta o Project Adoption Gateway",
+      "Despachante nao elege ticket de projeto sem contrato de validacao e registra o motivo uma vez, sem relancar a cada ciclo"
+    ],
+    "suggested_files": [],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "created_at": "2026-11-24T17:49:21.902780Z",
+    "updated_at": "2026-11-24T17:49:21.902780Z"
   }
 ]

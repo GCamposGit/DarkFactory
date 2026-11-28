@@ -1,4 +1,4 @@
-<!-- covers: core/git/app_token.py, core/infra/node_sync.py, scripts/sync_usage_to_cloud.py, scripts/snapshot_queue.py, core/owner_actions/*.py, hub/backend/service*.py, hub/backend/api.py, hub/backend/main.py, hub/backend/models.py, hub/frontend/interventions.js, core/orchestrator/adapters/control_postgres.py, core/ops/briefing.py, deploy/dokploy/docker-compose.hub.yml, .env.example, core/demands/queue_store.py, core/demands/store.py -->
+<!-- covers: core/git/app_token.py, core/infra/node_sync.py, scripts/sync_usage_to_cloud.py, scripts/snapshot_queue.py, core/owner_actions/*.py, hub/backend/service*.py, hub/backend/api.py, hub/backend/main.py, hub/backend/models.py, hub/frontend/interventions.js, core/orchestrator/adapters/control_postgres.py, core/ops/briefing.py, deploy/dokploy/docker-compose.hub.yml, .env.example, core/demands/queue_store.py, core/demands/store.py, core/projects/registry.py -->
 # Fila de tickets (USR-343)
 
 Na fila de etapas, `not_before` define quando uma nova tentativa volta a disputar a capacidade da
@@ -31,6 +31,22 @@ O comando grava o ticket (status `planned`) no control store e termina. Não cri
 ## Canal da demanda (EC-05)
 
 Demanda do owner nasce com a tag `channel:<telegram|hub|chat>` (Hub em `create_demand_ticket`, Telegram no `/demand`, intake autonomo pelo canal do comando); a prova da V0 so conta tickets com ela. Ticket da propria fabrica nao recebe a tag, nem os marcos filhos de uma demanda dividida.
+
+## Elegibilidade de despacho do projeto (USR-568)
+
+A leitura de `.factory/projects.json` continua aceitando um descritor legado sem `commands.validate`, para permitir recuperação de registros já existentes. Novos registros e atualizações por `ProjectRegistry.register_project()` exigem ao menos um comando não vazio em `commands.validate`; sem ele, a operação falha com uma mensagem que aponta o Project Adoption Gateway (skill 07), antes de gravar o arquivo. Assim, projetos novos não chegam ao registro executável sem o contrato usado pela frota.
+
+O bootstrap aplica a mesma regra antes de consultar credenciais ou criar o remoto. Listas vazias ou compostas apenas por espaços são recusadas. Ao retomar um projeto já registrado com validação em branco, o bootstrap atualiza o contrato com os comandos válidos fornecidos ou detectados e grava o registro reparado antes de concluir.
+
+`ProjectRegistry.dispatch_eligibility(project_id)` é a validação reutilizável de despacho:
+
+- Projeto registrado com ao menos um comando não vazio em `commands.validate`: resultado `eligible=true`, sem causa e sem bloqueio.
+- Projeto registrado sem esse contrato: erro estruturado `cause=project_validate_missing`. A `message` cita o Project Adoption Gateway (skill 07) e pede o comando de validação no onboarding.
+- Projeto ausente do registro: `cause=project_not_registered`. A causa é outra e a mensagem não cita o gateway.
+
+`ProjectRegistry.dispatch_contract(tickets)` aplica a mesma decisão só aos projetos que têm ticket `planned`. Cada projeto entra uma vez. Ticket sem `project_id` (ou com ele vazio) pertence a `darkfac` e passa pela mesma regra. Ticket concluído, cancelado ou em outro status não gera recusa. Projeto com contrato de validação e ticket `planned` não entra na lista.
+
+A carga do registro é integral: se o arquivo não puder ser lido, a raiz não for uma lista ou qualquer entrada for inválida, nenhuma entrada do arquivo é publicada. Todo projeto é recusado com `cause=project_registry_unavailable`, e `register_project()`/`save()` falham sem sobrescrever o arquivo, até uma leitura completa válida.
 
 ## Leitura
 

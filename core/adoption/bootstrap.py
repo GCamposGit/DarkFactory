@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from core.projects.detect import detect_commands
 from core.projects.models import ProjectCommands, ProjectDescriptor, ProjectEnvironment, ProjectKind
-from core.projects.registry import ProjectRegistry
+from core.projects.registry import ProjectRegistry, declares_validation_contract
 
 logger = logging.getLogger(__name__)
 
@@ -205,13 +205,19 @@ def _has_tests(root: Path) -> bool:
     return False
 
 
+def _non_blank(commands: Sequence[str]) -> list[str]:
+    return [command for command in commands if command.strip()]
+
+
 def _merged_commands(explicit: ProjectCommands | None, validate: Sequence[str]) -> ProjectCommands:
-    """Explicit setup/build/smoke (and validate when given) win; otherwise use the validate list."""
+    """Explicit setup/build/smoke (and validate when given) win; otherwise use the validate list.
+
+    Blank commands are dropped, so an explicit validate list holding only whitespace counts as absent.
+    """
     if explicit is None:
-        return ProjectCommands(validate=list(validate))
+        return ProjectCommands(validate=_non_blank(validate))
     merged = explicit.model_copy(deep=True)
-    if not merged.validate_cmds:
-        merged.validate_cmds = list(validate)
+    merged.validate_cmds = _non_blank(merged.validate_cmds) or _non_blank(validate)
     return merged
 
 
@@ -253,11 +259,16 @@ def bootstrap_project(
         # Preflight: tests, commands, credentials.
         if require_tests and not _has_tests(root):
             raise BootstrapBlockedError("missing_tests", "project has no tests; refusing to register as executable")
-        if not validate_commands and project_commands is not None and project_commands.validate_cmds:
-            validate_commands = list(project_commands.validate_cmds)
-        commands = list(validate_commands) if validate_commands else list(detect_commands(root).validate_cmds)
+        fallback = _non_blank(validate_commands or [])
+        effective = _merged_commands(project_commands, fallback)
+        if not effective.validate_cmds:
+            effective.validate_cmds = _non_blank(detect_commands(root).validate_cmds)
+        commands = list(effective.validate_cmds)
         if not commands:
-            raise BootstrapBlockedError("missing_validate_commands", "no commands.validate could be determined")
+            raise BootstrapBlockedError(
+                "missing_validate_commands",
+                "no non-blank commands.validate could be determined; run the Project Adoption Gateway (skill 07)",
+            )
         provider.check_credentials()
         done("preflight")
 
@@ -301,7 +312,7 @@ def bootstrap_project(
             prefix=prefix,
             repo_url=repo.url,
             default_branch=default_branch,
-            commands=_merged_commands(project_commands, commands),
+            commands=effective,
             environment=environment,
         )
         existing = registry.get_project(project_id)
@@ -313,8 +324,10 @@ def bootstrap_project(
                     project_id=project_id,
                 )
             reused.append("registry")
-            if existing.commands.validate_cmds:
-                commands = list(existing.commands.validate_cmds)
+            if declares_validation_contract(existing):
+                commands = [
+                    command for command in existing.commands.validate_cmds if command.strip()
+                ]
             else:
                 existing.commands = wanted.commands
                 registry.register_project(existing)

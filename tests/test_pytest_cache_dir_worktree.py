@@ -47,6 +47,7 @@ def _run(
         args,
         cwd=cwd,
         env=env,
+        # The parent's STD_INPUT handle can be invalid in a headless run (WinError 6).
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,

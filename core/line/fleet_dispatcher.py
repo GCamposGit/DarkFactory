@@ -1042,7 +1042,9 @@ class FleetDispatcher:
         demands_store_factory: Optional[Callable[[], Any]] = None,
         control_store_factory: Optional[Callable[[], Any]] = None,
         pr_inspector: Optional[Callable[[str, Mapping[str, Any]], Any]] = None,
+
         live_claims_loader: Optional[Callable[[], tuple[set[str], set[str], set[str]]]] = None,
+        project_registry_factory: Optional[Callable[[], Any]] = None,
     ) -> None:
         # So o processo real injeta: solta reserva fleet-* cujo run_ticket morreu (orfao de reinicio).
         self.live_claims_loader = live_claims_loader
@@ -1114,6 +1116,69 @@ class FleetDispatcher:
             str(row["ticket"]): row for row in self.last_cycle.get("pr_waits", [])
             if isinstance(row, dict) and row.get("ticket")
         }
+
+        self.project_registry_factory = project_registry_factory or self._default_project_registry_factory
+
+    @staticmethod
+    def _default_project_registry_factory() -> Any:
+        from core.projects.registry import ProjectRegistry
+
+        return ProjectRegistry(projects_file=PROJECT_ROOT / ".factory" / "projects.json")
+
+    def _apply_project_dispatch_contract(
+        self, demands: Sequence[Mapping[str, Any]], queue: list[str], skipped: dict[str, str],
+    ) -> dict[str, dict[str, Any]]:
+        """Remove tickets whose registered project has no validation contract.
+
+        The returned project-level records are persisted in the cycle state. A
+        separate persisted cause map makes the warning edge-triggered across
+        cycles and dispatcher restarts, while allowing a corrected project to
+        become eligible immediately.
+        """
+        from core.projects.registry import ticket_project_id
+
+        registry = self.project_registry_factory()
+        refusals = registry.dispatch_contract(demands)
+        if not refusals:
+            self._reported_project_contract_causes = {}
+            return {}
+
+        refused_by_project = {item.project_id: item for item in refusals}
+        tickets_by_project: dict[str, list[str]] = {}
+        for demand in demands:
+            if demand.get("status") != "planned":
+                continue
+            project_id = ticket_project_id(demand)
+            if project_id in refused_by_project:
+                tickets_by_project.setdefault(project_id, []).append(str(demand.get("id", "")))
+
+        blocks = {
+            project_id: {
+                **verdict.as_dict(),
+                "tickets": sorted(ticket for ticket in tickets_by_project.get(project_id, []) if ticket),
+            }
+            for project_id, verdict in sorted(refused_by_project.items())
+        }
+        refused_tickets = {ticket for block in blocks.values() for ticket in block["tickets"]}
+        queue[:] = [ticket for ticket in queue if ticket not in refused_tickets]
+        for ticket in refused_tickets:
+            skipped[ticket] = next(
+                str(block["cause"])
+                for block in blocks.values()
+                if ticket in block["tickets"]
+            )
+
+        previous = getattr(self, "_reported_project_contract_causes", None)
+        if previous is None:
+            previous = self.last_cycle.get("reported_project_contract_causes", {})
+        current_causes = {project_id: str(block["cause"]) for project_id, block in blocks.items()}
+        for project_id, block in blocks.items():
+            if previous.get(project_id) != current_causes[project_id]:
+                logger.warning("dispatcher bloqueou projeto sem contrato: %s", json.dumps(
+                    block, ensure_ascii=False, sort_keys=True,
+                ))
+        self._reported_project_contract_causes = current_causes
+        return blocks
 
     def _read_canonical_reservations(self, now: float) -> dict[str, Any]:
         """Reconcile expired leases and return currently occupied hosts.
@@ -2046,6 +2111,7 @@ class FleetDispatcher:
         orphan_hosts: set[str],
         now: float,
         reservation_state: dict[str, Any],
+        contract_emptied_queue: bool = False,
     ) -> None:
         configured_disabled = {
             host_id.strip().casefold()
@@ -2083,7 +2149,7 @@ class FleetDispatcher:
             if reservation is not None:
                 idle[host.id] = f"host_reserved:{reservation.ticket_id}"
                 continue
-            if not queue and not any(d.get("status") == "planned" for d in demands):
+            if not queue and (contract_emptied_queue or not any(d.get("status") == "planned" for d in demands)):
                 idle[host.id] = "sem_ticket_executavel"
                 continue
             pr = self.probe(host)
@@ -2376,6 +2442,9 @@ class FleetDispatcher:
         for tid, wait in self._pr_waits.items():
             if tid in queue:
                 skipped.setdefault(tid, str(wait.get("reason", "")))
+
+        project_contract_blocks = self._apply_project_dispatch_contract(demands, queue, skipped)
+        contract_emptied_queue = bool(project_contract_blocks) and not queue
         terminal = {str(d.get("id")) for d in demands if d.get("status") in _TERMINAL_STATUSES}
         recovery_list = self._recovery_list_status(terminal, busy, queue, now)
         queue, preempt_skips = order_fleet_queue(
@@ -2398,7 +2467,8 @@ class FleetDispatcher:
         except Exception as exc:  # noqa: BLE001 - capacity cannot be announced from an unknown snapshot
             reservation_state["error"] = type(exc).__name__
             logger.error("canonical reservation snapshot failed (%s)", reservation_state["error"])
-        self._dispatch_hosts(queue, demands, idle, skipped, dispatched, orphan_hosts, now, reservation_state)
+        self._dispatch_hosts(queue, demands, idle, skipped, dispatched, orphan_hosts, now, reservation_state,
+                             contract_emptied_queue)
         idle.update(lock_busy)  # trava de linha recusada no ciclo anterior tem precedencia
         host_policy, policy_snapshot = self._publish_cycle_policy(orphan_hosts)
         deployed = self._maybe_deploy()
@@ -2434,6 +2504,8 @@ class FleetDispatcher:
             "dispatched": dispatched,
             "idle_reasons": idle,
             "skipped": skipped,
+            "project_contract_blocks": project_contract_blocks,
+            "reported_project_contract_causes": self._reported_project_contract_causes,
             "pending_tickets": [str(d["id"]) for d in demands if d.get("status") == "planned"],
             "queue_remaining": queue,
             "cooldown": sorted(tid for tid, reason in skipped.items() if reason == "backoff_infra"),

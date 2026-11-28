@@ -529,7 +529,10 @@ def test_worker_without_harness_never_claims_development(tmp_path: Path, monkeyp
     """
     origin = _init_bare_origin(tmp_path)
     monkeypatch.setenv("DARKFAC_WORKSPACES", str(tmp_path / "workspaces"))
-    project = ProjectDescriptor(id="acme", name="Acme Project", repo_url=str(origin), default_branch="main")
+    project = ProjectDescriptor(
+        id="acme", name="Acme Project", repo_url=str(origin), default_branch="main",
+        commands=ProjectCommands(validate=["python -m pytest"]),
+    )
 
     import core.projects.registry as project_registry_mod
 

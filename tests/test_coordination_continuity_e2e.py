@@ -36,9 +36,15 @@ def test_restart_finishes_persisted_delivery_before_admitting_next_ticket(
         clock=lambda: datetime.fromtimestamp(now, timezone.utc),
     )
     monkeypatch.setattr(fd, "PROJECT_ROOT", tmp_path)
+    # The next admission requires a registered project with a validation contract.
+    projects_file = tmp_path / ".factory" / "projects.json"
+    projects_file.parent.mkdir(parents=True)
+    projects_file.write_text(json.dumps([
+        {"id": "product-x", "name": "Product X", "commands": {"validate": ["python -m pytest"]}},
+    ]), encoding="utf-8")
     (tmp_path / "delivery.log").write_text("[DELIVERY_MERGED]\n", encoding="utf-8")
     owner_actions = tmp_path / ".factory" / "owner_actions" / "owner_actions.json"
-    owner_actions.parent.mkdir(parents=True)
+    owner_actions.parent.mkdir(parents=True, exist_ok=True)
     owner_actions.write_text(json.dumps({"actions": [{
         "id": "OA-539", "title": "Aceite do ticket", "kind": "decision", "status": "done", "blocks": ["USR-539-A"],
         "resolved_at": "2026-11-21T00:00:00+00:00", "answer": {"option_id": "A"},

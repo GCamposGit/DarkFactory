@@ -11,11 +11,25 @@ import pytest
 
 from core.line import failure_alerts as failure_alerts_mod
 from core.line import fleet_dispatcher as fd
+from core.line import run_outcome as run_outcome_mod
 from core.line.admission_store import AdmissionStore
 
 _REAL_DETERMINISTIC_ALERT = failure_alerts_mod.notify_deterministic_failure
+_REAL_MAIN_SHA = run_outcome_mod.main_sha
+_REAL_CHECKOUT_SHA = fd._default_checkout_sha
 
 HOSTS = [fd.HostSpec("notebook", 1, None), fd.HostSpec("grokbox", 2, "http://g"), fd.HostSpec("desktop", 3, "http://d")]
+
+
+@pytest.fixture(autouse=True)
+def _no_git_sha_subprocesses(monkeypatch):
+    """Every dispatcher build and cycle reads two SHAs through ``git``.
+
+    Process creation can take seconds on a loaded Windows host, and this file has to finish inside
+    the deadline of the nested run in ``test_pytest_cache_dir_worktree.py``.
+    """
+    monkeypatch.setattr(fd.run_outcome, "main_sha", lambda _repo: "c" * 40)
+    monkeypatch.setattr(fd, "_default_checkout_sha", lambda: "c" * 40)
 
 
 def _d(i, status="planned", tags=(), deps=()):
@@ -98,6 +112,96 @@ def test_selection_filters():
     q, sk = fd.select_tickets(dem, busy_ids={"USR-07"})
     assert q == ["USR-01", "USR-05"]
     assert sk["USR-02"].startswith("tag:") and sk["USR-04"] == "dependencia_aberta" and sk["USR-07"] == "em_voo"
+
+
+def test_invalid_project_is_aggregated_deduplicated_and_released_after_registry_fix(tmp_path, caplog):
+    import json
+
+    from core.projects.models import ProjectCommands, ProjectDescriptor
+    from core.projects.registry import ProjectRegistry
+
+    bad = ProjectDescriptor(id="bad-project", name="Sem validação")
+    valid = ProjectDescriptor(
+        id="valid-project", name="Com validação", commands=ProjectCommands(validate=["python -m pytest"]),
+    )
+    registry_path = tmp_path / "projects.json"
+    registry_path.write_text(json.dumps([
+        bad.model_dump(by_alias=True), valid.model_dump(by_alias=True),
+    ]), encoding="utf-8")
+    demands = [
+        {**_d("BAD-01"), "project_id": "bad-project"},
+        {**_d("BAD-02"), "project_id": "bad-project"},
+        {**_d("VAL-01"), "project_id": "valid-project"},
+    ]
+
+    def dispatcher(state_path):
+        env = Env(tmp_path, demands)
+        env.d.config.state_path = state_path
+        env.d.last_cycle = env.d._previous_cycle()
+        env.d.project_registry_factory = lambda: ProjectRegistry(projects_file=registry_path)
+        return env
+
+    state_path = tmp_path / "fleet-state.json"
+    first = dispatcher(state_path)
+    cycle1 = first.d.run_cycle()
+
+    assert cycle1["skipped"]["BAD-01"] == "project_validate_missing"
+    assert cycle1["skipped"]["BAD-02"] == "project_validate_missing"
+    assert cycle1["project_contract_blocks"] == {
+        "bad-project": {
+            "project_id": "bad-project",
+            "eligible": False,
+            "cause": "project_validate_missing",
+            "message": cycle1["project_contract_blocks"]["bad-project"]["message"],
+            "tickets": ["BAD-01", "BAD-02"],
+        },
+    }
+    assert "Project Adoption Gateway" in cycle1["project_contract_blocks"]["bad-project"]["message"]
+    assert first.launched == [("VAL-01", "notebook")]
+    assert caplog.text.count('dispatcher bloqueou projeto sem contrato') == 1
+
+    # A new dispatcher restores the deduplication key from persisted state.
+    caplog.clear()
+    second = dispatcher(state_path)
+    cycle2 = second.d.run_cycle()
+    assert cycle2["skipped"]["BAD-01"] == "project_validate_missing"
+    assert cycle2["skipped"]["BAD-02"] == "project_validate_missing"
+    assert caplog.text.count('dispatcher bloqueou projeto sem contrato') == 0
+    assert all(ticket != "BAD-01" and ticket != "BAD-02" for ticket, _ in second.launched)
+
+    # Reloading the registry each cycle makes a repaired project eligible at once.
+    repaired = ProjectDescriptor(
+        id="bad-project", name="Sem validação", commands=ProjectCommands(validate=["python -m pytest"]),
+    )
+    registry_path.write_text(json.dumps([
+        repaired.model_dump(by_alias=True), valid.model_dump(by_alias=True),
+    ]), encoding="utf-8")
+    third = dispatcher(state_path)
+    cycle3 = third.d.run_cycle()
+    assert "bad-project" not in cycle3["project_contract_blocks"]
+    assert "BAD-01" not in cycle3["skipped"]
+    assert any(ticket == "BAD-01" for ticket, _ in third.launched)
+
+
+def test_ticket_without_project_id_is_blocked_when_darkfac_lacks_validation(tmp_path):
+    from core.projects.registry import ProjectRegistry
+
+    registry_path = tmp_path / "projects.json"
+    registry_path.write_text('[{"id": "darkfac", "name": "Core"}]', encoding="utf-8")
+    env = Env(tmp_path, [_d("USR-01")])
+    env.d.project_registry_factory = lambda: ProjectRegistry(projects_file=registry_path)
+    probed: list[str] = []
+    reserved: list[dict] = []
+    env.d.probe = lambda host: probed.append(host.id) or fd.HostProbe(True, "x")
+    env.d.admission_store.reserve = lambda **kwargs: reserved.append(kwargs)
+
+    cycle = env.d.run_cycle()
+
+    assert probed == []
+    assert reserved == []
+    assert env.launched == []
+    assert cycle["skipped"]["USR-01"] == "project_validate_missing"
+    assert cycle["project_contract_blocks"]["darkfac"]["tickets"] == ["USR-01"]
 
 
 def test_selection_orders_eligible_tickets_by_priority_then_stable_creation_and_id():
@@ -2114,7 +2218,14 @@ def test_recovery_latches_persistently_and_serializes_one_evidenced_delivery(tmp
 
 
 def test_external_delivered_is_accepted_and_internal_without_marker_still_fails(tmp_path: Path):
+    from core.projects.registry import ProjectRegistry
+
     external = Env(tmp_path / "ext", [{**_d("USR-01"), "project_id": "acme"}], free=("grokbox",))
+    registry_path = tmp_path / "projects.json"
+    registry_path.write_text(
+        '[{"id": "acme", "name": "Acme", "commands": {"validate": ["python -m pytest"]}}]', encoding="utf-8",
+    )
+    external.d.project_registry_factory = lambda: ProjectRegistry(projects_file=registry_path)
     external.d.run_cycle()
     job = external.d.in_flight["grokbox"]
     log = tmp_path / "ext.log"
@@ -3015,6 +3126,8 @@ def test_sha_comparison_uses_project_root_head_without_env_or_origin_main(tmp_pa
         commands.append(cmd)
         return real_run(cmd, *args, **kwargs)  # type: ignore[arg-type]
 
+    monkeypatch.setattr(fd.run_outcome, "main_sha", _REAL_MAIN_SHA)
+    monkeypatch.setattr(fd, "_default_checkout_sha", _REAL_CHECKOUT_SHA)
     monkeypatch.setattr(fd, "current_git_sha", fake)
     monkeypatch.setattr(fd.subprocess, "run", spy)
     monkeypatch.setenv("DARKFAC_GIT_SHA", _SHA_B)
