@@ -518,7 +518,11 @@ def resumable_delivery_worktree(ticket_id: str, project_id: str = "darkfac", pr:
     except Exception as exc:  # noqa: BLE001 - sem busca, relancamento completo
         logger.warning("busca de worktree preservada de %s falhou: %s", ticket_id, exc)
         chosen = None
-    if chosen is not None and chosen.commits_ahead >= 1 and not chosen.changed_paths:
+    # Artefatos do proprio run (.darkfac/runs/<id>/, nao rastreados) nao sujam a worktree:
+    # sem isso a entrega pronta caia num BUILD novo e no hold build_evidence_mismatch.
+    run_dir = f".darkfac/runs/{ticket_id}/"
+    dirty = [p for p in chosen.changed_paths if not p.replace("\\", "/").startswith(run_dir)] if chosen else []
+    if chosen is not None and chosen.commits_ahead >= 1 and not dirty:
         candidate_roots = (
             chosen.workspace.path,
             state_root() / "artifacts" / "ticket_runs" / ticket_id,

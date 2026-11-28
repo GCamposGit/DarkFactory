@@ -41,6 +41,9 @@ Processo vivo não é duplicado, ticket terminal sai da fila e falha diferente d
 `no_route_available`, `review_agent_exhausted` ou `route_wait` é reavaliada no ciclo
 seguinte (USR-512 T3). Com rota compatível, o dispatcher lança
 `run_ticket.py --resume-delivery <ticket> --worktree <a mesma>`, sem PLAN e sem BUILD.
+Na busca da worktree preservada (`resumable_delivery_worktree`), arquivos não rastreados em
+`.darkfac/runs/<ticket>/` são artefatos do próprio run e não contam como alteração; qualquer
+outro arquivo alterado ainda força o relançamento completo.
 `deploy_evidence_missing`, `deploy_evidence_mismatch` e `implementing_family_unknown`
 continuam bloqueadas, mas as duas de evidencia de ticket `completed` ou `cancelled` ha mais de 6 h
 (`updated_at`, ou a idade do arquivo) sao movidas para `.factory/pending_delivery/archive/` e registradas em log (USR-490). O `launcher_exit:1` deixado por USR-467 só reabre depois de

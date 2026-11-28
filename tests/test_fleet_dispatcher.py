@@ -1236,6 +1236,11 @@ def test_resumable_delivery_worktree_needs_commits_and_plan(tmp_path: Path, monk
     (context / "SPEC.md").write_text("x", encoding="utf-8")
     (context / "tickets.json").write_text("[]", encoding="utf-8")
     assert fd.resumable_delivery_worktree("USR-9") == wt_path
+    # The run's own untracked artifacts are not dirt; any other change still blocks the resume.
+    lookup(2, (".darkfac/runs/USR-9/SPEC.md", ".darkfac/runs/USR-9/candidate.diff"))
+    assert fd.resumable_delivery_worktree("USR-9") == wt_path
+    lookup(2, (".darkfac/runs/USR-9/SPEC.md", "core/line/x.py"))
+    assert fd.resumable_delivery_worktree("USR-9") is None
     lookup(0)
     assert fd.resumable_delivery_worktree("USR-9") is None  # nada a frente da base
 
