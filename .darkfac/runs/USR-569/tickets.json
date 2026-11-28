@@ -1,0 +1,31 @@
+[
+  {
+    "id": "T1",
+    "title": "Otimizar e medir a re-sonda ao vivo do cleanup",
+    "goal": "Implementar a sonda seletiva, manter as garantias de segurança, provar o bloqueio por arquivo aberto e validar 20 remoções reais no Notebook.",
+    "files_hint": [
+      "core/git/ticket_workspace.py",
+      "core/git/orphan_worktree_cleanup.py",
+      "tests/test_ticket_workspace.py",
+      "tests/test_cleanup_orphan_worktrees.py"
+    ],
+    "acceptance": [
+      "Cada operação de remoção continua precedida por uma enumeração nova de processos; nenhum snapshot da classificação é reutilizado pela checagem destrutiva",
+      "cwd, exe e cmdline são avaliados antes de open_files; processos não relacionados, inclusive com cwd em ancestral genérico do repositório, não recebem chamada a open_files",
+      "Um processo real com arquivo aberto na worktree é identificado e cleanup retorna blocked_process/live_process sem remover a worktree",
+      "O caminho comum de uma worktree limpa não executa sondas duplicadas entre verificações somente leitura e a primeira tentativa de git worktree remove",
+      "Logs da sonda e da varredura registram duração e contadores de processos, candidatos e chamadas a open_files sem expor cmdlines completos",
+      "Benchmark controlado no Notebook remove 20 worktrees registradas, limpas e descartáveis em menos de 600 segundos, medindo apenas a varredura e registrando comando, ambiente, duração e contadores em docs/evidence/USR-569-notebook-sweep.md",
+      "docs/manual/frota.md, docs/FASE_ATUAL.md e o learning pack de USR-569 refletem o comportamento e a evidência final",
+      "python scripts/line_validate.py e python C:\\dev\\DarkFac\\core\\harness\\runner.py --quick terminam com sucesso e marcador HARNESS_PASS"
+    ],
+    "tests_to_add": [
+      "Teste com psutil simulado comprova que processos não relacionados não chamam open_files e que candidatos por cwd, exe ou cmdline chamam a inspeção somente quando necessária",
+      "Teste de subprocesso abre um arquivo dentro da worktree, aguarda prontidão, confirma o bloqueio da remoção e depois confirma cleanup bem-sucedido após encerrar o holder",
+      "Teste comprova que a checagem final usa enumerações distintas quando há mais de uma operação destrutiva, sem reutilizar o snapshot de classificação",
+      "Teste de varredura com 20 candidatos e muitos processos simulados limita chamadas caras aos candidatos e preserva o resumo correto",
+      "Testes mantêm a política existente para AccessDenied por processo e falham fechado quando a enumeração global ou uma inspeção inesperada é inconclusiva"
+    ],
+    "smoke": []
+  }
+]
