@@ -61,6 +61,13 @@ A tarefa Windows `DarkFac-Fleet-Dispatcher` mantém boot e reinício em falha; n
 esse serviço por inferência recorrente. Ao sair da recuperação, remover `--resume-only`
 da ação da tarefa e limpar `DARKFAC_FLEET_RESUME_ONLY` libera novamente a fila regular.
 
+A tarefa roda o despachante sob `pythonw.exe` (sem janela), mas todo filho que ele lança
+(`run_ticket.py`, limpeza de worktrees, deploy, convergência) usa o `python.exe` ao lado,
+via `core.harness.pytest_runtime.console_python()`. O comando do portão em `run_ticket.py` e
+o worker remoto fazem o mesmo. Sob `pythonw` (app GUI), a captura de fd do pytest deixava o
+handle padrão de stdin inválido: os testes do portão falhavam com `WinError 6`, workers xdist
+caíam (`node down`, `OSError [Errno 22]`) e o portão estourava `[STEP_TIMEOUT]` no Notebook.
+
 Para uma recuperação que não termina em ociosidade, confira primeiro a interface aceita
 pela CLI e passe a lista como um único valor separado por vírgulas:
 

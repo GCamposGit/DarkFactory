@@ -43,6 +43,7 @@ if str(REPO_ROOT) not in sys.path:
 from core.harness import cache as harness_cache
 from core.harness.markers import MARKER_HARNESS_RESULT
 from core.harness.process_identity import proc_start_ticks, same_process
+from core.harness.pytest_runtime import console_python
 from core.harness.runner import _selected_steps as _harness_selected_steps
 from core.harness.runner import config_for_profile as _harness_config_for_profile
 from core.harness.runner import load_config as _load_harness_config
@@ -449,9 +450,10 @@ def _job_command_and_timeout(worktree_path: Path, job: HarnessJob) -> tuple[list
     timeout_sec = _job_timeout_sec(
         worktree_path, quick=job.quick, include_holdout=job.include_holdout, profile=profile
     )
+    python = console_python()  # worker sob pythonw: o portao nao pode herdar o app GUI
     if profile == "pr":
-        return [sys.executable, "core/harness/runner.py", "--profile", "pr", "--local"], timeout_sec
-    cmd = [sys.executable, "core/harness/runner.py", "--quick", "--local"]
+        return [python, "core/harness/runner.py", "--profile", "pr", "--local"], timeout_sec
+    cmd = [python, "core/harness/runner.py", "--quick", "--local"]
     if job.include_holdout:
         cmd.append("--holdout")
     return cmd, timeout_sec

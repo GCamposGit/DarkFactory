@@ -1815,15 +1815,18 @@ def _gate_after_fix(
 
 
 def _gate_build_command(target_worktree: Path) -> list[str]:
+    from core.harness.pytest_runtime import console_python
+
     runner = str(target_worktree / "core" / "harness" / "runner.py")
+    python = console_python()
     if os.environ.get("DARKFAC_GATE_SCOPE") != "full":
-        gate_cmd = [sys.executable, runner, "--profile", "pr"]
+        gate_cmd = [python, runner, "--profile", "pr"]
         if line_lock.is_fleet_mode() and os.environ.get("DARKFAC_FLEET_GATE_REMOTE") == "1":
             gate_cmd.append("--remote-required")
         else:
             gate_cmd.append("--local")
         return gate_cmd
-    gate_cmd = [sys.executable, runner, "--quick"]
+    gate_cmd = [python, runner, "--quick"]
     if line_lock.is_fleet_mode() and os.environ.get("DARKFAC_FLEET_GATE_REMOTE") == "1":
         # USR-366: o despachante da frota fixa o worker remoto do host (DARKFAC_TEST_WORKERS).
         gate_cmd.append("--remote-required")

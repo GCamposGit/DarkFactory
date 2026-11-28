@@ -70,6 +70,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
 from core.demands.models import TAG_LINE_BLOCK
+from core.harness.pytest_runtime import console_python
 from core.line import run_outcome
 from core.line.failure_taxonomy import canonical_cause, classify
 from core.infra.git_sha import current_git_sha, normalize_sha
@@ -191,7 +192,7 @@ def scheduled_cleanup_hook(log_dir: Path) -> Callable[[], None]:
             return
         with (log_dir / "orphan-worktree-cleanup.log").open("ab") as output:
             process = subprocess.Popen(
-                [sys.executable, str(PROJECT_ROOT / "scripts" / "cleanup_orphan_worktrees.py"), "--scheduled"],
+                [console_python(), str(PROJECT_ROOT / "scripts" / "cleanup_orphan_worktrees.py"), "--scheduled"],
                 cwd=PROJECT_ROOT,
                 stdout=output,
                 stderr=subprocess.STDOUT,
@@ -574,7 +575,8 @@ def default_launch(ticket_id: str, host: HostSpec, demand: Mapping[str, Any], *,
     # run_ticket binds project_root() to the candidate worktree for each gate invocation (USR-516).
     env.pop("DARKFAC_PROJECT_ROOT", None)
     env.pop("PROJECT_ROOT", None)
-    cmd = [sys.executable, str(PROJECT_ROOT / "run_ticket.py"), ticket_id, "--fleet", "--host-id", host.id]
+    # Filhos rodam em python.exe: sob pythonw a arvore do portao quebra handles (WinError 6).
+    cmd = [console_python(), str(PROJECT_ROOT / "run_ticket.py"), ticket_id, "--fleet", "--host-id", host.id]
     resume_worktree = resumable_delivery_worktree(ticket_id, str(demand.get("project_id") or "darkfac"))
     if resume_worktree is not None:
         cmd.extend(["--resume-delivery", "--worktree", str(resume_worktree)])
@@ -650,7 +652,7 @@ def default_deploy(timeout: Optional[float] = None) -> int:
     """
     bound = deploy_timeout_sec() if timeout is None else timeout
     proc = subprocess.Popen(
-        [sys.executable, str(PROJECT_ROOT / "scripts" / "dokploy_redeploy.py")],
+        [console_python(), str(PROJECT_ROOT / "scripts" / "dokploy_redeploy.py")],
         cwd=PROJECT_ROOT, creationflags=CREATE_NO_WINDOW,
     )
     try:
@@ -683,7 +685,7 @@ def default_converge(timeout: Optional[float] = None, expected_sha: str | None =
         ("core.infra.backup_cron", ["--once"]),
     ):
         proc = subprocess.Popen(
-            [sys.executable, "-m", module, *args], cwd=PROJECT_ROOT, creationflags=CREATE_NO_WINDOW,
+            [console_python(), "-m", module, *args], cwd=PROJECT_ROOT, creationflags=CREATE_NO_WINDOW,
         )
         try:
             rc = proc.wait(timeout=max(1.0, deadline - time.monotonic()))

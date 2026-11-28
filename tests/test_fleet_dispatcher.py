@@ -2330,13 +2330,23 @@ def test_disabled_hosts_env_keeps_host_in_policy_for_published_exclusion(monkeyp
     assert next(row for row in decisions if row["host_id"] == "desktop")["reason"] == "excluded"
 
 
-def test_dispatch_preserves_effective_state_root_override(tmp_path: Path, monkeypatch):
+def test_dispatch_preserves_state_root_and_runs_ticket_under_console_python(tmp_path: Path, monkeypatch):
+    """The scheduled dispatcher runs under pythonw; its run_ticket tree must use python.exe.
+
+    Under a GUI-subsystem interpreter pytest's fd capture leaves STD_INPUT stale and every
+    later subprocess in the gate fails with WinError 6 or hangs.
+    """
     captured = {}
 
     class Process:
         def poll(self):
             return None
 
+    bin_dir = tmp_path / "py"
+    bin_dir.mkdir()
+    (bin_dir / "pythonw.exe").write_bytes(b"")
+    (bin_dir / "python.exe").write_bytes(b"")
+    monkeypatch.setattr(sys, "executable", str(bin_dir / "pythonw.exe"))
     monkeypatch.setenv("DARKFAC_STATE_ROOT", str(tmp_path / "shared-state"))
     monkeypatch.setattr(fd, "LOG_DIR", tmp_path / "logs")
     monkeypatch.setattr(
@@ -2345,13 +2355,15 @@ def test_dispatch_preserves_effective_state_root_override(tmp_path: Path, monkey
         type(
             "Subprocess",
             (),
-            {"Popen": staticmethod(lambda _cmd, **kwargs: captured.update(kwargs) or Process()), "STDOUT": -2},
+            {"Popen": staticmethod(lambda cmd, **kwargs: captured.update(kwargs, cmd=cmd) or Process()),
+             "STDOUT": -2},
         )(),
     )
 
     fd.default_launch("USR-413", fd.HostSpec("notebook", 1), {"id": "USR-413"})
 
     assert captured["env"]["DARKFAC_STATE_ROOT"] == str((tmp_path / "shared-state").resolve())
+    assert captured["cmd"][0] == str(bin_dir / "python.exe")
 
 
 def test_dispatch_removes_checkout_project_root_but_keeps_derived_state_root(tmp_path: Path, monkeypatch):
