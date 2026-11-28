@@ -1,9 +1,28 @@
 # Handoff operacional
 
-Versao: 18
-Atualizado em: 2026-11-26 tarde (Antigravity, coordenação do plano EC-2026-11)
+Versao: 19
+Atualizado em: 2026-11-28 noite (Claude Code, avaliação crítica dos logs da frota)
 
-## Estado do plano EC-2026-11 em 26/11 tarde (ler primeiro)
+## Estado em 28/11 noite (ler primeiro)
+
+A frota estava parada: os 7 tickets pendentes estavam em hold e o main estava vermelho. Seis correções entraram no main, todas com CI verde e deploy feito:
+
+| PR | Defeito corrigido |
+|---|---|
+| `#973` | **Causa raiz dos `[STEP_TIMEOUT]` no Notebook.** A tarefa `DarkFac-Fleet-Dispatcher` roda sob `pythonw.exe` e lançava `run_ticket.py` com `sys.executable`, então a árvore inteira do portão rodava como app GUI. A captura de fd do pytest deixava o stdin padrão inválido: `WinError 6 Identificador inválido`, workers xdist em `node down` / `OSError [Errno 22]` e `git`/`gh` travando. Agora `core.harness.pytest_runtime.console_python()` usa sempre o `python.exe`. Reproduzido: `tests/line/test_context_retention.py` falha no teste 16 sob pythonw; com a correção, os 34 passam. |
+| `#974` | Main vermelho desde `2a20b1e6`: o teste de foco do `fleet_dispatcher` estourava 110 s no Windows CI. Ganhou teto próprio (300 s). |
+| `#975` | Arquivos não rastreados em `.darkfac/runs/<ticket>/` contavam como alteração e impediam o `--resume-delivery`. A entrega pronta caía num BUILD novo e no hold `build_evidence_mismatch` (USR-569). |
+| `#976` | Depois de um reinício por troca de SHA, os runs órfãos terminavam e o host ficava ocioso até o TTL de 1 h da reserva de admissão. Agora o despachante solta, a cada ciclo, as reservas `fleet-*` sem `run_ticket` vivo. |
+| `#977` | Revisão esgotada grudava mesmo com candidato novo: o USR-568 passou no portão e morreu em REVIEW em segundos. Agora candidato diferente do da última rodada esgotada ganha exatamente uma revisão nova (item 2 do USR-584). |
+| `#978` | O aviso `PROJECT_ROOT is not configured` saía 243 vezes por run; agora sai uma vez por processo. |
+
+- Holds `gate_timeout_repeated` / `build_evidence_mismatch` de USR-568 e USR-569 liberados; os dois voltaram a rodar pela via `--resume-delivery`, em `python.exe`.
+- Seguem em hold `review_changes_required` legítimo: USR-446, USR-582, USR-584. O USR-584 mistura escopo do Segundo Cérebro, que o owner mandou ignorar; o item 2 dele já entrou pelo `#977`, e o item 1 só afeta projetos externos (nenhum na fila).
+- USR-586 (alerta automático de CI vermelho) cancelado: resolvido pelo `#974`.
+- Grokbox segue sem health.
+- Se voltar `WinError 6` ou `node down` num portão da frota, confira primeiro se algum filho voltou a herdar `pythonw.exe` (cmdline via `psutil`). Hipóteses já descartadas: heap de desktop oculto, RAM/commit, hooks git, fsmonitor.
+
+## Estado do plano EC-2026-11 em 26/11 tarde
 
 | Bloco | Estado | Evidência |
 |---|---|---|
