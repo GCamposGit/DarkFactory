@@ -601,6 +601,22 @@ def test_canonical_host_reservation_survives_restart_until_real_expiry(tmp_path)
     restarted_store = AdmissionStore(tmp_path / "admission.sqlite3", clock=lambda: now + timedelta(seconds=31))
     assert restarted_store.active_host_reservations() == []
 
+    # A restart orphans the leases of runs it did not launch: once the run_ticket is gone the
+    # host is freed now, not at the TTL. Live runs (by run_id, ticket or host) and identityless
+    # leases keep theirs.
+    live = AdmissionStore(tmp_path / "live.sqlite3")
+    for ticket, host, run_id in (("USR-1", "notebook", "fleet-usr-1-dead"), ("USR-2", "desktop", "fleet-usr-2-abc"),
+                                 ("USR-3", "grokbox", "")):
+        assert live.reserve(project_id="darkfac", ticket_id=ticket, candidate_digest="c", context_digest="x",
+                            resource_version="r", host_id=host, run_id=run_id)
+    dispatcher = fd.FleetDispatcher(
+        fd.DispatcherConfig(hosts=[], state_path=tmp_path / "fleet.json"),
+        demands_loader=lambda: [], admission_store=live, control_store_factory=_EmptyControl,
+        live_claims_loader=lambda: (set(), {"usr-2"}, set()),
+    )
+    dispatcher._reap()
+    assert [row["host_id"] for row in live.active_host_reservations()] == ["desktop", "grokbox"]
+
 
 class _EmptyControl:
     def reconcile_fleet_reservations(self, now):

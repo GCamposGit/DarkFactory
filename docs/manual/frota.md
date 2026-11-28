@@ -635,6 +635,12 @@ sem alerta e sem cooldown global, e o ciclo seguinte escolhe o próximo host liv
 `Restart=always` cobre falhas do processo local; a recuperação de host morto vem do
 lease e da admissão normal da frota.
 
+Depois de um reinício do despachante (troca de SHA), os runs que ele não lançou ficam sem
+dono no processo novo, e a reserva de admissão deles (TTL de 1 h) não era solta quando o run
+terminava: o host ficava ocioso até o TTL. A cada ciclo, o processo real solta as reservas
+`fleet-*` sem nenhum `run_ticket.py` vivo que case por `--run-id`, ticket ou `--host-id`.
+Reservas sem identidade nunca são tocadas, e falha ao ler os processos deixa tudo como está.
+
 ## Frota e VPS enxuta (USR-369)
 
 Regras da VPS (Hetzner CX23, 2 vCPU, 4 GB):
