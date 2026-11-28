@@ -320,8 +320,16 @@ def _env_project_root(env: Mapping[str, str]) -> Path:
     configured = _configured_root_value(env, "DARKFAC_PROJECT_ROOT", "PROJECT_ROOT")
     if configured:
         return _resolve_root(configured, "project root")
-    logger.warning("PROJECT_ROOT is not configured; falling back to the source checkout")
+    # The fleet drops DARKFAC_PROJECT_ROOT on purpose (run_ticket binds it per worktree): warn
+    # once per process instead of hundreds of lines per run.
+    global _ROOT_FALLBACK_WARNED
+    if not _ROOT_FALLBACK_WARNED:
+        _ROOT_FALLBACK_WARNED = True
+        logger.warning("PROJECT_ROOT is not configured; falling back to the source checkout")
     return Path(__file__).resolve().parents[2]
+
+
+_ROOT_FALLBACK_WARNED = False
 
 
 def _env_state_root(env: Mapping[str, str], project_root: Path) -> Path:
