@@ -18,6 +18,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # Keep below pytest.ini ``timeout = 120`` while allowing this nested suite to
 # run on loaded Windows workers. The test is serial because it starts pytest.
 _PYTEST_DEADLINE_SEC = 110
+# The focus runs the whole tests/test_fleet_dispatcher.py, which outgrew 110 s on the
+# Windows CI runner; it gets its own outer timeout instead of the pytest.ini default.
+_FOCUS_TEST_TIMEOUT_SEC = 300
+_FOCUS_DEADLINE_SEC = 280
 _SUMMARY_LINE = re.compile(
     r"^(?:=+\s+)?\d+ [A-Za-z]\w*(?:, \d+ [A-Za-z]\w*)* in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?(?:\s+=+)?$"
 )
@@ -139,11 +143,12 @@ def test_worktree_remove_after_pytest_run_and_lf_persists(tmp_path: Path) -> Non
 
 
 @pytest.mark.serial
+@pytest.mark.timeout(_FOCUS_TEST_TIMEOUT_SEC)
 def test_fleet_dispatcher_focus_exits_with_passed_summary(tmp_path: Path) -> None:
     """The real focus, with this repo's pytest.ini, must exit and print a summary.
 
     ``-p no:cacheprovider`` and an empty ``addopts`` would hide the sessionfinish
-    path that stayed open at 100%. The child deadline stays under ``timeout = 120``.
+    path that stayed open at 100%. The child deadline stays under this test's timeout.
     """
 
     ini_path = REPO_ROOT / "pytest.ini"
@@ -153,7 +158,7 @@ def test_fleet_dispatcher_focus_exits_with_passed_summary(tmp_path: Path) -> Non
     configured_timeout = int(timeout_match.group(1))
     assert configured_timeout == 120
     assert re.search(r"(?m)^timeout_method\s*=\s*thread\s*$", ini_text)
-    assert _PYTEST_DEADLINE_SEC < configured_timeout
+    assert _FOCUS_DEADLINE_SEC < _FOCUS_TEST_TIMEOUT_SEC
 
     unusable_local = tmp_path / "unusable-localappdata"
     unusable_local.write_text("not a directory\n", encoding="utf-8")
@@ -189,7 +194,7 @@ def test_fleet_dispatcher_focus_exits_with_passed_summary(tmp_path: Path) -> Non
     assert "no:cacheprovider" not in command
     assert not any("addopts" in part for part in command)
 
-    completed = _run(command, REPO_ROOT, env, timeout=_PYTEST_DEADLINE_SEC)
+    completed = _run(command, REPO_ROOT, env, timeout=_FOCUS_DEADLINE_SEC)
     combined = _ANSI.sub("", f"{completed.stdout}\n{completed.stderr}")
     assert completed.returncode == 0, combined
     summary = _pytest_summary_line(combined)
