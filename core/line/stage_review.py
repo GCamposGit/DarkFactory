@@ -234,6 +234,27 @@ def _write_review_state(ws: RunWorkspace, state: ReviewState) -> None:
     workspace.write_context(ws, "review_state.json", state.model_dump_json(indent=2))
 
 
+def _review_budget_exhausted(
+    ws: RunWorkspace, state: ReviewState, cur_candidate: str, max_rounds: int,
+) -> bool:
+    """True when ``review_rounds`` ran out for the current candidate.
+
+    If the code changed after the budget ran out (gate self-correction, rebase, coordinator
+    fix), the exhausted ``changes_required`` round is invalidated so exactly one fresh review
+    of the current candidate runs; a second ``changes_required`` exhausts again. Without this
+    a held ticket never leaves REVIEW once its candidate moves.
+    """
+    last = state.rounds[-1] if state.rounds else None
+    if last is None or last.verdict == "invalidated" or len(state.rounds) <= max_rounds:
+        return False
+    if last.verdict == "changes_required" and last.candidate_digest and last.candidate_digest != cur_candidate:
+        logger.warning("Review budget exhausted on another candidate (round %s); reviewing once", last.round)
+        last.verdict = "invalidated"
+        _write_review_state(ws, state)
+        return False
+    return True
+
+
 def _utf8_len(text: str) -> int:
     return len(text.encode("utf-8"))
 
@@ -1088,7 +1109,7 @@ class ReviewStage:
                 )
             return StageResult(outcome="success", output_refs=[last_sha or f"review:{run_id}:{last.round}"])
 
-        if state.rounds and state.rounds[-1].verdict != "invalidated" and len(state.rounds) > max_rounds:
+        if _review_budget_exhausted(ws, state, cur_candidate, max_rounds):
             last = state.rounds[-1]
             last_sha = last.sha or (
                 workspace.find_commit_by_job(ws, f"{run_id}:review:{last.round}") if publish else None

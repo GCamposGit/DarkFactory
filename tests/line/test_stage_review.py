@@ -170,7 +170,8 @@ def test_changes_required_retries_then_fails_on_exhaustion_without_another_revie
         "blocking": [{"file": "feature.py", "line": 1, "issue": "no tests", "fix": "add tests"}],
         "non_blocking": [],
     }
-    agent = _ScriptedAgent([changes_required, changes_required, changes_required])
+    approve = {"verdict": "approve", "blocking": [], "non_blocking": []}
+    agent = _ScriptedAgent([changes_required, changes_required, changes_required, changes_required, approve])
     routing_config = load_routing_config()
     stage = ReviewStage(run_agent_func=agent, pick_func=_isolated_pick(tmp_path), routing_config=routing_config)
 
@@ -209,6 +210,21 @@ def test_changes_required_retries_then_fails_on_exhaustion_without_another_revie
     assert replay.cause_code == result3.cause_code
     assert replay.output_refs == result3.output_refs
     assert len(agent.calls) == 3
+
+    # The candidate changes after exhaustion (e.g. gate self-correction on a resumed delivery):
+    # exactly one fresh review; another changes_required exhausts again without a further call.
+    (ws.path / "feature.py").write_text("def add(a, b):\n    return b + a\n", encoding="utf-8")
+    ws_mod.commit(ws, "fix: gate self-correction", job_key=f"{run_id}:gate-fix")
+    again = stage.run(project, run_id)
+    assert again.outcome == "failed"
+    assert again.cause_code == "review_exhausted_changes_required:round=4"
+    assert stage.run(project, run_id).cause_code == again.cause_code
+    assert len(agent.calls) == 4
+
+    (ws.path / "feature.py").write_text("def add(a, b):\n    return a + b  # fixed\n", encoding="utf-8")
+    ws_mod.commit(ws, "fix: coordinator", job_key=f"{run_id}:coord-fix")
+    assert stage.run(project, run_id).outcome == "success"
+    assert len(agent.calls) == 5
 
 
 def test_review_exhausted_without_green_validation_fails(

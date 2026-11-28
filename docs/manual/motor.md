@@ -441,6 +441,10 @@ comentário automático no PR; o terceiro fracasso de candidato coloca o ticket 
 
 O launcher lê `run_caps.review_rounds` da configuração (atualmente 2), sem limite paralelo de
 quatro rodadas. Esgotar a revisão conta `review_changes_required` uma vez por `run_id`.
+Se o candidato muda depois do esgotamento (autocorreção do portão numa entrega retomada,
+rebase ou correção do coordenador), a última rodada `changes_required` é invalidada e roda
+exatamente uma revisão nova do candidato atual; outro `changes_required` esgota de novo.
+Com o mesmo candidato, o replay segue `review_exhausted_changes_required` sem chamar o revisor.
 Falhas de infraestrutura da revisão continuam classificadas como infraestrutura.
 
 Toda tentativa real, inclusive uma recusa antes de PLAN ou falha do agente, deixa
