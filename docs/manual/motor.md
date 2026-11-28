@@ -1,7 +1,7 @@
 <!-- covers: run_ticket.py, core/line/stages.py, core/line/ticket_engine.py, core/line/ticket_stages.py, core/line/ticket_extras.py, core/line/route_wait.py, core/line/admission.py, core/line/review_payload.py, core/line/stage_review.py, core/line/rebase_recovery.py -->
 # Motor da esteira
 
-Tickets validam pelo perfil `pr`: local por padrão (`--local`) ou via worker remoto da frota com `--remote-required` quando `DARKFAC_FLEET_GATE_REMOTE=1` (sem bloquear na RAM do Notebook antes do envio remoto). O perfil executa afetados contra o merge-base de
+Tickets validam pelo perfil `pr`: local por padrão (`--local`) ou via worker remoto da frota com `--remote-required` quando `DARKFAC_FLEET_GATE_REMOTE=1` (sem bloquear na RAM do Notebook antes do envio remoto). O comando do portão sempre usa o `python.exe` de console, mesmo quando o `run_ticket.py` roda sob `pythonw.exe` (ver `docs/manual/frota.md`). O perfil executa afetados contra o merge-base de
 `origin/main`, contratos e fumaça fixa, sem pré-teste focal duplicado. Seleção
 incerta registra `scope=affected_fallback` e roda fumaça, deixando a suíte
 completa para Linux/CI. Em execução local, com 1,5 GiB livres o portão degrada para `-n 0`; abaixo

@@ -13,6 +13,19 @@ from pathlib import Path
 from typing import Any, Callable, TextIO
 
 
+def console_python(executable: str | None = None) -> str:
+    """Interpretador de console para filhos: nunca ``pythonw.exe``.
+
+    Sob ``pythonw`` (app GUI) a CRT nao atualiza os handles padrao no ``dup2``; a captura
+    de fd do pytest deixa STD_INPUT apontando para handle fechado e todo ``subprocess``
+    seguinte falha com ``WinError 6`` ou trava. O despachante roda sob ``pythonw``.
+    """
+    exe = Path(executable or sys.executable)
+    if exe.name.lower() == "pythonw.exe" and exe.with_name("python.exe").is_file():
+        return str(exe.with_name("python.exe"))
+    return str(exe)
+
+
 def with_workers(command: list[str], workers: int) -> list[str]:
     """Replace xdist options, using in-process pytest for zero or one worker."""
     result: list[str] = []
