@@ -16,7 +16,7 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from core.line.failure_taxonomy import canonical_cause, classify
 
@@ -688,6 +688,18 @@ class AdmissionStore:
                     backoff_sec, open, main_sha FROM failures ORDER BY recorded_at"""
                 ).fetchall()
                 return [dict(row) for row in rows]
+        except sqlite3.Error as exc:
+            raise AdmissionStoreError("admission_store_unavailable") from exc
+
+    def release_fleet_reservations(self, run_ids: Iterable[str]) -> int:
+        """Drop the fleet leases (``fleet-*``) of the given runs; identityless leases are never touched."""
+        targets = sorted({str(r) for r in run_ids if str(r).startswith("fleet-")})
+        if not targets:
+            return 0
+        try:
+            with self._connection() as db:
+                marks = ",".join("?" * len(targets))
+                return db.execute(f"DELETE FROM reservations WHERE run_id IN ({marks})", targets).rowcount
         except sqlite3.Error as exc:
             raise AdmissionStoreError("admission_store_unavailable") from exc
 

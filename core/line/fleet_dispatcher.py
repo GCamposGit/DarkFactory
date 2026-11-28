@@ -615,6 +615,29 @@ def running_fleet_runs() -> dict[str, str]:
     return runs
 
 
+def live_fleet_claims() -> tuple[set[str], set[str], set[str]]:
+    """``(run_ids, tickets, hosts)`` de todo ``run_ticket.py`` vivo; erro de leitura propaga (fail-closed)."""
+    import psutil
+
+    run_ids: set[str] = set()
+    tickets: set[str] = set()
+    hosts: set[str] = set()
+    for proc in psutil.process_iter(["cmdline"]):
+        cmd = proc.info.get("cmdline") or []
+        if not any(a.endswith("run_ticket.py") for a in cmd):
+            continue
+        for flag, bucket in (("--run-id", run_ids), ("--host-id", hosts)):
+            if flag in cmd[:-1]:
+                bucket.add(cmd[cmd.index(flag) + 1])
+        tickets.update(a.lower() for a in cmd if re.fullmatch(r"[A-Z]+-\d+", a))
+    return run_ids, tickets, hosts
+
+
+def _fleet_run_ticket(run_id: str) -> str:
+    """``fleet-usr-568-<hex>`` -> ``usr-568``."""
+    return run_id.removeprefix("fleet-").rsplit("-", 1)[0]
+
+
 def running_fleet_tickets() -> set[str]:
     return set(running_fleet_runs())
 
@@ -1019,7 +1042,10 @@ class FleetDispatcher:
         demands_store_factory: Optional[Callable[[], Any]] = None,
         control_store_factory: Optional[Callable[[], Any]] = None,
         pr_inspector: Optional[Callable[[str, Mapping[str, Any]], Any]] = None,
+        live_claims_loader: Optional[Callable[[], tuple[set[str], set[str], set[str]]]] = None,
     ) -> None:
+        # So o processo real injeta: solta reserva fleet-* cujo run_ticket morreu (orfao de reinicio).
+        self.live_claims_loader = live_claims_loader
         self.config = config or DispatcherConfig()
         self.demands_loader = demands_loader
         self.probe = probe or (lambda h: default_probe(h, self.config.stable_probes))
@@ -1280,7 +1306,26 @@ class FleetDispatcher:
             except Exception:  # noqa: BLE001
                 logger.exception("falha ao liberar reserva global de recovery de %s", job.ticket_id)
 
+    def _release_orphan_reservations(self) -> None:
+        """Run lancado antes de um reinicio sai sem ninguem soltar a reserva: sem isto o host
+        fica ocioso ate o TTL (1 h). So solta ``fleet-*`` sem run vivo por run_id, ticket ou host."""
+        if self.live_claims_loader is None or self.admission_store is None or self.dry_run:
+            return
+        try:
+            run_ids, tickets, hosts = self.live_claims_loader()
+            run_ids |= {job.run_id for job in self.in_flight.values() if job.run_id}
+            dead = [
+                row["run_id"] for row in self.admission_store.active_host_reservations()
+                if row["run_id"].startswith("fleet-") and row["run_id"] not in run_ids
+                and row["host_id"] not in hosts and _fleet_run_ticket(row["run_id"]) not in tickets
+            ]
+            if dead and self.admission_store.release_fleet_reservations(dead):
+                logger.warning("reservas orfas liberadas (run_ticket encerrado): %s", ", ".join(dead))
+        except Exception:  # noqa: BLE001 - sem leitura confiavel, a reserva espera o TTL
+            logger.exception("falha ao verificar reservas orfas da frota")
+
     def _reap(self) -> None:
+        self._release_orphan_reservations()
         for host_id, job in list(self.in_flight.items()):
             rc = job.handle.poll()
             if rc is None:
@@ -2647,6 +2692,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                         orphan_worktree_cleanup_hook=scheduled_cleanup_hook(log_dir),
                         usage_hook=publish_once,
                         busy_ids_loader=running_fleet_tickets, busy_hosts_loader=running_fleet_hosts,
+                        live_claims_loader=live_fleet_claims,
                         pr_inspector=default_pr_inspector,
                         launch_argv=list(sys.argv[1:] if argv is None else argv),
                         demands_store_factory=daemon_demands_store)
