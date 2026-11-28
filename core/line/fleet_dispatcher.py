@@ -1044,7 +1044,6 @@ class FleetDispatcher:
         pr_inspector: Optional[Callable[[str, Mapping[str, Any]], Any]] = None,
 
         live_claims_loader: Optional[Callable[[], tuple[set[str], set[str], set[str]]]] = None,
-
         project_registry_factory: Optional[Callable[[], Any]] = None,
     ) -> None:
         # So o processo real injeta: solta reserva fleet-* cujo run_ticket morreu (orfao de reinicio).

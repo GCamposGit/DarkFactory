@@ -2218,7 +2218,14 @@ def test_recovery_latches_persistently_and_serializes_one_evidenced_delivery(tmp
 
 
 def test_external_delivered_is_accepted_and_internal_without_marker_still_fails(tmp_path: Path):
+    from core.projects.registry import ProjectRegistry
+
     external = Env(tmp_path / "ext", [{**_d("USR-01"), "project_id": "acme"}], free=("grokbox",))
+    registry_path = tmp_path / "projects.json"
+    registry_path.write_text(
+        '[{"id": "acme", "name": "Acme", "commands": {"validate": ["python -m pytest"]}}]', encoding="utf-8",
+    )
+    external.d.project_registry_factory = lambda: ProjectRegistry(projects_file=registry_path)
     external.d.run_cycle()
     job = external.d.in_flight["grokbox"]
     log = tmp_path / "ext.log"
