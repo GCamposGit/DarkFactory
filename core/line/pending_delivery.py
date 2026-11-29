@@ -128,7 +128,7 @@ def _save(path: Path, row: PendingDelivery) -> None:
 
 def schedule(ticket_id: str, worktree: Path, stage: str, *, resume_delivery: bool = False,
              cause: str = "route_wait", directory: Path | None = None,
-             implementing_harness: str | None = None) -> PendingDelivery:
+             implementing_harness: str | None = None, project_id: str | None = None) -> PendingDelivery:
     """Persist a wait before the launcher exits; writing is required, never best-effort.
 
     ``implementing_harness`` is explicit for a PR adopted from outside the line (no progress.json).
@@ -139,7 +139,7 @@ def schedule(ticket_id: str, worktree: Path, stage: str, *, resume_delivery: boo
     if not harness and progress.is_file():
         harness = json.loads(progress.read_text(encoding="utf-8")).get("harness")
     row = PendingDelivery(ticket_id=ticket_id, worktree=str(worktree.resolve()), stage=stage,
-                          project_id=run_outcome.current_project(), run_id=run_outcome.current_run_id(),
+                          project_id=project_id or run_outcome.current_project(), run_id=run_outcome.current_run_id(),
                           implementing_harness=harness, resume_delivery=resume_delivery,
                           next_check=time.time() + RECHECK_SECONDS, cause=cause[:500])
     if stage == "review" and not harness:
@@ -784,7 +784,9 @@ def _validate_pending_worktree(
     from core.git.ticket_workspace import list_worktrees
 
     worktree = Path(row.worktree).resolve()
-    entries = list_worktrees(repo_root)
+    # An external product's worktree lives in that product's repository, not in DarkFac's
+    # (PH-06 stayed in pending_worktree_unregistered): ask the repository that owns it.
+    entries = list_worktrees(worktree if (worktree / ".git").exists() else repo_root)
     registered = [entry for entry in entries if entry.get("worktree")
                   and Path(entry["worktree"]).resolve() == worktree]
     if not registered:

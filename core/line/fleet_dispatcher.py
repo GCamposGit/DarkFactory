@@ -2010,7 +2010,7 @@ class FleetDispatcher:
                     pending_delivery.schedule(
                         tid, worktree, "review", resume_delivery=True,
                         cause=f"pr_ativo:#{disposition.pr_number}:{disposition.action}:{disposition.reason}",
-                        implementing_harness=ADOPTED_PR_IMPLEMENTING_HARNESS,
+                        implementing_harness=ADOPTED_PR_IMPLEMENTING_HARNESS, project_id=project_id,
                     )
                 except Exception:  # noqa: BLE001 - sem linha persistida a espera e o unico estado seguro
                     logger.exception("agendamento da entrega do PR de %s falhou", tid)
