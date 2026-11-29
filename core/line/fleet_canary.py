@@ -16,9 +16,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
 
 from core.paths import state_root
 
@@ -91,7 +92,7 @@ def default_status(ticket_id: str) -> tuple[str, str]:
         from core.demands import queue_store
 
         ticket = queue_store.get_ticket(ticket_id)
-    except Exception:  # noqa: BLE001 - control store fora do ar: o ledger responde
+    except Exception:
         logger.warning("canario: control store indisponivel ao ler %s", ticket_id, exc_info=True)
     if ticket is None:
         from core.demands.store import DemandsStore
@@ -104,7 +105,7 @@ def default_status(ticket_id: str) -> tuple[str, str]:
 
         hold = next((str(h.get("cause") or "") for h in AdmissionStore().ticket_holds()
                      if h.get("ticket_id") == ticket_id), "")
-    except Exception:  # noqa: BLE001 - sem holds o alerta sai sem a causa
+    except Exception:
         logger.warning("canario: holds indisponiveis", exc_info=True)
     return status, hold
 
@@ -129,9 +130,9 @@ def default_alert(day: str, ticket_id: str, status: str, hold: str) -> bool:
 
 
 def tick(
-    now: Optional[datetime] = None,
+    now: datetime | None = None,
     *,
-    state_path: Optional[Path] = None,
+    state_path: Path | None = None,
     create: Callable[[str], str] = default_create,
     status: Callable[[str], tuple[str, str]] = default_status,
     alert: Callable[[str, str, str, str], bool] = default_alert,
@@ -139,7 +140,7 @@ def tick(
     """Despachante: cria o canario do dia e julga os anteriores. Nunca levanta excecao."""
     try:
         return _tick(now or datetime.now(timezone.utc), state_path or _state_path(), create, status, alert)
-    except Exception:  # noqa: BLE001 - o canario nunca derruba o ciclo da frota
+    except Exception:
         logger.exception("canario da frota falhou")
         return {}
 
