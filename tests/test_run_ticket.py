@@ -328,3 +328,32 @@ def test_external_delivery_records_pack_in_darkfac_state_and_honest_smoke(tmp_pa
         require_artifact(Stage.DEPLOY_SMOKE, rws)
     assert report(SimpleNamespace(deploy=None, smoke=[object()]), True)["smoke_ok"] is True
     assert require_artifact(Stage.DEPLOY_SMOKE, rws).smoke_ok is True
+
+
+def test_merged_external_delivery_closes_the_ticket_unless_it_awaits_acceptance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fleet re-dispatched PH-01 three times: the external merge never marked it completed."""
+    from types import SimpleNamespace
+
+    from core.demands import queue_store
+    from core.git import autonomy
+
+    ticket = run_ticket.UserTicket(id="PH-01", project_id="pilot-hello", title="entrega externa", problem_statement="problema suficientemente longo")
+    saved: list = []
+    monkeypatch.setattr(queue_store, "get_ticket", lambda _tid: ticket)
+    monkeypatch.setattr(queue_store, "register_ticket", lambda t: saved.append(t) or t)
+    monkeypatch.setattr(autonomy, "_run_git", lambda *_a, **_kw: SimpleNamespace(returncode=0, stdout=""))
+    delivery = SimpleNamespace(ok=True, merge_sha="c" * 40, pr_url="https://github.com/o/p/pull/1")
+    git_mgr = SimpleNamespace(is_dirty=lambda **_kw: False, deliver_branch=lambda *_a, **_kw: delivery)
+
+    def deliver(acceptance: bool) -> None:
+        project = SimpleNamespace(id="pilot-hello", default_branch="main", requires_commercial_acceptance=acceptance,
+                                  deploy=None, smoke=[])
+        run_ticket._deliver_external_project(git_mgr, ticket, tmp_path, False, MagicMock(), project)
+
+    deliver(acceptance=True)
+    assert saved == []
+    deliver(acceptance=False)
+    assert [t.status.value for t in saved] == ["completed"]
+    assert saved[0].delivery_evidence == f"{'c' * 40}:merged (https://github.com/o/p/pull/1)"

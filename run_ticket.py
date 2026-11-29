@@ -2747,7 +2747,34 @@ def _deliver_external_project(
             delivery.message = smoke_error
         else:
             smoke_ran = True
+    if delivery.ok and delivery.merge_sha and not project.requires_commercial_acceptance:
+        _complete_external_ticket(ticket, delivery.merge_sha, getattr(delivery, "pr_url", None))
     return delivery, smoke_ran
+
+
+def _complete_external_ticket(ticket: UserTicket, merge_sha: str, pr_url: Optional[str]) -> None:
+    """Close a merged external ticket in the canonical queue (`complete_ticket` only runs for darkfac).
+
+    Without this the ticket stayed `planned` after the merge and the fleet dispatched it again.
+    """
+    from datetime import datetime, timezone
+
+    evidence = f"{merge_sha}:merged" + (f" ({pr_url})" if pr_url else "")
+    try:
+        from core.demands import queue_store
+
+        current = queue_store.get_ticket(ticket.id)
+        if current is not None:
+            queue_store.register_ticket(current.model_copy(update={
+                "status": DeliveryStatus.COMPLETED, "delivery_evidence": evidence,
+                "updated_at": datetime.now(timezone.utc),
+            }))
+            return
+        DemandsStore(PROJECT_ROOT / ".factory" / "demands" / "demands.json").update_status(
+            ticket.id, DeliveryStatus.COMPLETED, delivery_evidence=evidence,
+        )
+    except Exception as exc:  # noqa: BLE001 - the merge already happened; the dispatcher still sees the marker
+        logger.warning("Could not mark external ticket %s completed: %s", ticket.id, exc)
 
 
 def _publish_resumed_prior_phases(
