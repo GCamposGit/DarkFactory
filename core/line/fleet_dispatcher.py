@@ -2748,8 +2748,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     log_dir = Path(os.environ.get("DARKFAC_FLEET_LOG_DIR", str(LOG_DIR)))
     configure_logging(log_dir)
     from core.line.sentinel import maybe_run_sentinel
+    from core.line.fleet_canary import tick as fleet_canary_tick
     from core.notifications.daily_digest import maybe_send_due
     from core.usage.sync_task import publish_once
+
+    def daily_hooks() -> None:
+        """Resumo diario ao owner e canario diario da frota (cada um idempotente por dia)."""
+        try:
+            maybe_send_due()
+        finally:
+            fleet_canary_tick()
 
     recovery_value = args.recovery_tickets[0] if args.recovery_tickets else ""
     recovery = tuple(t.strip() for t in recovery_value.split(",") if t.strip())
@@ -2759,7 +2767,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                                         resume_only=args.resume_only and not recovery,
                                         recovery_tickets=recovery,
                                         policy_path=DEFAULT_CONFIG_PATH), dry_run=args.dry_run,
-                        digest_hook=None if args.resume_only else maybe_send_due,
+                        digest_hook=None if args.resume_only else daily_hooks,
                         sentinel_hook=None if args.resume_only else maybe_run_sentinel,
                         orphan_worktree_cleanup_hook=scheduled_cleanup_hook(log_dir),
                         usage_hook=publish_once,
