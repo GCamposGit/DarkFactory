@@ -294,9 +294,14 @@ def test_auto_notification_on_ticket_creation(mock_hub_service: HubService):
         tags=["user-demand", "grill-pending"],
         problem_statement="Precisa de alinhamento",
     )
-    with patch.object(mock_hub_service, "notify_pending_grill") as mock_notify:
+    with patch.object(mock_hub_service, "notify_pending_grill") as mock_notify, patch(
+        "core.line.owner_intake._register_in_canonical_queue", return_value=True
+    ) as mock_queue:
         mock_hub_service.create_demand_ticket(new_ticket)
         mock_notify.assert_called_once_with("USR-AUTO-GRILL")
+    # The fleet only sees the canonical queue: the Hub form registers there like Telegram does.
+    saved, source = mock_queue.call_args.args
+    assert saved.id == "USR-AUTO-GRILL" and "channel:hub" in saved.tags and source == "hub"
 
 
 # ==============================================================================
