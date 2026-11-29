@@ -193,6 +193,10 @@ mesmo harness e familia, distinto do modelo de implementacao; quando essa
 distincao nao pode ser demonstrada, uma rota local compativel usa nivel 4 com
 persona adversarial.
 
+Com `run_caps.review_required=false` (decisao do owner de 29/11/2026, ate a linha estabilizar) nenhuma
+rota de revisao e escolhida: o estagio REVIEW e pulado e a entrega segue pelo portao, CI e smoke
+(ver `docs/manual/motor.md`). Os avisos de `PROJECT_ROOT` e `STATE_ROOT` ausentes saem uma vez por processo.
+
 A admissao nao exige mais rota de revisao nem de portao. Revisao e retomada usam o mesmo `select_review_route`
 (`core/line/review_cascade.py`). A revisao e sempre uma chamada de agente nova,
 somente leitura, sobre diff e contexto da tarefa, sem a sessao do implementador.
