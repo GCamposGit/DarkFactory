@@ -142,6 +142,21 @@ def _disable_live_pull_request_lookups(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _pin_review_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Delivery tests cover the review stage; the live config may make it optional (owner, 29/11/2026)."""
+    run_ticket = sys.modules.get("run_ticket")
+    if run_ticket is None:
+        return
+    real = run_ticket.load_routing_config
+
+    def pinned():  # type: ignore[no-untyped-def]
+        cfg = real()
+        return cfg.model_copy(update={"run_caps": cfg.run_caps.model_copy(update={"review_required": True})})
+
+    monkeypatch.setattr(run_ticket, "load_routing_config", pinned)
+
+
+@pytest.fixture(autouse=True)
 def _allow_ticket_admission(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """Launcher tests do not read live quotas or gate workers (USR-468).
 

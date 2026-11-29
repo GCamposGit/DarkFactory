@@ -185,6 +185,8 @@ sem exigir evidencia de deploy.
 
 ## Revisao sem outra familia disponivel
 
+**Revisao desligada (29/11/2026).** Enquanto `run_caps.review_required=false` em `.factory/config/line_routing.json`, a cascata abaixo nao roda: `run_ticket.py` grava o veredito `approve`, marca a fase `review` como `skipped` e segue para o PR. Para religar, volte o campo para `true`.
+
 A sessao interativa e a frota usam a mesma cascata de revisao (USR-488): outra familia por harness, outra familia pelo OpenRouter, mesma familia com outro modelo e, por fim, o mesmo modelo com persona adversarial. O nivel usado fica registrado no veredito; a admissao nao exige mais rota de revisao nem de portao (so `development` e, sem plano, `planning`). Cota desconhecida degrada para tentar a assinatura antes do OpenRouter (USR-504). Detalhes em [roteamento](roteamento.md).
 
 ### Falha de rota e retomada da revisao (USR-512)

@@ -439,6 +439,13 @@ de publicar. Esgotar o conserto conta uma falha `ci_red` por tentativa no mesmo 
 durável usado pela revisão. Reabrir `planned` conserva esse contador. Não há novo ticket nem
 comentário automático no PR; o terceiro fracasso de candidato coloca o ticket em hold terminal.
 
+`run_caps.review_required` (padrão do código `true`) liga ou desliga a revisão independente. Por
+decisão do owner em 29/11/2026, `.factory/config/line_routing.json` traz `false` até a linha ficar
+estável: o estágio REVIEW grava `review_verdict.json` aprovado, publica a fase `review` como
+`skipped` e segue para o PR sem chamar revisor. Portão, CI, merge e smoke continuam obrigatórios.
+Para religar, volte o campo para `true`; o recibo de recuperação (`core/line/recovery_receipt.py`)
+continua exigindo revisão aprovada e não serve para entregas feitas com a revisão desligada.
+
 O launcher lê `run_caps.review_rounds` da configuração (atualmente 2), sem limite paralelo de
 quatro rodadas. Esgotar a revisão conta `review_changes_required` uma vez por `run_id`.
 Se o candidato muda depois do esgotamento (autocorreção do portão numa entrega retomada,
