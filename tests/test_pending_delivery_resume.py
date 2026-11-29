@@ -79,7 +79,8 @@ def test_failed_delivery_child_restarts_from_persisted_delivery_checkpoint(
             return [{"id": ticket_id, "status": "implementing"}]
 
     monkeypatch.setattr(queue_store, "control_store", lambda: TicketStore())
-    monkeypatch.setattr(ticket_workspace, "list_worktrees", lambda *_a, **_k: [
+    registries: list[Path] = []
+    monkeypatch.setattr(ticket_workspace, "list_worktrees", lambda root, *_a, **_k: registries.append(root) or [
         {"worktree": str(worktree), "branch": f"refs/heads/ticket/{ticket_id.lower()}"},
     ])
     monkeypatch.setattr(ticket_engine, "artifacts_root", lambda: tmp_path / "artifacts")
@@ -105,3 +106,8 @@ def test_failed_delivery_child_restarts_from_persisted_delivery_checkpoint(
     ]
     assert restarted.resume_delivery is True and restarted.stage == "review"
     assert restarted.pid == Child.pid and len(restarted.child_failures) == 1
+
+    # A real worktree (external product such as pilot-hello) is looked up in its own repository.
+    (worktree / ".git").write_text("gitdir: elsewhere", encoding="utf-8")
+    assert pending_delivery._validate_pending_worktree(pending_path, restarted, tmp_path, now) == worktree.resolve()
+    assert registries[-1] == worktree.resolve() and registries[0] == tmp_path
