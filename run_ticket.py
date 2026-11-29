@@ -2738,8 +2738,9 @@ def _deliver_external_project(
             delivery.message = release_error
         else:
             progress.phase("deploy", "succeeded", f"deploy e smoke do projeto {project.id} aprovados")
-    elif delivery.ok and delivery.merge_sha and project.smoke:
-        smoke_error = _smoke_external_project(project)
+    elif delivery.ok and delivery.merge_sha and (project.smoke or (project.commands.smoke and project.path)):
+        smoke_error = (_smoke_external_project(project) if project.smoke
+                       else _smoke_merged_external(project, delivery.merge_sha))
         if smoke_error:
             progress.phase("deploy", "failed", smoke_error, cause="project_smoke_failed")
             delivery.ok = False
@@ -2747,7 +2748,63 @@ def _deliver_external_project(
             delivery.message = smoke_error
         else:
             smoke_ran = True
+    if delivery.ok and delivery.merge_sha and not project.requires_commercial_acceptance:
+        _complete_external_ticket(ticket, delivery.merge_sha, getattr(delivery, "pr_url", None))
     return delivery, smoke_ran
+
+
+def _smoke_merged_external(project: Any, merge_sha: str) -> Optional[str]:
+    """Local ``commands.smoke`` on a detached checkout of the merge sha (project without deploy).
+
+    Returns the failure detail, or None when setup and smoke passed. Without this a product with
+    ``deploy: null`` finished with ``smoke_ok=null`` and never counted for the V0 proof.
+    """
+    import tempfile
+
+    from core.git.autonomy import _run_git
+    from core.line.agent_cli import redact_secrets
+    from core.projects.ticket_execution import ProjectExecutionError, run_project_commands, setup_project
+
+    repo = Path(project.path)
+    checkout = Path(tempfile.mkdtemp(prefix=f"smoke-{project.id}-"))
+    _run_git(["fetch", "origin", "-q"], cwd=repo)
+    added = _run_git(["worktree", "add", "--detach", str(checkout), merge_sha], cwd=repo)
+    if added.returncode != 0:
+        return f"smoke: checkout de {merge_sha[:12]} falhou: {(added.stderr or '').strip()[:200]}"
+    try:
+        report = setup_project(project, checkout, timeout_s=900)
+        if report.ok:
+            report = run_project_commands(project.commands.smoke, checkout, timeout_s=600, project=project)
+        return None if report.ok else redact_secrets(report.combined_output)[-600:]
+    except ProjectExecutionError as exc:
+        return str(exc)
+    finally:
+        _run_git(["worktree", "remove", "--force", str(checkout)], cwd=repo)
+
+
+def _complete_external_ticket(ticket: UserTicket, merge_sha: str, pr_url: Optional[str]) -> None:
+    """Close a merged external ticket in the canonical queue (`complete_ticket` only runs for darkfac).
+
+    Without this the ticket stayed `planned` after the merge and the fleet dispatched it again.
+    """
+    from datetime import datetime, timezone
+
+    evidence = f"{merge_sha}:merged" + (f" ({pr_url})" if pr_url else "")
+    try:
+        from core.demands import queue_store
+
+        current = queue_store.get_ticket(ticket.id)
+        if current is not None:
+            queue_store.register_ticket(current.model_copy(update={
+                "status": DeliveryStatus.COMPLETED, "delivery_evidence": evidence,
+                "updated_at": datetime.now(timezone.utc),
+            }))
+            return
+        DemandsStore(PROJECT_ROOT / ".factory" / "demands" / "demands.json").update_status(
+            ticket.id, DeliveryStatus.COMPLETED, delivery_evidence=evidence,
+        )
+    except Exception as exc:  # noqa: BLE001 - the merge already happened; the dispatcher still sees the marker
+        logger.warning("Could not mark external ticket %s completed: %s", ticket.id, exc)
 
 
 def _publish_resumed_prior_phases(

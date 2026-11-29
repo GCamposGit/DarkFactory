@@ -8,7 +8,7 @@ completa para Linux/CI. Em execução local, com 1,5 GiB livres o portão degrad
 disso espera até 300s e retorna 75 (`gate_insufficient_ram`), sem chamar o agente
 de correção. `DARKFAC_GATE_SCOPE=full` restaura o caminho anterior com `--quick`
 e despacho remoto estrito. A admissão prévia permanece regida pelo seu contrato.
-`_build_candidate_digest` ignora `.factory/demands/demands.json` em projetos externos (`project_id != "darkfac"`), mantendo-o incluído no `darkfac`; entregas externas válidas (`delivered` ou `awaiting_commercial_acceptance`) emitem `[DELIVERY_EXTERNAL]` em vez de `[DELIVERY_MERGED]`.
+`_build_candidate_digest` ignora `.factory/demands/demands.json` em projetos externos (`project_id != "darkfac"`), mantendo-o incluído no `darkfac`; entregas externas válidas (`delivered` ou `awaiting_commercial_acceptance`) emitem `[DELIVERY_EXTERNAL]` em vez de `[DELIVERY_MERGED]`. Merge externo sem aceite comercial fecha o ticket como `completed` na fila canônica (`_complete_external_ticket`, evidência `<sha>:merged (<PR>)`): sem isso o ticket ficava `planned` e a frota o despachava de novo (PH-01, 29/11/2026).
 Detalhes de seleção, prazo e recuperação de crash em [portao.md](portao.md).
 
 ## Identidade headless e recibo de execução (USR-471)
@@ -248,7 +248,7 @@ lanca `run_ticket.py <ID> --fleet`) executa os estagios em ordem e chama `requir
    (`learning_pack.delivery.build_for_delivery`) e calculado antes do merge e, depois do merge
    bem-sucedido, gravado em `learning_pack.json` e no `LearningPackStore` (`.factory/learning_packs/`,
    `packs_index.json`), de onde o Hub (`/api/learning-packs/<id>/html`) e o resumo diario o leem; falha na
-   geracao ou na gravacao so e registrada e nao derruba a entrega. Projeto externo tambem gera o pack (base `origin/<default_branch>`), gravado so no estado da DarkFac, nunca no repositorio do produto. DEPLOY_SMOKE de projeto externo grava `smoke_ok=true` so quando um smoke (comando local ou probe HTTP) realmente executou e passou (`ReleaseStageHandler.smoke_ran` ou o smoke HTTP do projeto); deploy `none` sem smoke nao conta. Sem smoke grava `smoke_ok=null` com `smoke_applicable=false`: estado final, nao pendente (sem `merged_awaiting_deploy`, sem `[DELIVERY_MERGED]`, sem redeploy da DarkFac) e que a prova da V0 nao conta.
+   geracao ou na gravacao so e registrada e nao derruba a entrega. Projeto externo tambem gera o pack (base `origin/<default_branch>`), gravado so no estado da DarkFac, nunca no repositorio do produto. DEPLOY_SMOKE de projeto externo grava `smoke_ok=true` so quando um smoke (comando local ou probe HTTP) realmente executou e passou (`ReleaseStageHandler.smoke_ran` ou o smoke HTTP do projeto); deploy `none` sem smoke nao conta. Projeto sem `deploy` com `commands.smoke` roda esse smoke depois do merge num checkout destacado do sha mesclado, com o setup do ambiente do projeto (`_smoke_merged_external`); smoke vermelho falha a entrega e nao fecha o ticket. Sem smoke grava `smoke_ok=null` com `smoke_applicable=false`: estado final, nao pendente (sem `merged_awaiting_deploy`, sem `[DELIVERY_MERGED]`, sem redeploy da DarkFac) e que a prova da V0 nao conta.
    **PR rascunho na entrega autonoma:** na fase MERGE da entrega Git, o gate de CI precisa aprovar
    o candidato antes de qualquer promocao. Depois do gate verde, `core/git/autonomy.py` consulta
    `isDraft` no PR. Se estiver em rascunho, executa `gh pr ready <numero>` e registra a promocao no

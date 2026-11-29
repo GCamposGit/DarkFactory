@@ -30,7 +30,7 @@ O comando grava o ticket (status `planned`) no control store e termina. Não cri
 
 ## Canal da demanda (EC-05)
 
-Demanda do owner nasce com a tag `channel:<telegram|hub|chat>` (Hub em `create_demand_ticket`, Telegram no `/demand`, intake autonomo pelo canal do comando); a prova da V0 so conta tickets com ela. Ticket da propria fabrica nao recebe a tag, nem os marcos filhos de uma demanda dividida.
+Demanda do owner nasce com a tag `channel:<telegram|hub|chat>` (Hub em `create_demand_ticket`, Telegram no `/demand`, intake autonomo pelo canal do comando); a prova da V0 so conta tickets com ela. Ticket da propria fabrica nao recebe a tag, nem os marcos filhos de uma demanda dividida. A demanda do formulario do Hub tambem e registrada na fila do control store (`_register_in_canonical_queue`), como a do Telegram.
 
 ## Elegibilidade de despacho do projeto (USR-568)
 

@@ -63,6 +63,9 @@ Reaproveita as stores que a linha já escreve, sem criar uma fonte de verdade pa
   Um ticket sem essa tag é anterior à instrumentação (ou não passou por
   `submit_owner_demand`) e é **excluído do universo de candidatos**, não tratado como entrega
   desqualificada — não faz parte do que a V0 está medindo.
+- **Fila da frota**: a demanda do formulário do Hub (`create_demand_ticket`) é registrada na fila canônica do
+  control store, como o `/demand` do Telegram; sem isso o ticket ficava só no ledger do Hub e a frota não o via.
+  O canário diário da frota (`core/line/fleet_canary.py`) não leva tag de canal e fica fora da prova.
 - **Recibos do motor único**: `run_ticket.py` grava, por ticket, `merge.json` (`merge_sha`) e
   `deploy_report.json` (`sha`, `smoke_ok`) em
   `<STATE_ROOT>/artifacts/ticket_runs/<ID>/.darkfac/runs/<ID>/` (`core.line.ticket_engine`). O coletor

@@ -402,6 +402,10 @@ class LineDemandsMixin:
         if not any(t.startswith("channel:") for t in ticket.tags):
             ticket.tags = [*ticket.tags, "channel:hub"]  # V0 proof: demand typed in the Hub
         saved = self.demands_service.create_ticket(ticket)
+        # The fleet reads the canonical queue: register like the Telegram /demand path (idempotent upsert).
+        from core.line.owner_intake import _register_in_canonical_queue
+
+        _register_in_canonical_queue(saved, "hub")
         if hasattr(self.roadmap, "store") and self.roadmap.store:
             self.roadmap.store.clear(ticket.project_id)
         
