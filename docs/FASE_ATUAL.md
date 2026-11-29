@@ -51,6 +51,9 @@ Sessões de coordenação podem iniciar pelo pedido **“assuma a fábrica”** 
 - A revisão adversarial independente fica opcional (`run_caps.review_required=false` em `.factory/config/line_routing.json`; ver `docs/manual/motor.md`). Portão, CI e smoke continuam obrigatórios.
 
 ## Critério da V0 (marco atual)
+
+Placar em 29/11/2026: `3/5` (PH-04, PH-03 e PH-05 pelo chat, produto fictício `pilot-hello`); faltam os canais Hub e Telegram (OA-103).
+
 - 5 demandas reais seguidas entram por Telegram, Hub ou chat e chegam em produção sem o owner tocar, cada uma com learning pack.
 - Pelo menos 1 é de um produto real, não da própria fábrica.
 - Os três canais funcionam sem erro.
