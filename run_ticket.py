@@ -2726,6 +2726,18 @@ def _deliver_external_project(
         merge=not project.requires_commercial_acceptance, kind="implementation",
         project_id=ticket.project_id,
     )
+    if delivery.action == "conflict" and getattr(delivery, "conflict_files", None):
+        # main moved while CI ran (PH-06 vs PH-07 on README.md): the merge-time re-sync gives
+        # up on any conflict. Settle it like the pre-gate sync and deliver once more.
+        ok, files, msg = rebase_on_project_base(target_worktree, project.default_branch, keep_conflict=True)
+        if not ok:
+            ok, files, msg = resolve_rebase_conflict(ticket, target_worktree, files, msg)
+        if ok:
+            delivery = git_mgr.deliver_branch(
+                ticket.id, ticket.title, cwd=target_worktree, base=project.default_branch,
+                merge=not project.requires_commercial_acceptance, kind="implementation",
+                project_id=ticket.project_id,
+            )
     if delivery.ok and delivery.merge_sha and project.deploy is not None:
         progress.phase("deploy", "running", f"deploy pós-merge do projeto {project.id}")
         release_error, smoke_ran = _release_external_project(

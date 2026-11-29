@@ -344,7 +344,7 @@ def test_merged_external_delivery_closes_the_ticket_unless_it_awaits_acceptance(
     monkeypatch.setattr(queue_store, "get_ticket", lambda _tid: ticket)
     monkeypatch.setattr(queue_store, "register_ticket", lambda t: saved.append(t) or t)
     monkeypatch.setattr(autonomy, "_run_git", lambda *_a, **_kw: SimpleNamespace(returncode=0, stdout=""))
-    delivery = SimpleNamespace(ok=True, merge_sha="c" * 40, pr_url="https://github.com/o/p/pull/1")
+    delivery = SimpleNamespace(ok=True, action="merged", merge_sha="c" * 40, pr_url="https://github.com/o/p/pull/1")
     git_mgr = SimpleNamespace(is_dirty=lambda **_kw: False, deliver_branch=lambda *_a, **_kw: delivery)
 
     smoked: list[str] = []
@@ -367,3 +367,14 @@ def test_merged_external_delivery_closes_the_ticket_unless_it_awaits_acceptance(
     smoke_result[0] = "smoke falhou"
     report, ran = deliver(acceptance=False)
     assert report.ok is False and ran is False and len(saved) == 1
+
+    # main moved during CI and the merge-time re-sync conflicted: resolve and deliver once more.
+    smoke_result[0] = None
+    conflict = SimpleNamespace(ok=False, action="conflict", conflict_files=["README.md"], merge_sha=None)
+    replies = [conflict, delivery]
+    git_mgr.deliver_branch = lambda *_a, **_kw: replies.pop(0)
+    monkeypatch.setattr(run_ticket, "rebase_on_project_base", lambda *_a, **_kw: (False, ["README.md"], "conflict"))
+    resolved: list = []
+    monkeypatch.setattr(run_ticket, "resolve_rebase_conflict", lambda t, _wt, files, _m: resolved.append(files) or (True, [], "ok"))
+    report, _ran = deliver(acceptance=False)
+    assert report is delivery and resolved == [["README.md"]] and replies == []

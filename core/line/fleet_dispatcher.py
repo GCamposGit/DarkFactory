@@ -479,13 +479,13 @@ def _admission_workers_for_pin(previous: str | None, pin_url: str) -> str:
     return ",".join(urls)
 
 
-def _adopted_pr_worktree(ticket_id: str, pr: Any) -> Optional[Path]:
+def _adopted_pr_worktree(ticket_id: str, pr: Any, cwd: Path) -> Optional[Path]:
     """Worktree no head do PR aberto do ticket (USR-545), ou None (o chamador espera)."""
     from core.git.ticket_workspace import ensure_pr_delivery_workspace
 
     try:
         workspace = ensure_pr_delivery_workspace(
-            ticket_id, pr.head_ref, cwd=PROJECT_ROOT, cross_repository=bool(getattr(pr, "cross_repository", False)),
+            ticket_id, pr.head_ref, cwd=cwd, cross_repository=bool(getattr(pr, "cross_repository", False)),
         )
     except Exception as exc:  # noqa: BLE001 - sem arvore, o chamador trata como espera
         logger.warning("worktree de entrega do PR de %s falhou: %s", ticket_id, exc)
@@ -502,8 +502,9 @@ def resumable_delivery_worktree(ticket_id: str, project_id: str = "darkfac", pr:
     """
     from core.git.ticket_workspace import find_preserved_workspaces
 
+    cwd: Path = PROJECT_ROOT
     try:
-        cwd, base = PROJECT_ROOT, "main"
+        base = "main"
         if project_id != "darkfac":  # EC-02: external products resume in their own checkout
             from core.projects.registry import get_project_registry
             from core.projects.ticket_execution import project_checkout
@@ -532,7 +533,9 @@ def resumable_delivery_worktree(ticket_id: str, project_id: str = "darkfac", pr:
             for root in candidate_roots
         ):
             return chosen.workspace.path
-    return _adopted_pr_worktree(ticket_id, pr) if pr is not None else None
+    if pr is None or (project_id != "darkfac" and cwd == PROJECT_ROOT):
+        return None
+    return _adopted_pr_worktree(ticket_id, pr, cwd)
 
 
 def default_launch(ticket_id: str, host: HostSpec, demand: Mapping[str, Any], *,
@@ -1998,7 +2001,8 @@ class FleetDispatcher:
             if active_row:
                 skipped[tid] = f"pending_delivery:PR #{disposition.pr_number}"
                 return True
-            worktree = resumable_delivery_worktree(tid, pr=pr)
+            project_id = str(demand.get("project_id") or demand.get("project") or "darkfac")
+            worktree = resumable_delivery_worktree(tid, project_id, pr=pr)
             if worktree is None:
                 reason = f"{disposition.action}: sem worktree de entrega para o head do PR"
             else:
