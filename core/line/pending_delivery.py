@@ -983,6 +983,11 @@ def _tick_row(path: Path, repo_root: Path, now: float) -> dict:
     ticket = next((t for t in store.list_tickets() if t.get("id") == row.ticket_id), None)
     if ticket is None:
         raise RuntimeError(f"Ticket {row.ticket_id} absent from durable queue")
+    if row.project_id != "darkfac" and ticket.get("status") == "completed":
+        # External product: run_ticket only closes it after merge and smoke, and there is no
+        # DarkFac deploy to wait for (PH-06 stayed blocked in deploy_evidence_missing).
+        path.unlink(missing_ok=True)
+        return {"ticket": row.ticket_id, "status": "terminal", "proof": "external_completed", "stage": row.stage}
     from core.line.ticket_engine import artifacts_root
     release = artifacts_root() / row.ticket_id / ".darkfac" / "runs" / row.ticket_id / "deploy_report.json"
     merge_path = release.with_name("merge.json")
