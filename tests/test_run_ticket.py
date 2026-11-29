@@ -347,13 +347,23 @@ def test_merged_external_delivery_closes_the_ticket_unless_it_awaits_acceptance(
     delivery = SimpleNamespace(ok=True, merge_sha="c" * 40, pr_url="https://github.com/o/p/pull/1")
     git_mgr = SimpleNamespace(is_dirty=lambda **_kw: False, deliver_branch=lambda *_a, **_kw: delivery)
 
-    def deliver(acceptance: bool) -> None:
+    smoked: list[str] = []
+    smoke_result: list = [None]
+    monkeypatch.setattr(run_ticket, "_smoke_merged_external", lambda _p, sha: smoked.append(sha) or smoke_result[0])
+
+    def deliver(acceptance: bool) -> tuple:
         project = SimpleNamespace(id="pilot-hello", default_branch="main", requires_commercial_acceptance=acceptance,
-                                  deploy=None, smoke=[])
-        run_ticket._deliver_external_project(git_mgr, ticket, tmp_path, False, MagicMock(), project)
+                                  deploy=None, smoke=[], path=str(tmp_path), commands=SimpleNamespace(smoke=["python s.py"]))
+        delivery.ok = True
+        return run_ticket._deliver_external_project(git_mgr, ticket, tmp_path, False, MagicMock(), project)
 
     deliver(acceptance=True)
     assert saved == []
-    deliver(acceptance=False)
+    # deploy null + local smoke: the smoke runs on the merge sha and counts as a real smoke.
+    assert deliver(acceptance=False)[1] is True and smoked[-1] == "c" * 40
     assert [t.status.value for t in saved] == ["completed"]
     assert saved[0].delivery_evidence == f"{'c' * 40}:merged (https://github.com/o/p/pull/1)"
+    # A red post-merge smoke fails the delivery and does not close the ticket.
+    smoke_result[0] = "smoke falhou"
+    report, ran = deliver(acceptance=False)
+    assert report.ok is False and ran is False and len(saved) == 1
