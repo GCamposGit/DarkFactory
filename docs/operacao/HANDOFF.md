@@ -1,7 +1,23 @@
 # Handoff operacional
 
-Versao: 19
-Atualizado em: 2026-11-28 noite (Claude Code, avaliação crítica dos logs da frota)
+Versao: 20
+Atualizado em: 2026-11-29 manhã (Claude Code, produto fictício e canário da frota)
+
+## Estado em 29/11 manhã (ler primeiro)
+
+Decisões do owner (valem até a fábrica estabilizar): o Notebook é dedicado e segue primário; a fábrica testa só com produtos fictícios (`pilot-hello`, prefixo `PH`); a revisão adversarial é opcional (`run_caps.review_required=false`).
+
+| PR | O que mudou |
+|---|---|
+| `#982` | Revisão independente opcional por `run_caps.review_required` (código `true`, config `false`). O estágio REVIEW grava o veredito `approve` e publica a fase como `skipped`; portão, CI, merge e smoke continuam. Aviso de `STATE_ROOT` ausente sai uma vez por processo. |
+| `#983` | Canário diário da frota (`core/line/fleet_canary.py`): às 06:00 de Brasília, o gancho diário do despachante cria um ticket fixo no `pilot-hello` pelo caminho real da frota; alerta o owner se não concluir em 8 h. O canário antigo da nuvem ficou verde 11 dias com a frota parada. |
+| `#984` | Três defeitos que impediam qualquer entrega de produto de fechar: (1) o merge externo não marcava o ticket `completed` e a frota repetia o ticket (PH-01 despachado 3 vezes depois do merge); (2) produto sem deploy nunca rodava smoke, então nenhuma entrega contava para a V0; agora o `commands.smoke` roda num checkout destacado do sha mesclado; (3) o formulário do Hub não registrava a demanda na fila canônica. |
+
+- Entregas autônomas no `pilot-hello` em 29/11: PH-01 (`/version`), PH-02 (canário), PH-04 (404 JSON), PH-03 (`/time`; a primeira tentativa caiu por PyPI inacessível, causa `resource`, e foi reenfileirada sem hold). Cada uma levou de 4 a 10 minutos, do pedido ao merge. PH-05 (`PILOT_GREETING`) estava em curso.
+- Prova da V0 saiu de `0/5` para `2/5` (canal `chat`, projeto `pilot-hello`). Faltam os canais Hub e Telegram: a OA-103 pede ao owner duas demandas fictícias (texto pronto) e o comando que grava `TELEGRAM_OWNER_CHAT_ID` no Notebook (o classificador negou ao agente gravar variável de ambiente).
+- Canário da frota: verde em 29/11 (PH-02, 5 minutos). Consulta: `python -m core.line.fleet_canary`.
+- Holds `review_changes_required` de USR-446/582/584 continuam: os achados da revisão eram legítimos e a revisão opcional não os torna aceitáveis.
+- Negações do classificador nesta sessão (não contornar): `git push --force-with-lease` (use merge com `origin/main`), gravar `HKCU\Environment`.
 
 ## Estado em 28/11 noite (ler primeiro)
 
