@@ -18,18 +18,6 @@ from core.git.autonomy import DeliveryReport, GitAutonomyManager, TicketCompleti
 from core.git.ticket_workspace import find_ticket_worktree
 
 
-@pytest.fixture(autouse=True)
-def _pin_review_required(monkeypatch: pytest.MonkeyPatch) -> None:
-    """These flows cover the review stage; the live config may make it optional (owner, 29/11)."""
-    real = run_ticket.load_routing_config
-
-    def pinned():  # type: ignore[no-untyped-def]
-        cfg = real()
-        return cfg.model_copy(update={"run_caps": cfg.run_caps.model_copy(update={"review_required": True})})
-
-    monkeypatch.setattr(run_ticket, "load_routing_config", pinned)
-
-
 def _init_git_repo(path: Path) -> None:
     """Initialize a git repo with user and initial commit on main."""
     subprocess.run(["git", "init", "-b", "main"], cwd=str(path), check=True, capture_output=True)

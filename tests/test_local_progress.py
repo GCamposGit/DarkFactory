@@ -39,18 +39,6 @@ from core.line.local_progress import (
 from core.line.routing import _HARNESS_TO_PROVIDER
 from run_ticket import main
 
-
-@pytest.fixture(autouse=True)
-def _pin_review_required(monkeypatch: pytest.MonkeyPatch) -> None:
-    """These flows cover the review stage; the live config may make it optional (owner, 29/11)."""
-    real = run_ticket.load_routing_config
-
-    def pinned():  # type: ignore[no-untyped-def]
-        cfg = real()
-        return cfg.model_copy(update={"run_caps": cfg.run_caps.model_copy(update={"review_required": True})})
-
-    monkeypatch.setattr(run_ticket, "load_routing_config", pinned)
-
 T0 = datetime(2026, 10, 4, 12, 0, 0, tzinfo=timezone.utc)
 
 
