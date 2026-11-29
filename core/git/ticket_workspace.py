@@ -800,16 +800,20 @@ def _reset_ignorable_changes(
     """Reset dirt that is safe to lose so the strict, non-forced removal can proceed.
 
     Generated ledgers are reset as-is; anything else only after a verified archive
-    (``archive_root`` given). Registration, lock and live-holder checks run first.
+    (``archive_root`` given). Registration, lock and live-holder checks run before any
+    archive, reset or clean; a clean tree has none, so it is not probed here.
     """
-    status = runner(["status", "--porcelain=v1", "-z", "--untracked-files=all"], path)
+    try:
+        status = runner(["status", "--porcelain=v1", "-z", "--untracked-files=all"], path)
+    except Exception as exc:  # noqa: BLE001 -- unknown worktree state must be preserved
+        return _CleanupSafetyIssue("error", "git_status_error", f"could not inspect worktree changes: {exc}")
     if status.returncode != 0:
-        return _CleanupSafetyIssue("error", "git_status_error", "could not inspect worktree changes; preserved")
+        detail = (status.stderr or status.stdout or "git status failed").strip()
+        return _CleanupSafetyIssue("error", "git_status_error", f"could not inspect worktree changes; preserved: {detail}")
     changes = _status_paths(status.stdout or "")
     if not changes:
         return None
-    # A clean tree has no reset/archive operation to protect. Its live holder
-    # check happens in the cleanup loop immediately before worktree removal.
+    # The cleanup loop probes a clean tree immediately before worktree removal.
     issue = _cleanup_safety_issue(path, main_root, runner, holder_probe, ignore_changes=True)
     if issue:
         return issue

@@ -929,18 +929,27 @@ def test_cleanup_does_not_force_remove_changes_created_after_the_final_check(rep
     assert os.path.normcase(os.path.realpath(ws.path)) in _registered(repo.local)
 
 
-def test_cleanup_reports_git_status_errors_without_attempting_removal(repo: SimpleNamespace) -> None:
+@pytest.mark.parametrize("raises", [False, True])
+@pytest.mark.parametrize("ignore_ledgers", [False, True])
+def test_cleanup_reports_git_status_errors_without_attempting_removal(
+    repo: SimpleNamespace, ignore_ledgers: bool, raises: bool
+) -> None:
     ws = create_workspace("USR-220-cleanup-status-error", cwd=repo.local)
     mutations: list[Sequence[str]] = []
 
     def fail_status(args: Sequence[str], cwd: Path) -> "subprocess.CompletedProcess[str]":
         if list(args[:1]) == ["status"]:
+            if raises:
+                raise OSError("index unavailable")
             return subprocess.CompletedProcess(["git", *args], 1, "", "index unavailable")
         if list(args[:2]) == ["worktree", "remove"]:
             mutations.append(args)
         return ticket_workspace._git(args, cwd)
 
-    result = cleanup(ws.path, ws.main_root, run_git=fail_status, holder_probe=lambda _path: ())
+    result = cleanup(
+        ws.path, ws.main_root, run_git=fail_status, holder_probe=lambda _path: (),
+        ignore_generated_ledgers=ignore_ledgers,
+    )
 
     assert not result.removed and result.outcome == "error" and result.reason == "git_status_error"
     assert "index unavailable" in result.detail
