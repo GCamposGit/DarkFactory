@@ -43,7 +43,8 @@ import sys
 import time
 from contextlib import contextmanager
 import dataclasses
-from dataclasses import dataclass, field
+from contextvars import ContextVar
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Literal, Mapping, Optional, Sequence
@@ -799,17 +800,23 @@ def _reset_ignorable_changes(
     """Reset dirt that is safe to lose so the strict, non-forced removal can proceed.
 
     Generated ledgers are reset as-is; anything else only after a verified archive
-    (``archive_root`` given). Registration, lock and live-holder checks run first.
+    (``archive_root`` given). Registration, lock and live-holder checks run before any
+    archive, reset or clean; a clean tree has none, so it is not probed here.
     """
-    issue = _cleanup_safety_issue(path, main_root, runner, holder_probe, ignore_changes=True)
-    if issue:
-        return issue
-    status = runner(["status", "--porcelain=v1", "-z", "--untracked-files=all"], path)
+    try:
+        status = runner(["status", "--porcelain=v1", "-z", "--untracked-files=all"], path)
+    except Exception as exc:  # noqa: BLE001 -- unknown worktree state must be preserved
+        return _CleanupSafetyIssue("error", "git_status_error", f"could not inspect worktree changes: {exc}")
     if status.returncode != 0:
-        return _CleanupSafetyIssue("error", "git_status_error", "could not inspect worktree changes; preserved")
+        detail = (status.stderr or status.stdout or "git status failed").strip()
+        return _CleanupSafetyIssue("error", "git_status_error", f"could not inspect worktree changes; preserved: {detail}")
     changes = _status_paths(status.stdout or "")
     if not changes:
         return None
+    # The cleanup loop probes a clean tree immediately before worktree removal.
+    issue = _cleanup_safety_issue(path, main_root, runner, holder_probe, ignore_changes=True)
+    if issue:
+        return issue
     real = [item for item in changes if not _is_generated_ledger(item)]
     if real:
         if archive_root is None:
@@ -1034,13 +1041,17 @@ def _cleanup_outside(
 
     attempts = max(1, retries)
     for attempt in range(1, attempts + 1):
-        issue = _cleanup_safety_issue(path, main_root, runner, inspect_holders, discardable)
-        if issue:
-            result.removed, result.method, result.attempts = False, "preserved", attempt - 1
-            result.outcome, result.reason = issue.outcome, issue.reason
-            result.detail = f"{path} {issue.detail}"
-            logger.warning(result.detail)
-            return result
+        # When there are no generated files to restore, the check below is the
+        # only check needed: it runs immediately before the destructive Git call.
+        # Avoid a second full process scan with no mutation between the two checks.
+        if discardable:
+            issue = _cleanup_safety_issue(path, main_root, runner, inspect_holders, discardable)
+            if issue:
+                result.removed, result.method, result.attempts = False, "preserved", attempt - 1
+                result.outcome, result.reason = issue.outcome, issue.reason
+                result.detail = f"{path} {issue.detail}"
+                logger.warning(result.detail)
+                return result
         issue = _restore_discard_paths(path, discardable, runner)
         if issue:
             result.removed, result.method, result.attempts = False, "preserved", attempt - 1
@@ -1819,32 +1830,83 @@ def _cmdline_references_path(
         except Exception:  # noqa: BLE001 -- unexpected cmdline failure must not look like "no holder"
             memo["cmdline_unknown"] = True
             return None
-    raw_marker = str(path).replace("\\", "/").casefold()
-    resolved_marker = str(resolved_path).replace("\\", "/").casefold()
-    for arg in memo["cmdline"]:
-        if _is_within(arg, path):
-            return True
-        lowered = arg.replace("\\", "/").casefold()
-        if raw_marker in lowered or resolved_marker in lowered:
-            return True
-    return False
+    if any(_is_within(arg, path) for arg in memo["cmdline"]):
+        return True
+    return _args_mention_path(memo["cmdline"], path, resolved_path)
 
 
-def probe_worktree_holders(
-    path: Path, *, _cache: Optional[dict[int, dict[str, Any]]] = None
-) -> Optional[tuple[str, ...]]:
-    """``name (pid)`` of processes using ``path`` as cwd or through an open file.
+def _args_mention_path(args: Sequence[str], path: Path, resolved_path: Path) -> bool:
+    """True when any command-line argument embeds a location of the worktree.
+
+    Text comparison only: resolving every argument of every process is too slow.
+    """
+    markers = {str(item).replace("\\", "/").casefold() for item in (path, resolved_path)}
+    return any(marker in arg.replace("\\", "/").casefold() for arg in args for marker in markers)
+
+
+@dataclass
+class ProbeStats:
+    """Cost counters of live holder probes; numbers only, never command lines."""
+
+    probes: int = 0
+    processes: int = 0
+    candidates: int = 0
+    open_files_calls: int = 0
+    duration_s: float = 0.0
+
+    def add(self, other: "ProbeStats") -> None:
+        for item in fields(self):
+            setattr(self, item.name, getattr(self, item.name) + getattr(other, item.name))
+
+
+_PROBE_STATS: ContextVar[Optional[ProbeStats]] = ContextVar("darkfac_probe_stats", default=None)
+
+
+@contextmanager
+def collect_probe_stats() -> Iterator[ProbeStats]:
+    """Aggregate the counters of every live probe run inside the block."""
+    total = ProbeStats()
+    token = _PROBE_STATS.set(total)
+    try:
+        yield total
+    finally:
+        _PROBE_STATS.reset(token)
+
+
+def probe_worktree_holders(path: Path) -> Optional[tuple[str, ...]]:
+    """``name (pid)`` of processes using ``path`` as cwd, executable or through an open file.
 
     ``None`` when ``psutil`` is unavailable or process enumeration fails;
     callers must preserve the worktree because its state is unknown. Windows
     commonly denies metadata access to unrelated protected processes, so an
-    ``AccessDenied`` for an individual property is skipped. Open-file paths are
-    inspected for processes whose cwd is the repository root or one of its
-    parents; unrelated processes are excluded to avoid a machine-wide handle
-    scan. Non-forced Git and filesystem removal still refuse a blocking open
-    handle. An empty tuple means no holder was found among the relevant
-    accessible process data. This does not remove anything.
+    ``AccessDenied`` for an individual property is skipped. Every call reads the
+    live process table; nothing is cached between calls. The cheap fields come
+    first: a cwd or executable below ``path`` is a holder outright. The slow
+    ``open_files()`` runs only for processes whose cwd is the main checkout (or
+    inside it), or whose command line mentions ``path``; a cwd on a generic
+    ancestor of the repository does not qualify, which avoids a machine-wide
+    handle scan. Non-forced Git and filesystem removal still refuse a blocking
+    open handle. An empty tuple means no holder was found among the relevant
+    accessible process data. Duration and process, candidate and ``open_files()``
+    counts are logged. This does not remove anything.
     """
+    stats = ProbeStats(probes=1)
+    started = time.perf_counter()
+    try:
+        return _scan_holders(path, stats)
+    finally:
+        stats.duration_s = time.perf_counter() - started
+        total = _PROBE_STATS.get()
+        if total is not None:
+            total.add(stats)
+        logger.info(
+            "worktree holder probe path=%s duration_s=%.2f processes=%d candidates=%d open_files_calls=%d",
+            path, stats.duration_s, stats.processes, stats.candidates, stats.open_files_calls,
+        )
+
+
+def _scan_holders(path: Path, stats: ProbeStats) -> Optional[tuple[str, ...]]:
+    """Body of :func:`probe_worktree_holders`; fills ``stats`` as it goes."""
     try:
         import psutil  # optional
     except ImportError:
@@ -1863,12 +1925,12 @@ def probe_worktree_holders(
     found: list[str] = []
     warned_overflow = False
     try:
-        for proc in psutil.process_iter(["pid", "name"]):
-            memo = _cache.setdefault(proc.pid, {}) if _cache is not None else {}
+        # These attributes are prefetched into ``proc.info``; denied ones come back as None.
+        for proc in psutil.process_iter(["pid", "name", "cwd", "exe", "cmdline"]):
+            stats.processes += 1
+            info = getattr(proc, "info", {})
             try:
-                if "cwd" not in memo:
-                    memo["cwd"] = proc.cwd()
-                cwd = memo["cwd"]
+                cwd = info["cwd"] if "cwd" in info else proc.cwd()
             except (psutil.NoSuchProcess, psutil.ZombieProcess):
                 continue
             except psutil.AccessDenied:
@@ -1876,44 +1938,39 @@ def probe_worktree_holders(
             except Exception:  # noqa: BLE001 -- an unexpected per-process error must not look like "no holder"
                 logger.warning("Could not inspect process paths for %s; preserving it", path)
                 return None
-            using_path = cwd is not None and _is_within(cwd, path)
-            process_cwd_is_related = (
-                cwd is not None
-                and repository_root is not None
-                and (_is_within(path, cwd) or _is_within(repository_root, cwd))
+            executable = info.get("exe")
+            # Windows pseudo-processes report a bare name ("Registry") as exe; a relative
+            # value would resolve against our own cwd and look like a holder.
+            using_path = (cwd is not None and _is_within(cwd, path)) or bool(
+                executable and os.path.isabs(executable) and _is_within(executable, path)
             )
-            if not using_path and process_cwd_is_related:
-                if not memo.get("files_overflow"):
-                    try:
-                        if "files" not in memo:
-                            memo["files"] = tuple(open_file.path for open_file in proc.open_files())
-                        using_path = any(_is_within(open_path, path) for open_path in memo["files"])
-                    except (psutil.NoSuchProcess, psutil.ZombieProcess):
-                        continue
-                    except psutil.AccessDenied:
-                        continue
-                    except RuntimeError as exc:
-                        if "SystemExtendedHandleInformation" in str(exc):
-                            if not warned_overflow:
-                                logger.warning(
-                                    "Windows open_files() handle buffer overflow while probing %s; falling back to cmdline inspection",
-                                    path,
-                                )
-                                warned_overflow = True
-                            memo["files"] = ()
-                            memo["files_overflow"] = True
-                        else:
-                            logger.warning("Could not inspect process paths for %s; preserving it", path)
-                            return None
-                    except Exception:  # noqa: BLE001 -- unexpected errors must not look like "no holder"
+            # Cheap checks only: never an ancestor of the repository (``C:\``, a home dir).
+            needs_open_files = not using_path and (
+                (cwd is not None and repository_root is not None and _is_within(cwd, repository_root))
+                or _args_mention_path(info.get("cmdline") or (), path, resolved_path)
+            )
+            if needs_open_files:
+                stats.candidates += 1
+                try:
+                    stats.open_files_calls += 1
+                    using_path = any(_is_within(item.path, path) for item in proc.open_files())
+                except (psutil.NoSuchProcess, psutil.ZombieProcess, psutil.AccessDenied):
+                    continue
+                except RuntimeError as exc:
+                    if "SystemExtendedHandleInformation" not in str(exc):
                         logger.warning("Could not inspect process paths for %s; preserving it", path)
                         return None
-                if not using_path and memo.get("files_overflow"):
+                    if not warned_overflow:
+                        logger.warning(
+                            "Windows open_files() handle buffer overflow while probing %s; falling back to cmdline inspection",
+                            path,
+                        )
+                        warned_overflow = True
                     cmdline_match = _cmdline_references_path(
                         proc,
                         path,
                         resolved_path,
-                        memo,
+                        {},
                         gone_exceptions=(psutil.NoSuchProcess, psutil.ZombieProcess),
                         unknown_exceptions=(psutil.AccessDenied, OSError),
                     )
@@ -1924,22 +1981,15 @@ def probe_worktree_holders(
                         )
                         return None
                     using_path = cmdline_match
+                except Exception:  # noqa: BLE001 -- unexpected errors must not look like "no holder"
+                    logger.warning("Could not inspect process paths for %s; preserving it", path)
+                    return None
             if using_path:
-                found.append(f"{proc.info.get('name')} (pid {proc.info.get('pid')})")
+                found.append(f"{info.get('name')} (pid {info.get('pid')})")
     except Exception:  # noqa: BLE001 -- cannot prove the worktree is idle
         logger.warning("Could not inspect processes for %s; preserving it", path)
         return None
     return tuple(found)
-
-
-def snapshot_holder_probe() -> HolderProbe:
-    """A :func:`probe_worktree_holders` that memoizes per-process cwd and open files.
-
-    For classifying many worktrees in one pass: the slow ``open_files()`` scan runs at
-    most once per process. Never use it for the final pre-delete check.
-    """
-    cache: dict[int, dict[str, Any]] = {}
-    return lambda path: probe_worktree_holders(path, _cache=cache)
 
 
 def _ledger_ticket_status(ledger: Path, ticket_id: str) -> tuple[Optional[str], bool]:

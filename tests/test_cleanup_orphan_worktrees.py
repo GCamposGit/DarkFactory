@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Event, Thread
@@ -88,6 +89,44 @@ def test_sweep_delegates_removal_and_repeated_sweeps_are_idempotent(
     assert calls == [path]
     assert not path.exists()
     assert second.removed == 0
+
+
+def test_sweep_of_20_candidates_bounds_open_files_and_preserves_the_held_worktree(
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tickets = [f"USR-{number}" for number in range(620, 640)]
+    paths = [_workspace(repo.local, ticket) for ticket in tickets]
+    held_file = paths[0] / "README.md"
+    calls: list[int] = []
+
+    def _proc(pid: int, cwd: Path, held: tuple[Path, ...] = ()) -> SimpleNamespace:
+        return SimpleNamespace(
+            info={"pid": pid, "name": "p", "cwd": str(cwd), "exe": None, "cmdline": ["p"]},
+            open_files=lambda: calls.append(pid) or [SimpleNamespace(path=str(item)) for item in held],
+        )
+
+    # 200 unrelated processes (half on a generic ancestor of the checkout) and one editor in it.
+    processes = [_proc(pid, repo.tmp if pid % 2 else repo.tmp / "elsewhere") for pid in range(100, 300)]
+    processes.append(_proc(7, repo.local, (held_file,)))
+    fake_psutil = SimpleNamespace(
+        process_iter=lambda _attrs: processes,
+        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
+        ZombieProcess=type("ZombieProcess", (Exception,), {}),
+        AccessDenied=type("AccessDenied", (Exception,), {}),
+    )
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
+
+    summary = sweep.sweep_orphan_worktrees(
+        repo.local, now=BORN + timedelta(hours=49), statuses={ticket: "completed" for ticket in tickets}
+    )
+
+    assert (summary.removed, summary.blocked, summary.errors) == (19, 1, 0)
+    assert paths[0].is_dir() and held_file.is_file() and not any(path.exists() for path in paths[1:])
+    # One live probe per removal attempt, none during classification, only the related process scanned.
+    assert calls == [7] * 20
+    metrics = summary.to_dict()["metrics"]
+    assert (metrics["probes"], metrics["processes"]) == (20, 20 * 201)
+    assert (metrics["candidates"], metrics["open_files_calls"]) == (20, 20)
 
 
 @pytest.mark.parametrize("age", [timedelta(hours=48), timedelta(hours=48) - timedelta(seconds=1)])

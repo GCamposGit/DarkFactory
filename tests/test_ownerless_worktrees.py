@@ -476,40 +476,12 @@ def _forbid_holder_probe(_path: Path) -> tuple[str, ...]:
     raise AssertionError("holder probe must not run once a cheap preservation applies")
 
 
-def test_holder_scan_is_lazy_and_snapshot_scans_each_process_once(
-    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_holder_scan_is_lazy(repo: SimpleNamespace) -> None:
     path = _old_worktree(repo.local)
     young = classify_ownerless_worktree(
         path, now=BORN + timedelta(hours=1), statuses={"USR-500": "completed"}, holder_probe=_forbid_holder_probe
     )
     assert young.reason == "too_young"
-
-    calls: list[int] = []
-
-    class _Proc:
-        pid = 7
-        info = {"pid": 7, "name": "editor"}
-
-        def cwd(self) -> str:
-            return str(tmp_path)
-
-        def open_files(self) -> list[SimpleNamespace]:
-            calls.append(1)
-            return []
-
-    fake = SimpleNamespace(
-        process_iter=lambda _attrs: [_Proc()],
-        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
-        ZombieProcess=type("ZombieProcess", (Exception,), {}),
-        AccessDenied=type("AccessDenied", (Exception,), {}),
-    )
-    monkeypatch.setitem(sys.modules, "psutil", fake)
-    (tmp_path / ".git").mkdir()
-    probe = ticket_workspace.snapshot_holder_probe()
-    for index in range(5):
-        assert probe(tmp_path / f"wt{index}") == ()
-    assert len(calls) == 1
 
 
 def test_batch_classification_removes_nothing(repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:

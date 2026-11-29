@@ -1,0 +1,762 @@
+diff --git a/.factory/demands/demands.json b/.factory/demands/demands.json
+index 0b3ebe8e..9ac01b04 100644
+--- a/.factory/demands/demands.json
++++ b/.factory/demands/demands.json
+@@ -15426,5 +15426,37 @@
+     "dependencies": [],
+     "created_at": "2026-11-23T09:49:34.151889Z",
+     "updated_at": "2026-11-27T11:30:32.724152Z"
++  },
++  {
++    "id": "USR-569",
++    "project_id": "darkfac",
++    "priority": 0,
++    "title": "Varredura de worktrees leva 1 h: cleanup re-sonda todos os processos a cada remocao",
++    "origin": "user",
++    "status": "planned",
++    "delivery_evidence": null,
++    "item_type": "feature",
++    "lifecycle_stage": "execution",
++    "horizon": "now",
++    "tags": [
++      "user-demand"
++    ],
++    "express_causes": [],
++    "problem_statement": "Varredura real de 24/11 (pos USR-567): 21 remocoes em 3558 s. cleanup() refaz probe_worktree_holders ao vivo antes de cada remocao (psutil open_files em todos os processos, ~95 s no Notebook). A re-sonda e exigencia de seguranca, mas varre todos os processos para responder sobre um unico caminho. Roda em subprocesso do despachante, entao nao trava a linha, mas segura CPU e RAM do Notebook por 1 h.",
++    "core_journey": [
++      "Varredura real de 24/11 (pos USR-567): 21 remocoes em 3558 s. cleanup() refaz probe_worktree_holders ao vivo antes de cada remocao (psutil open_files em todos os processos, ~95 s no Notebook). A re-sonda e exigencia de seguranca, mas varre todos os processos para responder sobre um unico caminho. Roda em subprocesso do despachante, entao nao trava a linha, mas segura CPU e RAM do Notebook por 1 h."
++    ],
++    "non_goals": [],
++    "reachability_contract": "",
++    "acceptance_criteria": [
++      "Re-sonda antes de remover continua ao vivo (nunca um snapshot antigo), mas filtra processos baratos primeiro (cwd/exe/cmdline sob o caminho) e so chama open_files quando necessario, ou usa outro mecanismo equivalente medido",
++      "Varredura com 20 remocoes termina em menos de 10 min no Notebook",
++      "Teste de comportamento: processo com arquivo aberto na worktree ainda bloqueia a remocao"
++    ],
++    "suggested_files": [],
++    "estimated_complexity": "medium",
++    "dependencies": [],
++    "created_at": "2026-11-24T19:08:00.506184Z",
++    "updated_at": "2026-11-24T19:08:00.506184Z"
+   }
+ ]
+\ No newline at end of file
+diff --git a/core/git/orphan_worktree_cleanup.py b/core/git/orphan_worktree_cleanup.py
+index 47d596e7..d4d3c8d0 100644
+--- a/core/git/orphan_worktree_cleanup.py
++++ b/core/git/orphan_worktree_cleanup.py
+@@ -6,6 +6,7 @@ import argparse
+ import json
+ import logging
+ import os
++import time
+ from dataclasses import asdict, dataclass, field
+ from datetime import datetime, timedelta, timezone
+ from pathlib import Path
+@@ -47,6 +48,7 @@ class CleanupSummary:
+     ignored: int = 0
+     errors: int = 0
+     details: list[dict[str, str]] = field(default_factory=list)
++    metrics: dict[str, float] = field(default_factory=dict)
+ 
+     def record(self, category: str, path: Path | str, reason: str, detail: str = "") -> None:
+         setattr(self, category, getattr(self, category) + 1)
+@@ -90,29 +92,40 @@ def sweep_orphan_worktrees(
+         summary.record("errors", main_root, "worktree_inventory_empty", "Git returned no registered worktrees")
+         return summary
+ 
+-    # One process scan for classification; cleanup() re-probes live before each delete.
+-    classify_probe = holder_probe if holder_probe is not None else ticket_workspace.snapshot_holder_probe()
+-    for index, entry in enumerate(entries):
+-        _process_sweep_entry(
+-            index,
+-            entry,
+-            summary=summary,
+-            main_root=main_root,
+-            moment=moment,
+-            runner=runner,
+-            holder_probe=holder_probe,
+-            classify_probe=classify_probe,
+-            queue_lookup=queue_lookup,
+-            statuses=statuses,
+-        )
++    # Classification proves ownership, age, registration and Git state without a
++    # process scan: cleanup() probes live right before each destructive call, and a
++    # holder found there is still recorded as blocked and preserved.
++    started = time.perf_counter()
++    with ticket_workspace.collect_probe_stats() as probes:
++        for index, entry in enumerate(entries):
++            _process_sweep_entry(
++                index,
++                entry,
++                summary=summary,
++                main_root=main_root,
++                moment=moment,
++                runner=runner,
++                holder_probe=holder_probe,
++                classify_probe=lambda _path: (),
++                queue_lookup=queue_lookup,
++                statuses=statuses,
++            )
++    summary.metrics = {**asdict(probes), "probe_duration_s": probes.duration_s, "duration_s": time.perf_counter() - started}
+ 
+     logger.info(
+-        "orphan worktree sweep: removed=%d preserved=%d failures=%d (blocked=%d ignored=%d)",
++        "orphan worktree sweep: removed=%d preserved=%d failures=%d (blocked=%d ignored=%d) "
++        "duration_s=%.2f probes=%d probe_duration_s=%.2f processes=%d candidates=%d open_files_calls=%d",
+         summary.removed,
+         summary.blocked + summary.ignored,
+         summary.errors,
+         summary.blocked,
+         summary.ignored,
++        summary.metrics["duration_s"],
++        probes.probes,
++        probes.duration_s,
++        probes.processes,
++        probes.candidates,
++        probes.open_files_calls,
+     )
+     return summary
+ 
+diff --git a/core/git/ticket_workspace.py b/core/git/ticket_workspace.py
+index e86c9aaa..5baec89a 100644
+--- a/core/git/ticket_workspace.py
++++ b/core/git/ticket_workspace.py
+@@ -43,7 +43,8 @@ import sys
+ import time
+ from contextlib import contextmanager
+ import dataclasses
+-from dataclasses import dataclass, field
++from contextvars import ContextVar
++from dataclasses import dataclass, field, fields
+ from datetime import datetime, timedelta, timezone
+ from pathlib import Path
+ from typing import Any, Callable, Iterable, Iterator, Literal, Mapping, Optional, Sequence
+@@ -791,15 +792,17 @@ def _reset_ignorable_changes(
+     Generated ledgers are reset as-is; anything else only after a verified archive
+     (``archive_root`` given). Registration, lock and live-holder checks run first.
+     """
+-    issue = _cleanup_safety_issue(path, main_root, runner, holder_probe, ignore_changes=True)
+-    if issue:
+-        return issue
+     status = runner(["status", "--porcelain=v1", "-z", "--untracked-files=all"], path)
+     if status.returncode != 0:
+         return _CleanupSafetyIssue("error", "git_status_error", "could not inspect worktree changes; preserved")
+     changes = _status_paths(status.stdout or "")
+     if not changes:
+         return None
++    # A clean tree has no reset/archive operation to protect. Its live holder
++    # check happens in the cleanup loop immediately before worktree removal.
++    issue = _cleanup_safety_issue(path, main_root, runner, holder_probe, ignore_changes=True)
++    if issue:
++        return issue
+     real = [item for item in changes if not _is_generated_ledger(item)]
+     if real:
+         if archive_root is None:
+@@ -1024,13 +1027,17 @@ def _cleanup_outside(
+ 
+     attempts = max(1, retries)
+     for attempt in range(1, attempts + 1):
+-        issue = _cleanup_safety_issue(path, main_root, runner, inspect_holders, discardable)
+-        if issue:
+-            result.removed, result.method, result.attempts = False, "preserved", attempt - 1
+-            result.outcome, result.reason = issue.outcome, issue.reason
+-            result.detail = f"{path} {issue.detail}"
+-            logger.warning(result.detail)
+-            return result
++        # When there are no generated files to restore, the check below is the
++        # only check needed: it runs immediately before the destructive Git call.
++        # Avoid a second full process scan with no mutation between the two checks.
++        if discardable:
++            issue = _cleanup_safety_issue(path, main_root, runner, inspect_holders, discardable)
++            if issue:
++                result.removed, result.method, result.attempts = False, "preserved", attempt - 1
++                result.outcome, result.reason = issue.outcome, issue.reason
++                result.detail = f"{path} {issue.detail}"
++                logger.warning(result.detail)
++                return result
+         issue = _restore_discard_paths(path, discardable, runner)
+         if issue:
+             result.removed, result.method, result.attempts = False, "preserved", attempt - 1
+@@ -1809,32 +1816,83 @@ def _cmdline_references_path(
+         except Exception:  # noqa: BLE001 -- unexpected cmdline failure must not look like "no holder"
+             memo["cmdline_unknown"] = True
+             return None
+-    raw_marker = str(path).replace("\\", "/").casefold()
+-    resolved_marker = str(resolved_path).replace("\\", "/").casefold()
+-    for arg in memo["cmdline"]:
+-        if _is_within(arg, path):
+-            return True
+-        lowered = arg.replace("\\", "/").casefold()
+-        if raw_marker in lowered or resolved_marker in lowered:
+-            return True
+-    return False
++    if any(_is_within(arg, path) for arg in memo["cmdline"]):
++        return True
++    return _args_mention_path(memo["cmdline"], path, resolved_path)
++
++
++def _args_mention_path(args: Sequence[str], path: Path, resolved_path: Path) -> bool:
++    """True when any command-line argument embeds a location of the worktree.
++
++    Text comparison only: resolving every argument of every process is too slow.
++    """
++    markers = {str(item).replace("\\", "/").casefold() for item in (path, resolved_path)}
++    return any(marker in arg.replace("\\", "/").casefold() for arg in args for marker in markers)
++
++
++@dataclass
++class ProbeStats:
++    """Cost counters of live holder probes; numbers only, never command lines."""
++
++    probes: int = 0
++    processes: int = 0
++    candidates: int = 0
++    open_files_calls: int = 0
++    duration_s: float = 0.0
++
++    def add(self, other: "ProbeStats") -> None:
++        for item in fields(self):
++            setattr(self, item.name, getattr(self, item.name) + getattr(other, item.name))
+ 
+ 
+-def probe_worktree_holders(
+-    path: Path, *, _cache: Optional[dict[int, dict[str, Any]]] = None
+-) -> Optional[tuple[str, ...]]:
+-    """``name (pid)`` of processes using ``path`` as cwd or through an open file.
++_PROBE_STATS: ContextVar[Optional[ProbeStats]] = ContextVar("darkfac_probe_stats", default=None)
++
++
++@contextmanager
++def collect_probe_stats() -> Iterator[ProbeStats]:
++    """Aggregate the counters of every live probe run inside the block."""
++    total = ProbeStats()
++    token = _PROBE_STATS.set(total)
++    try:
++        yield total
++    finally:
++        _PROBE_STATS.reset(token)
++
++
++def probe_worktree_holders(path: Path) -> Optional[tuple[str, ...]]:
++    """``name (pid)`` of processes using ``path`` as cwd, executable or through an open file.
+ 
+     ``None`` when ``psutil`` is unavailable or process enumeration fails;
+     callers must preserve the worktree because its state is unknown. Windows
+     commonly denies metadata access to unrelated protected processes, so an
+-    ``AccessDenied`` for an individual property is skipped. Open-file paths are
+-    inspected for processes whose cwd is the repository root or one of its
+-    parents; unrelated processes are excluded to avoid a machine-wide handle
+-    scan. Non-forced Git and filesystem removal still refuse a blocking open
+-    handle. An empty tuple means no holder was found among the relevant
+-    accessible process data. This does not remove anything.
++    ``AccessDenied`` for an individual property is skipped. Every call reads the
++    live process table; nothing is cached between calls. The cheap fields come
++    first: a cwd or executable below ``path`` is a holder outright. The slow
++    ``open_files()`` runs only for processes whose cwd is the main checkout (or
++    inside it), or whose command line mentions ``path``; a cwd on a generic
++    ancestor of the repository does not qualify, which avoids a machine-wide
++    handle scan. Non-forced Git and filesystem removal still refuse a blocking
++    open handle. An empty tuple means no holder was found among the relevant
++    accessible process data. Duration and process, candidate and ``open_files()``
++    counts are logged. This does not remove anything.
+     """
++    stats = ProbeStats(probes=1)
++    started = time.perf_counter()
++    try:
++        return _scan_holders(path, stats)
++    finally:
++        stats.duration_s = time.perf_counter() - started
++        total = _PROBE_STATS.get()
++        if total is not None:
++            total.add(stats)
++        logger.info(
++            "worktree holder probe path=%s duration_s=%.2f processes=%d candidates=%d open_files_calls=%d",
++            path, stats.duration_s, stats.processes, stats.candidates, stats.open_files_calls,
++        )
++
++
++def _scan_holders(path: Path, stats: ProbeStats) -> Optional[tuple[str, ...]]:
++    """Body of :func:`probe_worktree_holders`; fills ``stats`` as it goes."""
+     try:
+         import psutil  # optional
+     except ImportError:
+@@ -1853,12 +1911,12 @@ def probe_worktree_holders(
+     found: list[str] = []
+     warned_overflow = False
+     try:
+-        for proc in psutil.process_iter(["pid", "name"]):
+-            memo = _cache.setdefault(proc.pid, {}) if _cache is not None else {}
++        # These attributes are prefetched into ``proc.info``; denied ones come back as None.
++        for proc in psutil.process_iter(["pid", "name", "cwd", "exe", "cmdline"]):
++            stats.processes += 1
++            info = getattr(proc, "info", {})
+             try:
+-                if "cwd" not in memo:
+-                    memo["cwd"] = proc.cwd()
+-                cwd = memo["cwd"]
++                cwd = info["cwd"] if "cwd" in info else proc.cwd()
+             except (psutil.NoSuchProcess, psutil.ZombieProcess):
+                 continue
+             except psutil.AccessDenied:
+@@ -1866,44 +1924,39 @@ def probe_worktree_holders(
+             except Exception:  # noqa: BLE001 -- an unexpected per-process error must not look like "no holder"
+                 logger.warning("Could not inspect process paths for %s; preserving it", path)
+                 return None
+-            using_path = cwd is not None and _is_within(cwd, path)
+-            process_cwd_is_related = (
+-                cwd is not None
+-                and repository_root is not None
+-                and (_is_within(path, cwd) or _is_within(repository_root, cwd))
++            executable = info.get("exe")
++            # Windows pseudo-processes report a bare name ("Registry") as exe; a relative
++            # value would resolve against our own cwd and look like a holder.
++            using_path = (cwd is not None and _is_within(cwd, path)) or bool(
++                executable and os.path.isabs(executable) and _is_within(executable, path)
+             )
+-            if not using_path and process_cwd_is_related:
+-                if not memo.get("files_overflow"):
+-                    try:
+-                        if "files" not in memo:
+-                            memo["files"] = tuple(open_file.path for open_file in proc.open_files())
+-                        using_path = any(_is_within(open_path, path) for open_path in memo["files"])
+-                    except (psutil.NoSuchProcess, psutil.ZombieProcess):
+-                        continue
+-                    except psutil.AccessDenied:
+-                        continue
+-                    except RuntimeError as exc:
+-                        if "SystemExtendedHandleInformation" in str(exc):
+-                            if not warned_overflow:
+-                                logger.warning(
+-                                    "Windows open_files() handle buffer overflow while probing %s; falling back to cmdline inspection",
+-                                    path,
+-                                )
+-                                warned_overflow = True
+-                            memo["files"] = ()
+-                            memo["files_overflow"] = True
+-                        else:
+-                            logger.warning("Could not inspect process paths for %s; preserving it", path)
+-                            return None
+-                    except Exception:  # noqa: BLE001 -- unexpected errors must not look like "no holder"
++            # Cheap checks only: never an ancestor of the repository (``C:\``, a home dir).
++            needs_open_files = not using_path and (
++                (cwd is not None and repository_root is not None and _is_within(cwd, repository_root))
++                or _args_mention_path(info.get("cmdline") or (), path, resolved_path)
++            )
++            if needs_open_files:
++                stats.candidates += 1
++                try:
++                    stats.open_files_calls += 1
++                    using_path = any(_is_within(item.path, path) for item in proc.open_files())
++                except (psutil.NoSuchProcess, psutil.ZombieProcess, psutil.AccessDenied):
++                    continue
++                except RuntimeError as exc:
++                    if "SystemExtendedHandleInformation" not in str(exc):
+                         logger.warning("Could not inspect process paths for %s; preserving it", path)
+                         return None
+-                if not using_path and memo.get("files_overflow"):
++                    if not warned_overflow:
++                        logger.warning(
++                            "Windows open_files() handle buffer overflow while probing %s; falling back to cmdline inspection",
++                            path,
++                        )
++                        warned_overflow = True
+                     cmdline_match = _cmdline_references_path(
+                         proc,
+                         path,
+                         resolved_path,
+-                        memo,
++                        {},
+                         gone_exceptions=(psutil.NoSuchProcess, psutil.ZombieProcess),
+                         unknown_exceptions=(psutil.AccessDenied, OSError),
+                     )
+@@ -1914,24 +1967,17 @@ def probe_worktree_holders(
+                         )
+                         return None
+                     using_path = cmdline_match
++                except Exception:  # noqa: BLE001 -- unexpected errors must not look like "no holder"
++                    logger.warning("Could not inspect process paths for %s; preserving it", path)
++                    return None
+             if using_path:
+-                found.append(f"{proc.info.get('name')} (pid {proc.info.get('pid')})")
++                found.append(f"{info.get('name')} (pid {info.get('pid')})")
+     except Exception:  # noqa: BLE001 -- cannot prove the worktree is idle
+         logger.warning("Could not inspect processes for %s; preserving it", path)
+         return None
+     return tuple(found)
+ 
+ 
+-def snapshot_holder_probe() -> HolderProbe:
+-    """A :func:`probe_worktree_holders` that memoizes per-process cwd and open files.
+-
+-    For classifying many worktrees in one pass: the slow ``open_files()`` scan runs at
+-    most once per process. Never use it for the final pre-delete check.
+-    """
+-    cache: dict[int, dict[str, Any]] = {}
+-    return lambda path: probe_worktree_holders(path, _cache=cache)
+-
+-
+ def _ledger_ticket_status(ledger: Path, ticket_id: str) -> tuple[Optional[str], bool]:
+     """``(status, readable)``. A missing file is readable and has no row.
+ 
+diff --git a/docs/evidence/USR-569-notebook-sweep.md b/docs/evidence/USR-569-notebook-sweep.md
+new file mode 100644
+index 00000000..f33965bc
+--- /dev/null
++++ b/docs/evidence/USR-569-notebook-sweep.md
+@@ -0,0 +1,112 @@
++# USR-569: varredura de 20 worktrees no Notebook
++
++Medido em 27/11/2026 no Notebook (`AI_Notebook`, Windows 11, Python 3.12.10, psutil 7.2.2,
++28 CPUs lógicas, 31,7 GiB), com o código da branch `ticket/usr-569` (commit base `d0bbeccb`
++mais as correções da revisão, ainda não commitadas na hora da medição).
++
++## Comando
++
++```powershell
++python $env:TEMP/usr569/bench.py C:/dev/DarkFac/.worktrees/usr-569-20261125T042052Z C:/dev/DarkFac
++```
++
++O script (abaixo) cria um repositório descartável com 20 worktrees registradas, limpas, de
++ticket `completed` e com mais de 48 h, e cronometra **somente** `sweep_orphan_worktrees`
++(a criação das worktrees fica fora do tempo), com a sonda `psutil` real. Depois faz 20 sondas
++somente leitura contra o checkout real, para medir o custo com os candidatos de produção.
++
++## Resultado
++
++| Medição | Duração | Sondas | Processos lidos | Candidatos | Chamadas a `open_files()` |
++| --- | --- | --- | --- | --- | --- |
++| Varredura controlada (20 removidas, 0 restantes, 0 falhas) | **6,39 s** (sondas: 2,40 s) | 20 | 6385 (~320 por sonda) | 0 | 0 |
++| 20 sondas no checkout real (somente leitura) | **16,76 s** | 20 | 6393 | 244 | 244 |
++
++Meta do ticket: menos de 600 s para 20 remoções. Linha de base de 24/11: 21 remoções em 3558 s.
++
++## Limites da medição
++
++- No repositório descartável nenhum processo tem `cwd` nele, por isso não há candidatos; a
++  segunda linha cobre esse custo (cerca de 0,84 s por sonda no checkout real).
++- As worktrees descartáveis têm um único arquivo. A exclusão em disco de uma worktree completa
++  da DarkFac não está incluída em nenhuma das duas linhas.
++
++## Saída
++
++```text
++2026-11-27 17:16:40,165 INFO orphan worktree sweep: removed=20 preserved=1 failures=0 (blocked=0 ignored=1) duration_s=6.39 probes=20 probe_duration_s=2.40 processes=6385 candidates=0 open_files_calls=0
++CONTROLLED {"removed": 20, "blocked": 0, "ignored": 1, "errors": 0, "metrics": {"probes": 20, "processes": 6385, "candidates": 0, "open_files_calls": 0, "duration_s": 6.38874560000022, "probe_duration_s": 2.397134200000437}, "preserved": 1, "failures": 0, "remaining": 0, "live_processes": 320}
++ENV {"host": "AI_Notebook", "os": "Windows-11-10.0.26200-SP0", "python": "3.12.10", "psutil": "7.2.2", "logical_cpus": 28, "ram_gib": 31.7}
++REAL_CHECKOUT {"probes": 20, "processes": 6393, "candidates": 244, "open_files_calls": 244, "duration_s": 16.76039509999964, "wall_s": 16.76194170000008, "unknown": 0}
++```
++
++## Script
++
++```python
++"""USR-569 controlled benchmark: 20 registered, clean, discardable worktrees, live psutil probe.
++
++Usage: python bench.py <darkfac-code-root>. Only the throwaway repository is removed from;
++the optional real-checkout section calls the read-only holder probe.
++"""
++
++import json
++import logging
++import platform
++import subprocess
++import sys
++import tempfile
++import time
++from datetime import datetime, timedelta, timezone
++from pathlib import Path
++
++code_root = Path(sys.argv[1]).resolve()
++sys.path.insert(0, str(code_root))
++
++import psutil  # noqa: E402
++
++from core.git import orphan_worktree_cleanup as sweeper  # noqa: E402
++from core.git import ticket_workspace  # noqa: E402
++
++logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
++born = datetime(2026, 11, 1, tzinfo=timezone.utc)
++
++
++def git(cwd: Path, *args: str) -> None:
++    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
++
++
++with tempfile.TemporaryDirectory(prefix="usr569-bench-", ignore_cleanup_errors=True) as raw:
++    base = Path(raw).resolve()
++    bare, local = base / "origin.git", base / "local"
++    bare.mkdir()
++    local.mkdir()
++    git(bare, "init", "--bare", "--quiet", "-b", "main")
++    git(local, "init", "--quiet", "-b", "main")
++    for key, value in (("user.name", "Bench"), ("user.email", "bench@example.invalid"), ("commit.gpgsign", "false")):
++        git(local, "config", key, value)
++    (local / "README.md").write_text("base\n", encoding="utf-8")
++    git(local, "add", "README.md")
++    git(local, "commit", "--quiet", "-m", "chore: initial")
++    git(local, "remote", "add", "origin", str(bare))
++    git(local, "push", "--quiet", "-u", "origin", "main")
++    tickets = [f"USR-{number}" for number in range(900, 920)]
++    paths = [ticket_workspace.create_workspace(t, cwd=local, now_fn=lambda: born).path for t in tickets]
++    live = len(psutil.pids())
++    summary = sweeper.sweep_orphan_worktrees(local, statuses={t: "completed" for t in tickets})
++    result = summary.to_dict()
++    result.pop("details")
++    print("CONTROLLED " + json.dumps({**result, "remaining": sum(p.exists() for p in paths), "live_processes": live}))
++
++print("ENV " + json.dumps({
++    "host": platform.node(), "os": platform.platform(), "python": platform.python_version(),
++    "psutil": psutil.__version__, "logical_cpus": psutil.cpu_count(),
++    "ram_gib": round(psutil.virtual_memory().total / 2**30, 1),
++}))
++
++if len(sys.argv) > 2:  # read-only: 20 live probes against the real checkout's candidate set
++    target = Path(sys.argv[2]) / ".worktrees" / "usr-569-benchmark-absent"
++    started = time.perf_counter()
++    with ticket_workspace.collect_probe_stats() as stats:
++        unknown = sum(ticket_workspace.probe_worktree_holders(target) is None for _ in range(20))
++    print("REAL_CHECKOUT " + json.dumps({**vars(stats), "wall_s": time.perf_counter() - started, "unknown": unknown}))
++```
+diff --git a/docs/manual/frota.md b/docs/manual/frota.md
+index 4380919e..ec74da36 100644
+--- a/docs/manual/frota.md
++++ b/docs/manual/frota.md
+@@ -379,7 +379,15 @@ alterado pelo próprio ticket depois do hash gravado na criação; como o HEAD d
+ commits fora da base, eles seguem preservados (`detached_outside_base`).
+ 
+ Cada remoção é delegada a `ticket_workspace.cleanup`, que revalida alterações e processos
+-logo antes de remover. Registros `cleanup_pending` permanecem para observabilidade e são
++logo antes de remover. A sonda de processos é sempre ao vivo, sem cache, e a classificação da
++varredura não a repete (USR-569): por isso a classificação não informa mais `holder`, e a
++worktree ocupada aparece como bloqueada (`live_process`) na hora da limpeza. `cwd` ou executável
++dentro da worktree bloqueiam direto; `open_files()`, a parte lenta, só é consultado para
++processos com `cwd` no checkout principal (ou dentro dele), ou cuja linha de comando cita a
++worktree. Um `cwd` num ancestral genérico do repositório não conta. Cada sonda e a varredura
++registram duração e contagens de processos, candidatos e chamadas a `open_files()`, sem linhas
++de comando; a medição de 20 remoções no Notebook está em
++[`docs/evidence/USR-569-notebook-sweep.md`](../evidence/USR-569-notebook-sweep.md). Registros `cleanup_pending` permanecem para observabilidade e são
+ retentados pela varredura diária. O resumo JSON registra contagens agregadas de `removed`, `preserved`
+ e `failures`, além de `blocked`, `ignored` e `errors`, com o motivo por caminho. Falha de
+ leitura ou de limpeza de uma worktree é registrada e a análise continua nas demais. Para
+diff --git a/tests/test_cleanup_orphan_worktrees.py b/tests/test_cleanup_orphan_worktrees.py
+index ced77793..7351b089 100644
+--- a/tests/test_cleanup_orphan_worktrees.py
++++ b/tests/test_cleanup_orphan_worktrees.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import json
+ import subprocess
++import sys
+ from datetime import datetime, timedelta, timezone
+ from pathlib import Path
+ from threading import Event, Thread
+@@ -90,6 +91,44 @@ def test_sweep_delegates_removal_and_repeated_sweeps_are_idempotent(
+     assert second.removed == 0
+ 
+ 
++def test_sweep_of_20_candidates_bounds_open_files_and_preserves_the_held_worktree(
++    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    tickets = [f"USR-{number}" for number in range(620, 640)]
++    paths = [_workspace(repo.local, ticket) for ticket in tickets]
++    held_file = paths[0] / "README.md"
++    calls: list[int] = []
++
++    def _proc(pid: int, cwd: Path, held: tuple[Path, ...] = ()) -> SimpleNamespace:
++        return SimpleNamespace(
++            info={"pid": pid, "name": "p", "cwd": str(cwd), "exe": None, "cmdline": ["p"]},
++            open_files=lambda: calls.append(pid) or [SimpleNamespace(path=str(item)) for item in held],
++        )
++
++    # 200 unrelated processes (half on a generic ancestor of the checkout) and one editor in it.
++    processes = [_proc(pid, repo.tmp if pid % 2 else repo.tmp / "elsewhere") for pid in range(100, 300)]
++    processes.append(_proc(7, repo.local, (held_file,)))
++    fake_psutil = SimpleNamespace(
++        process_iter=lambda _attrs: processes,
++        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
++        ZombieProcess=type("ZombieProcess", (Exception,), {}),
++        AccessDenied=type("AccessDenied", (Exception,), {}),
++    )
++    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
++
++    summary = sweep.sweep_orphan_worktrees(
++        repo.local, now=BORN + timedelta(hours=49), statuses={ticket: "completed" for ticket in tickets}
++    )
++
++    assert (summary.removed, summary.blocked, summary.errors) == (19, 1, 0)
++    assert paths[0].is_dir() and held_file.is_file() and not any(path.exists() for path in paths[1:])
++    # One live probe per removal attempt, none during classification, only the related process scanned.
++    assert calls == [7] * 20
++    metrics = summary.to_dict()["metrics"]
++    assert (metrics["probes"], metrics["processes"]) == (20, 20 * 201)
++    assert (metrics["candidates"], metrics["open_files_calls"]) == (20, 20)
++
++
+ @pytest.mark.parametrize("age", [timedelta(hours=48), timedelta(hours=48) - timedelta(seconds=1)])
+ def test_sweep_does_not_send_worktrees_at_or_under_48_hours_to_cleanup(
+     repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, age: timedelta
+diff --git a/tests/test_ownerless_worktrees.py b/tests/test_ownerless_worktrees.py
+index fffdad7e..990a2d80 100644
+--- a/tests/test_ownerless_worktrees.py
++++ b/tests/test_ownerless_worktrees.py
+@@ -476,41 +476,13 @@ def _forbid_holder_probe(_path: Path) -> tuple[str, ...]:
+     raise AssertionError("holder probe must not run once a cheap preservation applies")
+ 
+ 
+-def test_holder_scan_is_lazy_and_snapshot_scans_each_process_once(
+-    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+-) -> None:
++def test_holder_scan_is_lazy(repo: SimpleNamespace) -> None:
+     path = _old_worktree(repo.local)
+     young = classify_ownerless_worktree(
+         path, now=BORN + timedelta(hours=1), statuses={"USR-500": "completed"}, holder_probe=_forbid_holder_probe
+     )
+     assert young.reason == "too_young"
+ 
+-    calls: list[int] = []
+-
+-    class _Proc:
+-        pid = 7
+-        info = {"pid": 7, "name": "editor"}
+-
+-        def cwd(self) -> str:
+-            return str(tmp_path)
+-
+-        def open_files(self) -> list[SimpleNamespace]:
+-            calls.append(1)
+-            return []
+-
+-    fake = SimpleNamespace(
+-        process_iter=lambda _attrs: [_Proc()],
+-        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
+-        ZombieProcess=type("ZombieProcess", (Exception,), {}),
+-        AccessDenied=type("AccessDenied", (Exception,), {}),
+-    )
+-    monkeypatch.setitem(sys.modules, "psutil", fake)
+-    (tmp_path / ".git").mkdir()
+-    probe = ticket_workspace.snapshot_holder_probe()
+-    for index in range(5):
+-        assert probe(tmp_path / f"wt{index}") == ()
+-    assert len(calls) == 1
+-
+ 
+ def test_batch_classification_removes_nothing(repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+     old = _old_worktree(repo.local, "USR-500")
+diff --git a/tests/test_ticket_workspace.py b/tests/test_ticket_workspace.py
+index 0f6f85bf..61148112 100644
+--- a/tests/test_ticket_workspace.py
++++ b/tests/test_ticket_workspace.py
+@@ -717,20 +717,6 @@ def test_cleanup_skips_windows_open_files_handle_buffer_overflow_only(
+     assert denied_res.reason == "process_state_unknown"
+     assert ws_unreadable_cmd.path.exists()
+ 
+-    ws_cached_1 = create_workspace("USR-win-cache-1", cwd=repo.local)
+-    ws_cached_2 = create_workspace("USR-win-cache-2", cwd=repo.local)
+-    shared_proc = SimpleNamespace(
+-        pid=9005,
+-        cwd=lambda: str(repo.local),
+-        open_files=lambda: (_ for _ in ()).throw(RuntimeError("SystemExtendedHandleInformation buffer too big")),
+-        cmdline=lambda: ["python.exe", str(ws_cached_2.path / "held.py")],
+-        info={"name": "python.exe", "pid": 9005},
+-    )
+-    fake_psutil.process_iter = lambda _attrs: [shared_proc]
+-    snapshot_probe = ticket_workspace.snapshot_holder_probe()
+-    assert snapshot_probe(ws_cached_1.path) == ()
+-    assert snapshot_probe(ws_cached_2.path) == ("python.exe (pid 9005)",)
+-
+     ws_posix_flag = create_workspace("USR-win-posix-flag", cwd=repo.local)
+     posix_flag_proc = SimpleNamespace(
+         cwd=lambda: str(repo.local),
+@@ -792,6 +778,92 @@ def test_cleanup_preserves_a_worktree_opened_by_a_process_with_an_external_cwd(
+     assert ws.path.exists()
+ 
+ 
++@pytest.mark.parametrize("field", ["cwd", "exe"])
++def test_probe_holders_uses_cheap_worktree_metadata_before_open_files(
++    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, field: str
++) -> None:
++    ws = create_workspace(f"USR-569-direct-{field}", cwd=repo.local)
++    info = {"name": "editor", "pid": 569, "cwd": str(repo.tmp), "exe": None, "cmdline": ["editor"]}
++    info[field] = str(ws.path / "tool")
++    process = SimpleNamespace(
++        open_files=lambda: (_ for _ in ()).throw(AssertionError("direct holder must not scan open files")),
++        info=info,
++    )
++    fake_psutil = SimpleNamespace(
++        process_iter=lambda _attrs: [process],
++        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
++        ZombieProcess=type("ZombieProcess", (Exception,), {}),
++        AccessDenied=type("AccessDenied", (Exception,), {}),
++    )
++    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
++
++    assert ticket_workspace.probe_worktree_holders(ws.path) == ("editor (pid 569)",)
++
++    # A bare pseudo-process exe name is not a location, even while we stand in the worktree.
++    process.info = {**info, "cwd": str(repo.tmp), "exe": "Registry"}
++    process.open_files = lambda: []
++    monkeypatch.chdir(ws.path)
++    assert ticket_workspace.probe_worktree_holders(ws.path) == ()
++
++
++def test_probe_holders_opens_files_only_for_checkout_cwd_or_cmdline_candidates(
++    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
++) -> None:
++    ws = create_workspace("USR-569-candidates", cwd=repo.local)
++    scanned: list[int] = []
++
++    def _proc(pid: int, cwd: Path, *args: str) -> SimpleNamespace:
++        return SimpleNamespace(
++            open_files=lambda: scanned.append(pid) or [],
++            info={"name": "p", "pid": pid, "cwd": str(cwd), "exe": None, "cmdline": ["tool", *args]},
++        )
++
++    processes = [
++        _proc(1, repo.tmp),  # generic ancestor of the repository
++        _proc(2, Path(repo.tmp.anchor)),  # filesystem root
++        _proc(3, repo.tmp / "elsewhere", "--secret-token"),
++        _proc(4, repo.local),
++        _proc(5, repo.local / "sub"),
++        _proc(6, repo.tmp / "elsewhere", f"--log={ws.path.as_posix()}/out.log"),
++    ]
++    fake_psutil = SimpleNamespace(
++        process_iter=lambda _attrs: processes,
++        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
++        ZombieProcess=type("ZombieProcess", (Exception,), {}),
++        AccessDenied=type("AccessDenied", (Exception,), {}),
++    )
++    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
++
++    with caplog.at_level("INFO"):
++        assert ticket_workspace.probe_worktree_holders(ws.path) == ()
++
++    assert scanned == [4, 5, 6]
++    assert "processes=6 candidates=3 open_files_calls=3" in caplog.text
++    assert "--secret-token" not in caplog.text
++
++
++def test_cleanup_blocks_on_a_real_open_file_and_succeeds_after_the_holder_exits(repo: SimpleNamespace) -> None:
++    pytest.importorskip("psutil")
++    ws = create_workspace("USR-569-real-holder", cwd=repo.local)
++    # cwd is the checkout and the argument is relative: only open_files() can tie it to the worktree.
++    relative = (ws.path / "README.md").relative_to(ws.main_root)
++    script = "import sys; f = open(sys.argv[1], 'rb'); print('ready', flush=True); sys.stdin.read()"
++    holder = subprocess.Popen(
++        [sys.executable, "-c", script, str(relative)],
++        cwd=ws.main_root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
++    )
++    try:
++        assert holder.stdout is not None and holder.stdout.readline().strip() == "ready"
++        blocked = cleanup(ws.path, ws.main_root)
++        assert (blocked.outcome, blocked.reason) == ("blocked_process", "live_process")
++        assert ws.path.exists()
++    finally:
++        holder.communicate(timeout=30)
++
++    removed = cleanup(ws.path, ws.main_root)
++    assert removed.removed and not ws.path.exists()
++
++
+ def test_cleanup_preserves_when_process_state_cannot_be_inspected(repo: SimpleNamespace) -> None:
+     ws = create_workspace("USR-219", cwd=repo.local)
+ 

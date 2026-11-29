@@ -15487,5 +15487,37 @@
     "dependencies": [],
     "created_at": "2026-11-24T17:49:21.902780Z",
     "updated_at": "2026-11-24T17:49:21.902780Z"
+  },
+  {
+    "id": "USR-569",
+    "project_id": "darkfac",
+    "priority": 0,
+    "title": "Varredura de worktrees leva 1 h: cleanup re-sonda todos os processos a cada remocao",
+    "origin": "user",
+    "status": "planned",
+    "delivery_evidence": null,
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand"
+    ],
+    "express_causes": [],
+    "problem_statement": "Varredura real de 24/11 (pos USR-567): 21 remocoes em 3558 s. cleanup() refaz probe_worktree_holders ao vivo antes de cada remocao (psutil open_files em todos os processos, ~95 s no Notebook). A re-sonda e exigencia de seguranca, mas varre todos os processos para responder sobre um unico caminho. Roda em subprocesso do despachante, entao nao trava a linha, mas segura CPU e RAM do Notebook por 1 h.",
+    "core_journey": [
+      "Varredura real de 24/11 (pos USR-567): 21 remocoes em 3558 s. cleanup() refaz probe_worktree_holders ao vivo antes de cada remocao (psutil open_files em todos os processos, ~95 s no Notebook). A re-sonda e exigencia de seguranca, mas varre todos os processos para responder sobre um unico caminho. Roda em subprocesso do despachante, entao nao trava a linha, mas segura CPU e RAM do Notebook por 1 h."
+    ],
+    "non_goals": [],
+    "reachability_contract": "",
+    "acceptance_criteria": [
+      "Re-sonda antes de remover continua ao vivo (nunca um snapshot antigo), mas filtra processos baratos primeiro (cwd/exe/cmdline sob o caminho) e so chama open_files quando necessario, ou usa outro mecanismo equivalente medido",
+      "Varredura com 20 remocoes termina em menos de 10 min no Notebook",
+      "Teste de comportamento: processo com arquivo aberto na worktree ainda bloqueia a remocao"
+    ],
+    "suggested_files": [],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "created_at": "2026-11-24T19:08:00.506184Z",
+    "updated_at": "2026-11-24T19:08:00.506184Z"
   }
 ]

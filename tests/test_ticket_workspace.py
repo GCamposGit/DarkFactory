@@ -717,20 +717,6 @@ def test_cleanup_skips_windows_open_files_handle_buffer_overflow_only(
     assert denied_res.reason == "process_state_unknown"
     assert ws_unreadable_cmd.path.exists()
 
-    ws_cached_1 = create_workspace("USR-win-cache-1", cwd=repo.local)
-    ws_cached_2 = create_workspace("USR-win-cache-2", cwd=repo.local)
-    shared_proc = SimpleNamespace(
-        pid=9005,
-        cwd=lambda: str(repo.local),
-        open_files=lambda: (_ for _ in ()).throw(RuntimeError("SystemExtendedHandleInformation buffer too big")),
-        cmdline=lambda: ["python.exe", str(ws_cached_2.path / "held.py")],
-        info={"name": "python.exe", "pid": 9005},
-    )
-    fake_psutil.process_iter = lambda _attrs: [shared_proc]
-    snapshot_probe = ticket_workspace.snapshot_holder_probe()
-    assert snapshot_probe(ws_cached_1.path) == ()
-    assert snapshot_probe(ws_cached_2.path) == ("python.exe (pid 9005)",)
-
     ws_posix_flag = create_workspace("USR-win-posix-flag", cwd=repo.local)
     posix_flag_proc = SimpleNamespace(
         cwd=lambda: str(repo.local),
@@ -790,6 +776,92 @@ def test_cleanup_preserves_a_worktree_opened_by_a_process_with_an_external_cwd(
     assert result.reason == "live_process"
     assert "worker (pid 314)" in result.detail
     assert ws.path.exists()
+
+
+@pytest.mark.parametrize("field", ["cwd", "exe"])
+def test_probe_holders_uses_cheap_worktree_metadata_before_open_files(
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, field: str
+) -> None:
+    ws = create_workspace(f"USR-569-direct-{field}", cwd=repo.local)
+    info = {"name": "editor", "pid": 569, "cwd": str(repo.tmp), "exe": None, "cmdline": ["editor"]}
+    info[field] = str(ws.path / "tool")
+    process = SimpleNamespace(
+        open_files=lambda: (_ for _ in ()).throw(AssertionError("direct holder must not scan open files")),
+        info=info,
+    )
+    fake_psutil = SimpleNamespace(
+        process_iter=lambda _attrs: [process],
+        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
+        ZombieProcess=type("ZombieProcess", (Exception,), {}),
+        AccessDenied=type("AccessDenied", (Exception,), {}),
+    )
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
+
+    assert ticket_workspace.probe_worktree_holders(ws.path) == ("editor (pid 569)",)
+
+    # A bare pseudo-process exe name is not a location, even while we stand in the worktree.
+    process.info = {**info, "cwd": str(repo.tmp), "exe": "Registry"}
+    process.open_files = lambda: []
+    monkeypatch.chdir(ws.path)
+    assert ticket_workspace.probe_worktree_holders(ws.path) == ()
+
+
+def test_probe_holders_opens_files_only_for_checkout_cwd_or_cmdline_candidates(
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    ws = create_workspace("USR-569-candidates", cwd=repo.local)
+    scanned: list[int] = []
+
+    def _proc(pid: int, cwd: Path, *args: str) -> SimpleNamespace:
+        return SimpleNamespace(
+            open_files=lambda: scanned.append(pid) or [],
+            info={"name": "p", "pid": pid, "cwd": str(cwd), "exe": None, "cmdline": ["tool", *args]},
+        )
+
+    processes = [
+        _proc(1, repo.tmp),  # generic ancestor of the repository
+        _proc(2, Path(repo.tmp.anchor)),  # filesystem root
+        _proc(3, repo.tmp / "elsewhere", "--secret-token"),
+        _proc(4, repo.local),
+        _proc(5, repo.local / "sub"),
+        _proc(6, repo.tmp / "elsewhere", f"--log={ws.path.as_posix()}/out.log"),
+    ]
+    fake_psutil = SimpleNamespace(
+        process_iter=lambda _attrs: processes,
+        NoSuchProcess=type("NoSuchProcess", (Exception,), {}),
+        ZombieProcess=type("ZombieProcess", (Exception,), {}),
+        AccessDenied=type("AccessDenied", (Exception,), {}),
+    )
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil)
+
+    with caplog.at_level("INFO"):
+        assert ticket_workspace.probe_worktree_holders(ws.path) == ()
+
+    assert scanned == [4, 5, 6]
+    assert "processes=6 candidates=3 open_files_calls=3" in caplog.text
+    assert "--secret-token" not in caplog.text
+
+
+def test_cleanup_blocks_on_a_real_open_file_and_succeeds_after_the_holder_exits(repo: SimpleNamespace) -> None:
+    pytest.importorskip("psutil")
+    ws = create_workspace("USR-569-real-holder", cwd=repo.local)
+    # cwd is the checkout and the argument is relative: only open_files() can tie it to the worktree.
+    relative = (ws.path / "README.md").relative_to(ws.main_root)
+    script = "import sys; f = open(sys.argv[1], 'rb'); print('ready', flush=True); sys.stdin.read()"
+    holder = subprocess.Popen(
+        [sys.executable, "-c", script, str(relative)],
+        cwd=ws.main_root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )
+    try:
+        assert holder.stdout is not None and holder.stdout.readline().strip() == "ready"
+        blocked = cleanup(ws.path, ws.main_root)
+        assert (blocked.outcome, blocked.reason) == ("blocked_process", "live_process")
+        assert ws.path.exists()
+    finally:
+        holder.communicate(timeout=30)
+
+    removed = cleanup(ws.path, ws.main_root)
+    assert removed.removed and not ws.path.exists()
 
 
 def test_cleanup_preserves_when_process_state_cannot_be_inspected(repo: SimpleNamespace) -> None:
@@ -857,18 +929,27 @@ def test_cleanup_does_not_force_remove_changes_created_after_the_final_check(rep
     assert os.path.normcase(os.path.realpath(ws.path)) in _registered(repo.local)
 
 
-def test_cleanup_reports_git_status_errors_without_attempting_removal(repo: SimpleNamespace) -> None:
+@pytest.mark.parametrize("raises", [False, True])
+@pytest.mark.parametrize("ignore_ledgers", [False, True])
+def test_cleanup_reports_git_status_errors_without_attempting_removal(
+    repo: SimpleNamespace, ignore_ledgers: bool, raises: bool
+) -> None:
     ws = create_workspace("USR-220-cleanup-status-error", cwd=repo.local)
     mutations: list[Sequence[str]] = []
 
     def fail_status(args: Sequence[str], cwd: Path) -> "subprocess.CompletedProcess[str]":
         if list(args[:1]) == ["status"]:
+            if raises:
+                raise OSError("index unavailable")
             return subprocess.CompletedProcess(["git", *args], 1, "", "index unavailable")
         if list(args[:2]) == ["worktree", "remove"]:
             mutations.append(args)
         return ticket_workspace._git(args, cwd)
 
-    result = cleanup(ws.path, ws.main_root, run_git=fail_status, holder_probe=lambda _path: ())
+    result = cleanup(
+        ws.path, ws.main_root, run_git=fail_status, holder_probe=lambda _path: (),
+        ignore_generated_ledgers=ignore_ledgers,
+    )
 
     assert not result.removed and result.outcome == "error" and result.reason == "git_status_error"
     assert "index unavailable" in result.detail
