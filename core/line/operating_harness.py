@@ -330,13 +330,17 @@ def _env_project_root(env: Mapping[str, str]) -> Path:
 
 
 _ROOT_FALLBACK_WARNED = False
+_STATE_FALLBACK_WARNED = False
 
 
 def _env_state_root(env: Mapping[str, str], project_root: Path) -> Path:
     configured = _configured_root_value(env, "DARKFAC_STATE_ROOT", "STATE_ROOT")
     if configured:
         return _resolve_root(configured, "state root")
-    logger.warning("STATE_ROOT is not configured; falling back to PROJECT_ROOT/.factory")
+    global _STATE_FALLBACK_WARNED
+    if not _STATE_FALLBACK_WARNED:
+        _STATE_FALLBACK_WARNED = True
+        logger.warning("STATE_ROOT is not configured; falling back to PROJECT_ROOT/.factory")
     return project_root / ".factory"
 
 

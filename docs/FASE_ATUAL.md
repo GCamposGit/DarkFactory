@@ -45,6 +45,11 @@ Sessões de coordenação podem iniciar pelo pedido **“assuma a fábrica”** 
 - O owner entra no início de entregas grandes (objetivo e critério de sucesso) e no aceite delas. Correções e funcionalidades pequenas vão direto para produção.
 - Ações que só o owner pode fazer viram OA no DarkHub, com passo a passo; meta de menos de 3 por semana que não sejam decisão de produto, segredo novo ou aceite.
 
+## Decisões do owner de 29/11/2026 (valem até a fábrica estabilizar)
+- O Notebook é dedicado à fábrica e segue como host primário do portão e da frota; o owner trabalha em outra máquina.
+- Sem produto real enquanto a linha não estiver estável: a fábrica testa com produtos fictícios simples (ex.: `pilot-hello`), que contam como "produto fora da fábrica" na prova da V0.
+- A revisão adversarial independente fica opcional (`run_caps.review_required=false` em `.factory/config/line_routing.json`; ver `docs/manual/motor.md`). Portão, CI e smoke continuam obrigatórios.
+
 ## Critério da V0 (marco atual)
 - 5 demandas reais seguidas entram por Telegram, Hub ou chat e chegam em produção sem o owner tocar, cada uma com learning pack.
 - Pelo menos 1 é de um produto real, não da própria fábrica.

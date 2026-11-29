@@ -2882,7 +2882,7 @@ def _deliver_worktree(
     )
     if review_outcome is not None:
         return review_outcome
-    if ticket.project_id == "darkfac":
+    if ticket.project_id == "darkfac" and load_routing_config().run_caps.review_required:
         bound_digest, bound_policy = _candidate_binding(
             rws, target_worktree, _review_base_branch(ticket),
         )
@@ -3258,6 +3258,13 @@ def _stage_review(
     An approval whose binding still matches this candidate is reused: the reviewer agent does not run
     (USR-424). ``merge.json`` and the previous deploy report were already removed by ``clear_delivery``.
     """
+    if not load_routing_config().run_caps.review_required:
+        ticket_engine.ensure_approved_verdict(rws)
+        progress.phase("review", "skipped", "revisao independente opcional (run_caps.review_required=false)")
+        logger.info("estagio REVIEW: pulado por politica (run_caps.review_required=false)")
+        if not as_json:
+            print("--> Estagio REVIEW: pulado por politica (run_caps.review_required=false).")
+        return None
     if _reuse_current_approval(ticket, rws, target_worktree, _review_base_branch(ticket)):
         logger.info("estagio REVIEW: aprovacao vigente para este candidato; revisor nao reexecutado")
         if not as_json:
