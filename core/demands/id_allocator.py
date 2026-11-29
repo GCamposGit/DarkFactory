@@ -236,8 +236,25 @@ def _fetch_origin_refs(root: Path) -> None:
         )
 
 
+def _queued_numbers(prefix: str) -> list[int]:
+    """Numbers already taken in the shared control-store queue.
+
+    The Hub container and the Telegram bot keep their own ledger, which never
+    sees tickets created on another host; without this they reissued PH-01 and
+    PH-02 and overwrote delivered tickets in the queue.
+    """
+    from core.demands import queue_store
+
+    pattern = _id_pattern(prefix)
+    return [
+        int(match.group(1))
+        for ticket in queue_store.list_queue_tickets()
+        if (match := pattern.fullmatch(ticket.id))
+    ]
+
+
 def _occupied_numbers(root: Path, path: Path, prefix: str, *, in_git: bool) -> list[int]:
-    numbers: list[int] = []
+    numbers: list[int] = _queued_numbers(prefix)
     if path.is_file():
         numbers.extend(_numbers(path.read_text(encoding="utf-8"), prefix))
     if not in_git:
