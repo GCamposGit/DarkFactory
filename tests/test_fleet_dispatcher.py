@@ -1386,7 +1386,10 @@ def test_resumable_delivery_worktree_adopts_the_open_pr_head_as_fallback(tmp_pat
 
     def adopt(ticket_id, head_ref, **kwargs):
         adopted_calls.append((ticket_id, head_ref, kwargs["cross_repository"]))
+        adopted_cwds.append(kwargs["cwd"])
         return adopted
+
+    adopted_cwds: list = []
 
     monkeypatch.setattr(tw, "ensure_pr_delivery_workspace", adopt)
     monkeypatch.setattr(tw, "find_preserved_workspaces", lambda *_a, **_k: SimpleNamespace(chosen=None))
@@ -1420,6 +1423,16 @@ def test_resumable_delivery_worktree_adopts_the_open_pr_head_as_fallback(tmp_pat
     monkeypatch.setattr(tw, "ensure_pr_delivery_workspace", adopt)
     assert fd.resumable_delivery_worktree("USR-9", pr=pr) == wt_path
     assert len(adopted_calls) == 2  # a preservada valida nao consultou o PR
+
+    # Produto externo: o PR e adotado no checkout do produto, nao no da DarkFac (PH-06 ficou preso).
+    monkeypatch.setattr(tw, "find_preserved_workspaces", lambda *_a, **_k: SimpleNamespace(chosen=None))
+    product = tmp_path / "pilot-hello"
+    registry = SimpleNamespace(get_project=lambda pid: SimpleNamespace(default_branch="main") if pid == "pilot-hello" else None)
+    monkeypatch.setattr("core.projects.registry.get_project_registry", lambda: registry)
+    monkeypatch.setattr("core.projects.ticket_execution.project_checkout", lambda _p: product)
+    assert fd.resumable_delivery_worktree("PH-06", "pilot-hello", pr=pr) == adopted.path
+    assert adopted_cwds[-1] == product
+    assert fd.resumable_delivery_worktree("XX-1", "desconhecido", pr=pr) is None
 
 
 def _arm_completed_wait(tmp_path: Path, monkeypatch, *, cause: str, status: str = "completed"):
