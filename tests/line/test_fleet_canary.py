@@ -14,7 +14,7 @@ def test_daily_canary_is_created_once_judged_and_alerts_only_when_late(tmp_path:
 
     def run(now: datetime) -> dict:
         return fleet_canary.tick(
-            now, state_path=path,
+            now=now, state_path=path,
             create=lambda day: created.append(day) or f"PH-{9 + len(created)}",
             status=lambda tid: statuses[tid],
             alert=lambda *a: alerts.append(a) or True,
@@ -44,4 +44,4 @@ def test_daily_canary_is_created_once_judged_and_alerts_only_when_late(tmp_path:
     assert fleet_canary.green_streak(state) == 0
 
     # A crashing dependency never escapes into the dispatcher cycle.
-    assert fleet_canary.tick(day2, state_path=tmp_path / "fresh.json", create=lambda _d: 1 / 0) == {}
+    assert fleet_canary.tick(now=day2, state_path=tmp_path / "fresh.json", create=lambda _d: 1 / 0) == {}
