@@ -99,12 +99,19 @@ def test_title_collision_reports_both_titles() -> None:
 
 
 def test_allocator_works_without_git_binary(tmp_path: Path, monkeypatch) -> None:
-    """The slim DarkHub container ships no git; reservation must use the isolated ledger."""
+    """The slim DarkHub container ships no git; reservation uses its ledger plus the shared queue."""
+    from types import SimpleNamespace
+
+    from core.demands import queue_store
+
     path = ledger(tmp_path, ("USR-07", "seed"))
     monkeypatch.setattr(id_allocator, "_git_executable", lambda _env=None: None)
 
     assert reserve_ticket_id(path, "USR") == "USR-08"
     assert reserve_ticket_id(path, "USR") == "USR-09"
+    queued = [SimpleNamespace(id="USR-15"), SimpleNamespace(id="PH-40")]
+    monkeypatch.setattr(queue_store, "list_queue_tickets", lambda: queued)
+    assert reserve_ticket_id(path, "USR") == "USR-16"
 
 
 @pytest.mark.skipif(id_allocator.os.name != "nt", reason="Windows Git fallback")
