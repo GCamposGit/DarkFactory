@@ -147,6 +147,9 @@ class RunCaps(BaseModel):
     agent_calls: int = 14
     validate_iterations_per_ticket: int = 3
     review_rounds: int = 2
+    # False skips the independent review stage (owner decision 29/11/2026: optional until the
+    # line is stable). The gate, CI and smoke still bind every delivery.
+    review_required: bool = True
     wall_clock_hours: float = 6.0
     openrouter_usd: float = 2.0
     openrouter_monthly_cap_usd: float = 10.0

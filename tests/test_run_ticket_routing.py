@@ -1080,7 +1080,7 @@ def test_stage_review_does_not_burn_review_rounds_on_route_fallback_retries(
     monkeypatch.setattr(
         run_ticket,
         "load_routing_config",
-        lambda: SimpleNamespace(run_caps=SimpleNamespace(review_rounds=2)),
+        lambda: SimpleNamespace(run_caps=SimpleNamespace(review_rounds=2, review_required=True)),
     )
 
     def fake_review(*_a: Any, **_kw: Any) -> Any:
@@ -1121,3 +1121,17 @@ def test_stage_review_does_not_burn_review_rounds_on_route_fallback_retries(
     assert res2 == "REFUSED"
     assert repeated["review"] == max(len(run_ticket.stage_review._DEFAULT_HOST_CAPS) * 2, 6)
     assert calls["refused"] == ["review_retry:review_agent_crash"]
+
+    # Owner policy 29/11: with review_required=false the reviewer never runs and the verdict is written.
+    skipped: list[Any] = []
+    monkeypatch.setattr(
+        run_ticket, "load_routing_config",
+        lambda: SimpleNamespace(run_caps=SimpleNamespace(review_rounds=2, review_required=False)),
+    )
+    monkeypatch.setattr(run_ticket.ticket_engine, "ensure_approved_verdict", skipped.append)
+    before = repeated["review"]
+    rws = SimpleNamespace()
+    assert run_ticket._stage_review(
+        _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", rws
+    ) is None
+    assert repeated["review"] == before and skipped == [rws]
