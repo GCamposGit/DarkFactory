@@ -1634,6 +1634,11 @@ def test_completed_ticket_with_another_cause_stays_blocked_without_deploy_proof(
     assert saved.status == "blocked"
     assert saved.cause == "deploy_evidence_missing"
 
+    # External product: completed means merged and smoked; there is no DarkFac deploy to wait for.
+    pd._save(directory / "USR-99.json", saved.model_copy(update={"project_id": "pilot-hello", "status": "waiting"}))
+    result = pd.tick(tmp_path, directory=directory, now=row.next_check + 2)
+    assert result[0]["status"] == "terminal" and not (directory / "USR-99.json").exists()
+
 
 @pytest.mark.parametrize("cause", ["deploy_evidence_missing", "deploy_evidence_mismatch"])
 @pytest.mark.parametrize("status,age_h,archived", [

@@ -52,7 +52,7 @@ Sessões de coordenação podem iniciar pelo pedido **“assuma a fábrica”** 
 
 ## Critério da V0 (marco atual)
 
-Placar em 29/11/2026: `3/5` (PH-04, PH-03 e PH-05 pelo chat, produto fictício `pilot-hello`); faltam os canais Hub e Telegram (OA-103).
+Placar em 29/11/2026: `5/5`, `criterion_met=True` (PH-04, PH-03 e PH-05 pelo chat, PH-06 pelo Telegram e PH-07 pelo Hub, produto fictício `pilot-hello`). O fechamento expôs quatro defeitos, todos corrigidos: Hub e Telegram reemitiam IDs já usados (#986), a entrega externa desistia no conflito de merge e o PR aberto não era adotado (#987), a fila de entrega pendente não achava a worktree do produto (#988) e a linha pendente de produto concluído ficava bloqueada esperando deploy da DarkFac.
 
 - 5 demandas reais seguidas entram por Telegram, Hub ou chat e chegam em produção sem o owner tocar, cada uma com learning pack.
 - Pelo menos 1 é de um produto real, não da própria fábrica.
