@@ -790,6 +790,23 @@ python -m core.line.stale_active --max-actions 25 --idle-hours 24
 
 `--dry-run` so lista o que seria devolvido a `planned` e nao grava o ledger. `--max-actions` limita quantos tickets um sweep altera (padrao 25). O mesmo comando de dry-run vale fora do despachante, para ver o sweep sem esperar o ciclo.
 
+## Canario diario da frota (29/11/2026)
+
+O canario antigo (`core/line/canary.py`) roda na nuvem pelo control store e ficou verde enquanto a
+frota do Notebook estava parada. O canario da frota (`core/line/fleet_canary.py`) mede o caminho que
+entrega de verdade: a partir das 06:00 de Brasilia, o gancho diario do despachante (o mesmo do resumo
+ao owner) cria um ticket fixo no produto ficticio `pilot-hello` (`Canario da frota <dia>: registrar o
+dia em CANARY.md`, tag `fleet-canary`). O ticket passa pela fila, por `run_ticket.py`, pelo portao,
+pelo PR, pelo merge e pelo smoke como qualquer demanda.
+
+- Ticket `completed` dentro de 8 h: dia verde.
+- Sem conclusao em 8 h: dia vermelho e um alerta ao owner (Telegram e Hub), uma vez por dia, com o
+  status e o hold do ticket.
+- O ticket nao leva tag `channel:`, entao fica fora da prova da V0 e nao quebra a sequencia.
+- Estado em `DARKFAC_STATE_ROOT/runs/fleet_canary_state.json`. Para consultar a sequencia verde:
+  `python -m core.line.fleet_canary`.
+- Uma falha do canario so vai para o log; nunca derruba o ciclo da frota.
+
 ## Gancho do sentinela da linha (USR-439)
 
 O despachante contínuo integra o gancho do sentinela (`sentinel_hook`) executado em `self.run_sentinel_hook()` a cada ciclo de 30 segundos, delegando a `maybe_run_sentinel()`. A sonda de rotas e cotas fica na janela de 45 minutos (2700s) ou em `--force`. Dentro dessa janela cada ciclo só amostra a fila: atualiza `idle_since_epoch` com o estado do despachante (`free_hosts`, `in_flight`, `queue_remaining`), a rota já gravada e `running_fleet_runs`, sem `pick` nem `read_quotas`. Estado do despachante ausente não faz `git fetch` nem inventa ticket. USR-501 acrescenta o achado `idle_queue`: host livre, rota e ticket elegível sem execução há mais de 15 minutos alertam uma vez por episódio no Hub e no Telegram. Na mesma amostra, o achado `status_without_process` alerta uma vez quando um status local ativo ou running (in_flight do despachante, pending_delivery running ou reserva active em host da frota) não tem processo em `running_fleet_runs` e o heartbeat passou de 120 segundos. Processo vivo ou heartbeat de até 120 segundos não alerta. Run de nuvem fora desses hosts não entra. O sentinela só registra o achado: não grava reserva, entrega pendente, trava nem estado do despachante. USR-501 T4 acrescenta `stale_lock`: `line.lock` e `line.fleet-*.lock` alertam uma vez por episódio, no Hub e no Telegram, quando `started_at` é anterior ao committer time do `merge_sha` em `merge.json` do mesmo ticket. Trava posterior a esse merge, merge ausente ou ilegível e merge de outro ticket ficam em silêncio. Git sem committer time não usa o mtime do arquivo, e o alerta não apaga a trava. A amostra de 15 minutos, ainda sem `pick` nem `read_quotas`, avalia `idle_queue`, `status_without_process` e `stale_lock`. O briefing lista `idle_queue`, `active_without_process` e `stale_lock` quando esses achados estão presentes.
