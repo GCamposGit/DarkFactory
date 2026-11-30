@@ -23,13 +23,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.paths import state_root
 from core.infra.crypto import decrypt_file, encrypt_file
-from core.infra.postgres_dumper import PostgresDumper, PostgresDumpResult
+from core.infra.postgres_dumper import PostgresDumper
 from core.infra.r2_client import R2StorageClient
 
 logger = logging.getLogger(__name__)
@@ -504,44 +504,6 @@ class CloudBackupService:
                 duration,
             )
             return drill_result
-
-    def apply_retention_policy(
-        self,
-        project_id: str,
-        *,
-        max_snapshots: int = 5,
-        max_age_days: int = 30,
-    ) -> list[str]:
-        """Prunes local snapshots exceeding maximum counts or older than retention age."""
-        now = datetime.now(UTC)
-        age_limit = now - timedelta(days=max_age_days)
-
-        with self._lock:
-            proj_snapshots = [s for s in self._snapshots.values() if s.project_id == project_id]
-            proj_snapshots.sort(key=lambda s: s.created_at, reverse=True)
-
-            to_keep: set[str] = set()
-            to_delete: list[str] = []
-
-            for idx, snap in enumerate(proj_snapshots):
-                if idx < max_snapshots and snap.created_at >= age_limit:
-                    to_keep.add(snap.snapshot_id)
-                else:
-                    to_delete.append(snap.snapshot_id)
-
-            for snap_id in to_delete:
-                snap = self._snapshots.pop(snap_id)
-                fpath = Path(snap.storage_location)
-                if fpath.is_file():
-                    try:
-                        fpath.unlink()
-                    except OSError as exc:
-                        logger.warning("Could not delete pruned snapshot file %s: %s", fpath, exc)
-
-            self._save_registry()
-
-        logger.info("Retention applied for %s: kept %d, pruned %d", project_id, len(to_keep), len(to_delete))
-        return to_delete
 
     def apply_tiered_retention_policy(
         self,

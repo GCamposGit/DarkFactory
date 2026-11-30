@@ -60,7 +60,7 @@ flowchart TD
 
 2. **Execução Headless ou Assistida**:
    - O executor recebe o ticket, prepara a branch de trabalho isolada (`core.line.workspace`), gera os testes unitários primeiro (TDD) e escreve o código funcional.
-   - **Loop de Auto-Correção Técnico**: Se os testes falharem, o `DevelopmentStage` não aborta: ele itera até 3 vezes corrigindo o código com base nos logs destilados de erro.
+   - **Loop de Auto-Correção Técnico**: Se os testes falharem, o estágio BUILD não aborta: ele itera até 3 vezes corrigindo o código com base nos logs destilados de erro.
    - **Dúvidas de Negócio e Ambiguidade (Gate G1)**: Se houver ambiguidade material, uma `HumanRequest` é gerada com notificação via Telegram (Jarvis) e DarkHub, aguardando resposta humana sem inventar parâmetros.
 
 3. **Validação Obrigatória do Portão**:

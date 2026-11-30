@@ -229,16 +229,11 @@ class IntegrationsMixin:
             )
             return {"receipt_id": receipt.receipt_id, "project_id": project_id, "digest": digest}
 
-        def _handle_cancel(target: str, user_id: int) -> Dict[str, Any]:
-            submission = self.cancel_line_run(target, user_id=user_id)
-            return submission.model_dump()
-
         return TelegramGateway(
             config=config,
             state_dir=telegram_state_dir,
             demand_handler=_handle_demand,
             project_demand_handler=_handle_project_demand,
-            cancel_handler=_handle_cancel,
             status_handler=_handle_status,
             grill_handler=_handle_grill,
             approval_handler=_handle_approval,

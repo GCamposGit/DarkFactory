@@ -30,15 +30,16 @@ ALLOWLIST: dict[tuple[str, str], str] = {
 
 # Stage modules that pick a route for an agent and therefore MUST go through the waiter.
 AGENT_STAGE_MODULES = (
-    "stage_build.py",
     "stage_review.py",
-    "stage_grill.py",
     "stage_planning.py",
-    "stage_integration.py",
 )
 
 # Modules that call `pick` on purpose without parking the run on a missing route.
 NOT_A_ROUTE_PARK: dict[str, str] = {
+    "stage_grill.py": (
+        "run_read_agent is the shared read-only agent call; its only caller, stage_planning.run_planning, "
+        "turns a missing route into RouteWaiter.no_route_result"
+    ),
     "review_cascade.py": (
         "USR-488: pure selection of the review route. It returns None when no level has a route and the callers, "
         "admission and stage_review, are the ones that wait; it never runs or parks a stage."

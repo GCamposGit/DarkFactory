@@ -18,22 +18,18 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from core.demands.grill import GrillService
 from core.demands.models import UserTicket
 from core.demands.store import DemandsStore
-from core.line import owner_intake
 from core.line.owner_intake import (
-    LineSubmission,
     _ticket_attempts,
     allowed_projects,
     max_ticket_attempts_from_env,
     open_line_store,
     run_state,
-    submit_ticket_to_line,
 )
 from core.projects.registry import ProjectRegistry
 from core.roadmap.models import DeliveryStatus, PlanningHorizon
@@ -57,19 +53,6 @@ class TicketEligibility(BaseModel):
     attempt: int = 1
     run_id: str | None = None
     ticket: UserTicket | None = None
-
-
-class BacklogFeederReport(BaseModel):
-    """Summary of a reconciliation and feeding cycle."""
-
-    evaluated_count: int = 0
-    eligible_count: int = 0
-    blocked_count: int = 0
-    submitted_count: int = 0
-    replayed_count: int = 0
-    candidates: list[TicketEligibility] = Field(default_factory=list)
-    submissions: list[LineSubmission] = Field(default_factory=list)
-    store_error: str | None = None
 
 
 class BacklogFeeder:
@@ -311,65 +294,3 @@ class BacklogFeeder:
         """Return the sorted list of tickets currently eligible for admission."""
         candidates = self.list_candidates(now=now)
         return [c.ticket for c in candidates if c.eligible and c.ticket is not None]
-
-    def feed_next(
-        self,
-        *,
-        now: datetime | None = None,
-    ) -> LineSubmission | None:
-        """Admit the single oldest eligible ticket into the production line."""
-        ctrl_store = self.get_control_store()
-        eligible_tickets = self.list_eligible_tickets(now=now)
-        if not eligible_tickets:
-            return None
-
-        target = eligible_tickets[0]
-        submission = submit_ticket_to_line(
-            target.id,
-            demands_store=self.demands_store,
-            store=ctrl_store,
-            now=now,
-            allow_registered_projects=self.allow_registered_projects,
-            project_registry=self.project_registry,
-        )
-        return submission
-
-    def reconcile_and_feed(
-        self,
-        limit: int | None = None,
-        *,
-        now: datetime | None = None,
-    ) -> BacklogFeederReport:
-        """Scan backlog, reconcile tickets with active runs, and feed up to `limit` eligible tickets."""
-        ctrl_store = self.get_control_store()
-        candidates = self.list_candidates(now=now)
-
-        report = BacklogFeederReport(
-            evaluated_count=len(candidates),
-            eligible_count=sum(1 for c in candidates if c.eligible),
-            blocked_count=sum(1 for c in candidates if not c.eligible),
-            candidates=candidates,
-        )
-
-        eligible = [c for c in candidates if c.eligible and c.ticket is not None]
-        to_submit = eligible[:limit] if limit is not None else eligible
-
-        for candidate in to_submit:
-            ticket = candidate.ticket
-            assert ticket is not None
-            sub = submit_ticket_to_line(
-                ticket.id,
-                demands_store=self.demands_store,
-                store=ctrl_store,
-                now=now,
-                allow_registered_projects=self.allow_registered_projects,
-                project_registry=self.project_registry,
-            )
-            report.submissions.append(sub)
-            if sub.ok:
-                if sub.replayed:
-                    report.replayed_count += 1
-                else:
-                    report.submitted_count += 1
-
-        return report

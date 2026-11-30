@@ -15,12 +15,11 @@ from typing import Any
 
 import pytest
 
-from core.line import bindings, stage_grill, stage_planning
+from core.line import stage_planning
 from core.line import workspace as ws_mod
 from core.line.human import HumanRequest
 from core.line.route_wait import (
     NO_ROUTE_CAUSE,
-    WALL_CLOCK_MARGIN,
     RouteWaiter,
     parse_run_created_at,
     run_started_at_lookup,
@@ -31,12 +30,10 @@ from core.line.routing import (
     StageRoute,
     earliest_route_available_at,
 )
-from core.line.stage_build import DevelopmentStage
 from core.line.stage_review import ReviewStage
 from core.projects.models import ProjectDescriptor
 from core.workflow.control_contracts import CAUSE_CODE_MAX_LEN, JobKey
 from core.workflow.control_store import SQLiteControlStore
-from core.workflow.successors import _parse_retry_cause_code, materialize_result
 from tests.line.conftest import copy_bare_origin
 
 NOW = datetime(2026, 9, 30, 12, 0, tzinfo=timezone.utc)
@@ -223,12 +220,6 @@ def test_without_a_known_cooldown_the_waiter_retries_in_one_hour(tmp_path: Path)
     assert result.cause_code == f"{NO_ROUTE_CAUSE} not_before={(NOW + timedelta(minutes=60)).isoformat()}"
 
 
-def test_the_scheduler_reads_the_not_before_of_the_retry(tmp_path: Path) -> None:
-    waiter = _waiter(tmp_path, _Humans(), started=NOW - timedelta(minutes=5))
-    result = waiter.no_route_result("grill", _project(), "run-1", host_caps=ALL_CAPS, config=_config())
-    target_stage, not_before = _parse_retry_cause_code(result.cause_code)
-    assert target_stage is None  # same-stage retry
-    assert datetime.fromisoformat(not_before or "") == NOW + timedelta(minutes=60)
 
 
 def test_past_the_wall_clock_budget_the_waiter_parks_the_run_with_an_infra_request(tmp_path: Path) -> None:
@@ -282,67 +273,8 @@ def test_an_unknown_run_start_keeps_waiting_instead_of_parking(tmp_path: Path) -
     assert humans.requests == []
 
 
-def test_the_budget_edge_is_consistent_with_the_scheduler(tmp_path: Path) -> None:
-    """The last retry the stage returns must survive `materialize_result`'s own wall-clock check."""
-    store = SQLiteControlStore(":memory:")
-    run_id = "run-edge"
-    started = NOW
-    conn = store._connect()
-    conn.execute(
-        "INSERT INTO runs (run_id, project_id, demand_id, demand_version, runtime_owner, mode, status, "
-        "plan_digest, config_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-        (run_id, "proj", "dem", "1.0", "hf05_sqlite", "autonomous", "active", "d", "1.0", started.isoformat(), started.isoformat()),
-    )
-    conn.commit()
-    conn.close()
-
-    config = _config(wall_clock_hours=6.0)
-    humans = _Humans()
-    job = JobKey(run_id=run_id, ticket_id="proj", plan_version="1.0", stage="development", iteration=0)
-
-    def waiter_at(elapsed: timedelta) -> RouteWaiter:
-        return RouteWaiter(
-            run_started_at=lambda _rid: started, clock=lambda: started + elapsed, request_human=humans,
-            cooldown_path=tmp_path / "none.json", reset_lookup=_no_reset,
-        )
-
-    just_inside = timedelta(hours=6) - WALL_CLOCK_MARGIN - timedelta(seconds=1)
-    result = waiter_at(just_inside).no_route_result("development", _project(), run_id, host_caps=ALL_CAPS, config=config)
-    assert result.outcome == "retry"
-    # The scheduler materializes a few seconds later: still not `loop_cap`.
-    successors = materialize_result(job, result, store, now=started + just_inside + timedelta(seconds=30))
-    assert [s.stage for s in successors] == ["development"]
-
-    at_the_margin = timedelta(hours=6) - WALL_CLOCK_MARGIN
-    parked = waiter_at(at_the_margin).no_route_result("development", _project(), run_id, host_caps=ALL_CAPS, config=config)
-    assert parked.outcome == "waiting_human"
 
 
-def test_the_retry_carries_not_before_into_the_successor_job(tmp_path: Path) -> None:
-    store = SQLiteControlStore(":memory:")
-    waiter = _waiter(tmp_path, _Humans(), started=None, until={"claude": NOW + timedelta(minutes=20)})
-    result = waiter.no_route_result("development", _project(), "run-nb", host_caps=ALL_CAPS, config=_config())
-    job = JobKey(run_id="run-nb", ticket_id="proj", plan_version="1.0", stage="development", iteration=0)
-
-    successors = materialize_result(job, result, store, now=NOW)
-
-    assert [(s.stage, s.iteration) for s in successors] == [("development", 1)]
-    conn = store._connect()
-    try:
-        row = conn.execute(
-            "SELECT status, not_before FROM jobs WHERE run_id = ? AND stage = ? AND iteration = ?",
-            ("run-nb", "development", 1),
-        ).fetchone()
-        parked = conn.execute(
-            "SELECT status, cause_code FROM jobs WHERE run_id = ? AND stage = ? AND iteration = ?",
-            ("run-nb", "development", 0),
-        ).fetchone()
-    finally:
-        conn.close()
-    assert row["status"] == "pending"
-    assert datetime.fromisoformat(row["not_before"]) == NOW + timedelta(minutes=20)
-    assert parked["status"] == "retry"  # the run is not parked on a human
-    assert parked["cause_code"] == result.cause_code
 
 
 # --------------------------------------------------------------------------
@@ -379,27 +311,6 @@ def test_run_started_at_lookup_reads_the_store_and_never_raises() -> None:
     assert run_started_at_lookup(object())("run-1") is None  # a store without the method
 
 
-def test_the_line_registry_gives_every_agent_stage_the_run_clock() -> None:
-    store = SQLiteControlStore(":memory:")
-    conn = store._connect()
-    conn.execute(
-        "INSERT INTO runs (run_id, project_id, demand_id, demand_version, runtime_owner, mode, status, "
-        "plan_digest, config_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-        ("run-clock", "proj", "dem", "1.0", "hf05_sqlite", "autonomous", "active", "d", "1.0", NOW.isoformat(), NOW.isoformat()),
-    )
-    conn.commit()
-    conn.close()
-
-    registry = bindings.build_line_registry(["git", "harness:any"], store=store, routing_config=_config())
-
-    waiters = [
-        registry[("grill", "v1")].route_waiter,
-        registry[("planning", "v1")].route_waiter,
-        registry[("development", "v1")]._stage.route_waiter,
-        registry[("independent_review", "v1")]._stage.route_waiter,
-    ]
-    assert len({id(w) for w in waiters}) == 1  # one shared waiter
-    assert waiters[0].run_started_at("run-clock") == NOW
 
 
 # --------------------------------------------------------------------------
@@ -418,43 +329,8 @@ def _never_routable(*_args: Any, **_kwargs: Any) -> None:
     return None
 
 
-def test_development_waits_for_the_cooldown_instead_of_asking_the_owner(
-    tmp_path: Path, project: ProjectDescriptor
-) -> None:
-    ws = ws_mod.checkout(project, "run-dev")
-    ws_mod.write_context(ws, "tickets.json", json.dumps([{"id": "T1", "title": "t", "goal": "g"}]))
-    ws_mod.commit(ws, "planning: tickets", job_key="run-dev:planning")
-    ws_mod.push(ws)
-    humans = _Humans()
-    stage = DevelopmentStage(
-        pick_func=_never_routable, host_caps=ALL_CAPS, routing_config=_config(),
-        route_waiter=_waiter(tmp_path, humans, started=NOW - timedelta(hours=2), until={"claude": NOW + timedelta(minutes=25)}),
-    )
-
-    result = stage.run(project, "run-dev")
-
-    assert result.outcome == "retry"
-    assert result.cause_code == f"{NO_ROUTE_CAUSE} not_before={(NOW + timedelta(minutes=25)).isoformat()}"
-    assert humans.requests == []
 
 
-def test_development_parks_the_run_only_after_the_wall_clock_budget(
-    tmp_path: Path, project: ProjectDescriptor
-) -> None:
-    ws = ws_mod.checkout(project, "run-dev2")
-    ws_mod.write_context(ws, "tickets.json", json.dumps([{"id": "T1", "title": "t", "goal": "g"}]))
-    ws_mod.commit(ws, "planning: tickets", job_key="run-dev2:planning")
-    ws_mod.push(ws)
-    humans = _Humans()
-    stage = DevelopmentStage(
-        pick_func=_never_routable, host_caps=ALL_CAPS, routing_config=_config(),
-        route_waiter=_waiter(tmp_path, humans, started=NOW - timedelta(hours=7)),
-    )
-
-    result = stage.run(project, "run-dev2")
-
-    assert (result.outcome, result.cause_code) == ("waiting_human", NO_ROUTE_CAUSE)
-    assert humans.requests[0][1].kind == "infra"
 
 
 def test_review_waits_for_the_other_family(tmp_path: Path, project: ProjectDescriptor) -> None:
@@ -477,38 +353,15 @@ def test_review_waits_for_the_other_family(tmp_path: Path, project: ProjectDescr
     assert result.outcome == "retry"
     # claude implemented it: the cascade skips claude, so its 5-minute cooldown does not count.
     assert result.cause_code.startswith(f"{NO_ROUTE_CAUSE} not_before=")
-    not_before = _parse_retry_cause_code(result.cause_code)[1]
+    not_before = result.cause_code.split("not_before=", 1)[1].strip()
     assert datetime.fromisoformat(not_before or "") == NOW + timedelta(minutes=50)
     assert humans.requests == []
 
 
-def test_grill_waits_for_a_route_instead_of_asking_the_owner(tmp_path: Path, project: ProjectDescriptor) -> None:
-    humans = _Humans()
-    result = stage_grill.run_grill(
-        project, "run-grill", "Add a widget", host_caps=["git"], routing_config=_config(),
-        route_waiter=_waiter(tmp_path, humans, started=NOW - timedelta(minutes=30)),
-    )
-    assert result.outcome == "retry"
-    assert result.cause_code == f"{NO_ROUTE_CAUSE} not_before={(NOW + timedelta(minutes=60)).isoformat()}"
-    assert humans.requests == []
 
 
-def test_grill_parks_the_run_only_after_the_wall_clock_budget(tmp_path: Path, project: ProjectDescriptor) -> None:
-    humans = _Humans()
-    result = stage_grill.run_grill(
-        project, "run-grill2", "Add a widget", host_caps=["git"], routing_config=_config(),
-        route_waiter=_waiter(tmp_path, humans, started=NOW - timedelta(hours=9)),
-    )
-    assert (result.outcome, result.cause_code) == ("waiting_human", NO_ROUTE_CAUSE)
-    assert [r.blocking_stage for _p, r in humans.requests] == ["grill"]
 
 
-def test_grill_keeps_the_legacy_auth_wait_without_a_waiter_callback() -> None:
-    from core.line.agent_cli import AgentResult
-
-    no_route = AgentResult(ok=False, text="", harness="none", duration_s=0, error_kind="no_authenticated_harness")
-    result = stage_grill.retry_for_agent_failure(no_route, "grill_agent_failed", now=NOW)
-    assert result.cause_code == f"no_authenticated_harness not_before={(NOW + timedelta(minutes=10)).isoformat()}"
 
 
 def _plan_ready_run(project: ProjectDescriptor, run_id: str) -> None:

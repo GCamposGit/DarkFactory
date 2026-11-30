@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from core.line.bindings import LINE_STAGES
+from core.workflow.line_live import LINE_STAGES
 from core.line.local_progress import PHASES as LOCAL_PHASES
 from core.workflow.line_live import LineLiveSnapshot, LiveRun, read_line_live
 from hub.backend import api as hub_api

@@ -6,9 +6,8 @@ import json
 import logging
 import os
 import threading
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 from core.notifications.models import AlertSeverity, NotificationEvent
 from core.paths import state_root
@@ -117,42 +116,3 @@ class NotificationStore:
 
         return updated
 
-    def prune_expired(self) -> int:
-        """Prunes records older than the configured retention days. Returns pruned count."""
-        if not self.store_path.exists():
-            return 0
-
-        cutoff = datetime.now(UTC) - timedelta(days=self.retention_days)
-        pruned_count = 0
-
-        with self._lock:
-            lines = self.store_path.read_text(encoding="utf-8").strip().splitlines()
-            retained_lines: List[str] = []
-            for line in lines:
-                if not line.strip():
-                    continue
-                try:
-                    data = json.loads(line)
-                    ts_str = data.get("timestamp")
-                    if ts_str:
-                        # Parse ISO datetime
-                        ts = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
-                        if ts.tzinfo is None:
-                            ts = ts.replace(tzinfo=UTC)
-                        if ts < cutoff:
-                            pruned_count += 1
-                            continue
-                    retained_lines.append(line)
-                except Exception:
-                    retained_lines.append(line)
-
-            if pruned_count > 0:
-                temp_file = self.store_path.with_suffix(".tmp")
-                temp_file.write_text(
-                    ("\n".join(retained_lines) + "\n") if retained_lines else "",
-                    encoding="utf-8",
-                )
-                temp_file.replace(self.store_path)
-                logger.info("Pruned %d expired notifications (older than %d days)", pruned_count, self.retention_days)
-
-        return pruned_count

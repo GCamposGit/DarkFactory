@@ -216,30 +216,3 @@ class HF15ObservabilityTracker:
                 all_slas_met=all_slas,
             )
 
-    def get_recent_events(
-        self,
-        limit: int = 50,
-        scenario_id: Optional[str] = None,
-    ) -> List[AcceptanceTelemetryEvent]:
-        """Reads recent events from the ledger, optionally filtered by scenario."""
-        if not self.ledger_path.exists():
-            return []
-
-        events: List[AcceptanceTelemetryEvent] = []
-        with self._lock:
-            lines = self.ledger_path.read_text(encoding="utf-8").strip().splitlines()
-
-        for line in reversed(lines):
-            if not line.strip():
-                continue
-            try:
-                raw = json.loads(line)
-                evt = AcceptanceTelemetryEvent.model_validate(raw)
-                if scenario_id is None or evt.scenario_id == scenario_id:
-                    events.append(evt)
-                if len(events) >= limit:
-                    break
-            except Exception as exc:
-                logger.warning("Error parsing ledger line: %s", exc)
-
-        return events

@@ -111,9 +111,9 @@ Invoke-RestMethod -Method POST `
 ## 5. Binding com a Esteira (HF-27)
 
 - **Estágios na Linha**: O ciclo PIV é operacionalizado na esteira contínua através de:
-  - **Implementação**: `core.line.stage_build` com teto de auto-correção técnica de 3 iterações (`stage_config.max_iterations`).
+  - **Implementação**: `run_ticket.py` (estágio BUILD) com teto de auto-correção técnica de 3 iterações (`stage_config.max_iterations`).
   - **Revisão Independente**: `core.line.stage_review` acionando modelo de família distinta da implementação.
-  - **Integração e Entrega**: `core.line.stage_integration` executando PR, verificação de CI e merge squash via `core.git.autonomy`.
+  - **Integração e Entrega**: `run_ticket.py` executando PR, verificação de CI e merge squash via `core.git.autonomy`.
 - **Isolamento de Worktree**: Cada tarefa opera em worktree isolada (`core.ticket_workspace` ou `core.line.workspace`), prevenindo concorrência no checkout compartilhado.
 - **Portão Oficial**: A validação determinística de todo o ciclo é realizada exclusivamente pelo `core/harness/runner.py --quick`.
 

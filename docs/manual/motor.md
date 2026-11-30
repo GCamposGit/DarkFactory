@@ -284,8 +284,8 @@ digest/politica diferentes ou artefato ausente/invalido seguem pelo fluxo normal
 Um `--resume-delivery` digitado pelo operador numa worktree anterior ao S4 (sem nenhum artefato) registra
 plano/build minimos e segue por VALIDATE, REVIEW e MERGE.
 
-Na linha, `bindings.IntegrationStageAdapter` recusa a integracao (`stage_artifact_missing:<ESTAGIO>`) sem
-`SPEC.md`/`tickets.json` e sem `review_verdict.json`, que o `ReviewStage` passou a gravar ao aprovar.
+O `ReviewStage` grava `review_verdict.json` ao aprovar; a entrega da frota recusa o merge
+(`stage_artifact_missing:<ESTAGIO>`) sem `SPEC.md`/`tickets.json` e sem esse veredito.
 
 ### Transporte do veredito independente
 
@@ -608,21 +608,11 @@ so o restaura se for a unica alteracao rastreada. Qualquer outra alteracao, proc
 lock ou estado de processo que nao possa ser verificado preserva a worktree para diagnostico.
 Espera por falta de rota continua preservada para retomada e nao entra nesse descarte.
 
-## Integracao apos strip de contexto e preflight do canario (USR-470)
+## Integracao na nuvem aposentada (USR-470)
 
-Em `core/line/bindings.py`, `require_merge_artifacts` valida os prerequisitos
-(`Stage.PLAN` e `Stage.REVIEW`) antes de chamar `IntegrationStageHandler`. Quando
-uma tentativa anterior da integracao ja executou `strip_context` (`DarkFac-Job:
-<run_id>:integration:strip_context`), `.darkfac/runs/<run_id>/` nao existe mais na
-arvore de trabalho ao retomar a observacao do PR/CI; nesse caso, se nao houver
-alteracoes em `git diff --name-only <strip_sha>..HEAD`, a verificacao restaura os
-artefatos de `<strip_sha>^` em diretorio temporario para validar `MERGE_PREREQUISITES`,
-mantendo falha fechada (`stage_artifact_missing`) caso haja commits pos-strip ou os
-artefatos originais nao estejam integros.
-
-O canario da nuvem (`core/line/canary.py`, com preflight e reconciliacao de PRs) foi aposentado;
-o canario diario e o da frota (`core/line/fleet_canary.py`, detalhes em
-[canary runbook](../runbooks/canary.md)).
+A integracao da esteira da nuvem (`core/line/bindings.py`, `stage_integration.py`, o strip de contexto e o
+preflight do canario da nuvem) foi removida; o merge da frota passa por `run_ticket.py` e `core.git.autonomy`.
+O canario diario e o da frota (`core/line/fleet_canary.py`, detalhes em [canary runbook](../runbooks/canary.md)).
 
 ## Isolamento de `state_root` no digest e filtro de revisao headless (USR-531 / USR-519)
 

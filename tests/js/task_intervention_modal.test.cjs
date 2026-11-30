@@ -65,16 +65,16 @@ test("todo cause_code conhecido tem instrucao e acoes", () => {
   assert.ok(exported.resolveTaskInterventionGuide("waiting_human_integration").known);
 });
 
-test("grill_pending oferece Responder Grill e Cancelar", () => {
+test("grill_pending oferece Responder Grill", () => {
   const { exported } = load(async () => ({}));
-  assert.equal(JSON.stringify(exported.taskInterventionActions(item("grill_pending")).map((a) => a.kind)), JSON.stringify(["grill", "cancel"]));
+  assert.equal(JSON.stringify(exported.taskInterventionActions(item("grill_pending")).map((a) => a.kind)), JSON.stringify(["grill"]));
 });
 
-test("cause_code desconhecido mostra evidencia crua e so cancelar", () => {
+test("cause_code desconhecido mostra evidencia crua sem botoes", () => {
   const { api, exported, content, classes } = load(async () => ({}));
   const it = item("causa_inedita_xyz", { evidence: [{ label: "projeto", value: "darkfac" }] });
   api.interventionsState.report = { items: [it] };
-  assert.equal(JSON.stringify(exported.taskInterventionActions(it).map((a) => a.kind)), JSON.stringify(["cancel"]));
+  assert.equal(exported.taskInterventionActions(it).length, 0);
   api.openTaskInterventionModal(it.id);
   assert.ok(!classes.has("hidden"));
   assert.match(content.innerHTML, /Evidência crua/);
@@ -82,21 +82,13 @@ test("cause_code desconhecido mostra evidencia crua e so cancelar", () => {
   assert.match(content.innerHTML, /projeto: darkfac/);
 });
 
-test("Ver Tarefa nunca rola a pagina e cancelar usa o endpoint do run", async () => {
-  const calls = [];
-  const { api, feedback } = load(async (url, opts) => {
-    calls.push([url, opts.method]);
-    return { ok: true, status: 200, json: async () => ({ ok: true }) };
-  });
+test("Ver Tarefa nunca rola a pagina", () => {
+  const { api } = load(async () => ({}));
   const it = item("grill_pending");
   api.interventionsState.report = { items: [it] };
   api.openTaskInterventionModal(it.id);
-  await api.runTaskInterventionAction("cancel");
-  const posts = calls.filter((c) => c[1] === "POST");
-  assert.equal(JSON.stringify(posts), JSON.stringify([["/api/line/runs/run-d4d10d4aee94/cancel", "POST"]]));
   const modalCode = source.slice(source.indexOf("function openTaskInterventionModal"));
   assert.ok(!modalCode.includes("scrollIntoView"));
-  assert.equal(feedback.textContent, "Run cancelado.");
   assert.ok(!/tasks-dashboard-section[^]*?<span>Ver Tarefa/.test(source));
 });
 

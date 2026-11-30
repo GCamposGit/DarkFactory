@@ -12,8 +12,7 @@ Implements:
 from __future__ import annotations
 
 import logging
-import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from .models import (
@@ -123,44 +122,6 @@ class PortfolioScheduler:
             return light < self.capacity.max_light_slots
         return False
 
-    def acquire_slot(
-        self,
-        job_id: str,
-        kind: JobSlotKind,
-        worker_id: str,
-        lease_seconds: float = 30.0,
-    ) -> Optional[SlotAllocation]:
-        """Attempt to claim a capacity slot. Returns SlotAllocation if successful, None if saturated."""
-        if self.composed_mode:
-            raise RuntimeError("Composed mode forbids JSON slot allocations; delegate claims to ControlStore.")
-        self._reconcile_expired_slots()
-        if not self.can_acquire_slot(kind):
-            logger.warning(
-                "Slot capacity saturated for kind '%s' (Heavy: %d/%d, Light: %d/%d)",
-                kind.value,
-                *self.get_active_counts(),
-                self.capacity.max_heavy_slots,
-                self.capacity.max_light_slots,
-            )
-            return None
-
-        now = datetime.now(timezone.utc)
-        expires_at = (now + timedelta(seconds=lease_seconds)).isoformat()
-        slot_id = f"slot_{kind.value}_{uuid.uuid4().hex[:8]}"
-
-        alloc = SlotAllocation(
-            slot_id=slot_id,
-            job_id=job_id,
-            worker_id=worker_id,
-            kind=kind,
-            acquired_at=now.isoformat(),
-            expires_at=expires_at,
-        )
-        self._active_slots[slot_id] = alloc
-        self._save()
-        logger.info("Allocated %s slot '%s' to worker '%s' for job '%s'", kind.value, slot_id, worker_id, job_id)
-        return alloc
-
     def release_slot(self, slot_id: str) -> bool:
         """Release an active slot allocation."""
         if slot_id in self._active_slots:
@@ -199,53 +160,6 @@ class PortfolioScheduler:
         self._queues[project_id].append(item)
         self._save()
         logger.info("Enqueued job '%s' (%s) for project '%s'", job_id, kind.value, project_id)
-
-    def dequeue_next(self) -> Optional[Dict[str, Any]]:
-        """Select the next eligible job applying Weighted Fair Queueing and Starvation Protection.
-
-        Only dequeues a job if slot capacity currently permits its kind.
-        """
-        self._reconcile_expired_slots()
-
-        # Find projects that have queued jobs
-        candidate_projects = [p for p, q in self._queues.items() if len(q) > 0]
-        if not candidate_projects:
-            return None
-
-        # Filter candidate projects whose head job can acquire a slot
-        dispatchable_projects = []
-        for p in candidate_projects:
-            head_job = self._queues[p][0]
-            if self.can_acquire_slot(head_job["kind"]):
-                dispatchable_projects.append(p)
-
-        if not dispatchable_projects:
-            logger.debug("No jobs can be dispatched due to slot capacity constraints.")
-            return None
-
-        # 1. Starvation Guard Check
-        starved_projects = [
-            p for p in dispatchable_projects
-            if self._starvation_ticks.get(p, 0) >= self.weights.max_starvation_ticks
-        ]
-        if starved_projects:
-            # Pick the project with the highest starvation ticks
-            selected_project = max(starved_projects, key=lambda p: self._starvation_ticks.get(p, 0))
-            logger.info("Starvation guard triggered for project '%s' (ticks=%d)", selected_project, self._starvation_ticks[selected_project])
-            return self._pop_and_update_metrics(selected_project)
-
-        # 2. Weighted Deficit Round-Robin Selection
-        # Add credits based on configured weights
-        for p in dispatchable_projects:
-            weight = self.weights.weights.get(p, self.weights.default_weight)
-            self._deficit_credits[p] = self._deficit_credits.get(p, 0.0) + weight
-
-        # Choose the project with the highest accumulated deficit credits
-        selected_project = max(dispatchable_projects, key=lambda p: self._deficit_credits.get(p, 0.0))
-        # Deduct standard cost quantum (e.g. 1.0)
-        self._deficit_credits[selected_project] = max(0.0, self._deficit_credits[selected_project] - 1.0)
-
-        return self._pop_and_update_metrics(selected_project)
 
     def _pop_and_update_metrics(self, selected_project: str) -> Dict[str, Any]:
         """Pop head job from selected project and update starvation ticks for all projects."""

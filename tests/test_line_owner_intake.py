@@ -16,7 +16,6 @@ from core.demands.models import UserTicket
 from core.demands.store import DemandsStore
 from core.integrations.telegram import TelegramConfig, TelegramGateway
 from core.line import owner_intake
-from core.roadmap.models import DeliveryStatus
 from core.workflow.control_contracts import IntakeCommand, StoreUnavailableError
 from core.workflow.control_store import SQLiteControlStore
 from hub.backend.api import get_hub_service
@@ -69,79 +68,14 @@ def _run_count(store: SQLiteControlStore) -> int:
 # --------------------------------------------------------------------------
 
 
-def test_existing_ticket_becomes_a_line_run_with_an_initial_grill_job(store, demands) -> None:
-    ticket = _ticket(demands, priority=11)
-
-    command = owner_intake.command_for_ticket(ticket)
-    assert command.project_id == ticket.project_id
-    assert command.payload["priority"] == 11
-
-    result = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert result.ok is True and result.replayed is False
-    assert result.run_id and result.demand_id
-    assert _run_count(store) == 1
-    conn = store._connect()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT project_id FROM runs WHERE run_id = ?", (result.run_id,))
-        assert cur.fetchone()[0] == "darkfac"
-        cur.execute("SELECT stage, status FROM jobs WHERE run_id = ?", (result.run_id,))
-        assert cur.fetchall()[0]["stage"] == "grill"
-        cur.execute("SELECT channel, external_id FROM intake_commands WHERE run_id = ?", (result.run_id,))
-        row = cur.fetchone()
-        assert (row["channel"], row["external_id"]) == ("owner", "ticket:USR-62")
-    finally:
-        conn.close()
-    # No duplicate `dem-*` ticket is projected back into demands.json.
-    assert [t.id for t in demands.list_tickets()] == ["USR-62"]
-    assert demands.get_ticket("USR-62").status == DeliveryStatus.IMPLEMENTING
 
 
-def test_resubmitting_the_same_ticket_is_idempotent(store, demands) -> None:
-    _ticket(demands)
-    first = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    second = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert second.ok is True and second.replayed is True
-    assert second.run_id == first.run_id
-    assert _run_count(store) == 1
 
 
-def test_editing_a_submitted_ticket_is_refused_not_duplicated(store, demands) -> None:
-    ticket = _ticket(demands)
-    owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    demands.save_ticket(ticket.model_copy(update={"problem_statement": "Outro problema totalmente diferente"}))
-
-    result = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert result.ok is False and result.replayed is True
-    assert "outro conteudo" in result.message
-    assert _run_count(store) == 1
 
 
-def test_unknown_completed_and_out_of_scope_tickets_are_refused(store, demands) -> None:
-    assert owner_intake.submit_ticket_to_line("USR-404", demands_store=demands, store=store).ok is False
-
-    _ticket(demands, "USR-70", status=DeliveryStatus.COMPLETED, delivery_evidence="legacy:ledger:test")
-    assert "nada a enviar" in owner_intake.submit_ticket_to_line("USR-70", demands_store=demands, store=store).message
-
-    _ticket(demands, "USR-71", project_id="site-ggcampos")
-    refused = owner_intake.submit_ticket_to_line("USR-71", demands_store=demands, store=store)
-    assert refused.ok is False and "nao esta habilitado" in refused.message
-    assert _run_count(store) == 0
 
 
-def test_store_failure_is_reported_never_raised(demands) -> None:
-    _ticket(demands)
-
-    class BrokenStore:
-        def accept(self, command, now):
-            raise StoreUnavailableError("db down")
-
-    result = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=BrokenStore())
-    assert result.ok is False and "db down" in result.message
-    assert demands.get_ticket("USR-62").status == DeliveryStatus.PLANNED  # not marked implementing
 
 
 def test_configured_but_unreachable_postgres_fails_closed_never_mock(monkeypatch) -> None:
@@ -251,7 +185,7 @@ def test_telegram_demand_registers_a_ticket_and_never_touches_the_cloud_line(hub
 
 
 def _line_stages() -> list[str]:
-    from core.line.bindings import LINE_STAGES
+    from core.workflow.line_live import LINE_STAGES
 
     return [stage for stage in LINE_STAGES if stage != "retrospective"]
 
@@ -292,100 +226,18 @@ def _external_ids(store: SQLiteControlStore) -> list[str]:
         conn.close()
 
 
-def test_attempt_one_command_is_byte_identical_to_the_legacy_one(demands) -> None:
-    ticket = _ticket(demands)
-    legacy = owner_intake.command_for_ticket(ticket)
-    assert owner_intake.command_for_ticket(ticket, 1).payload_digest == legacy.payload_digest
-    assert legacy.external_id == "ticket:USR-62" and "attempt" not in legacy.payload
-    second = owner_intake.command_for_ticket(ticket, 2)
-    assert second.external_id == "ticket:USR-62:a2" and second.payload["attempt"] == 2
-    assert second.payload_digest != legacy.payload_digest
 
 
-def test_in_flight_run_is_replayed_never_duplicated(store, demands) -> None:
-    _ticket(demands)
-    first = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    assert first.attempt == 1 and "tentativa 1" in first.message
-    again = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    assert again.ok and again.replayed and again.run_id == first.run_id and again.state == "in_flight"
-    assert "tentativa 1" in again.message and "ja estava na linha" in again.message
-    assert _external_ids(store) == ["ticket:USR-62"]
 
 
-def test_failed_run_is_retried_as_a_new_attempt(store, demands) -> None:
-    _ticket(demands)
-    first = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    _kill(store, first.run_id)
-
-    second = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert second.ok and not second.replayed and second.attempt == 2 and second.state == "submitted"
-    assert second.run_id != first.run_id and "tentativa 2" in second.message
-    assert _external_ids(store) == ["ticket:USR-62", "ticket:USR-62:a2"]
-    assert store.get_run_payload(second.run_id)["attempt"] == 2
-
-    # Attempt 2 is now the in-flight one: replayed, not duplicated.
-    third = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    assert third.run_id == second.run_id and third.attempt == 2 and third.replayed
-    assert len(_external_ids(store)) == 2
-
-    # When attempt 2 also dies, attempt 3 starts.
-    _kill(store, second.run_id)
-    fourth = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    assert fourth.attempt == 3 and _external_ids(store)[-1] == "ticket:USR-62:a3"
 
 
-def test_failed_run_with_leftover_retry_rows_is_retried_not_replayed(store, demands) -> None:
-    # Production run-f0c98a90cf0f: old independent_review iterations kept status `retry` after
-    # development failed; the run must count as failed, not in flight.
-    _ticket(demands)
-    first = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    _set_run_jobs(
-        store,
-        first.run_id,
-        {"grill": "succeeded", "independent_review": "retry", "planning": "replan", "development": "failed"},
-    )
-
-    second = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert second.ok and not second.replayed and second.attempt == 2
-    assert _external_ids(store) == ["ticket:USR-62", "ticket:USR-62:a2"]
 
 
-def test_run_parked_on_the_owner_is_still_in_flight(store, demands) -> None:
-    _ticket(demands)
-    first = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    _set_run_jobs(store, first.run_id, {"grill": "waiting_human"})
-
-    again = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert again.replayed and again.run_id == first.run_id and again.state == "in_flight"
 
 
-def test_delivered_ticket_is_reported_as_delivered_not_resubmitted(store, demands) -> None:
-    _ticket(demands)
-    first = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    _deliver(store, first.run_id)
-
-    result = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert result.ok and result.state == "delivered" and result.run_id == first.run_id
-    assert "ja foi entregue" in result.message and "tentativa 1" in result.message
-    assert _external_ids(store) == ["ticket:USR-62"]
 
 
-def test_attempts_are_capped_by_the_environment(store, demands, monkeypatch) -> None:
-    monkeypatch.setenv(owner_intake.MAX_ATTEMPTS_ENV, "2")
-    _ticket(demands)
-    run = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store).run_id
-    _kill(store, run)
-    run = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store).run_id
-    _kill(store, run)
-
-    capped = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert capped.ok is False and "tentativas permitidas" in capped.message and capped.attempt == 2
-    assert len(_external_ids(store)) == 2
 
 
 def test_attempt_cap_default_and_invalid_values(monkeypatch) -> None:
@@ -399,19 +251,6 @@ def test_attempt_cap_default_and_invalid_values(monkeypatch) -> None:
     assert owner_intake.max_ticket_attempts_from_env() == 7
 
 
-def test_a_run_accepted_before_retries_existed_is_found_and_retried(store, demands) -> None:
-    ticket = _ticket(demands)
-    from core.demands.autonomous_intake import AutonomousIntakeService
-
-    legacy = AutonomousIntakeService(store=store).accept(
-        owner_intake.command_for_ticket(ticket), datetime(2026, 9, 29, 14, tzinfo=UTC)
-    )
-    _kill(store, legacy.run_id)  # the real-world run-9d292b5ac27c: development validate_exhausted
-
-    result = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert result.attempt == 2 and result.run_id != legacy.run_id
-    assert _external_ids(store) == ["ticket:USR-62", "ticket:USR-62:a2"]
 
 
 def test_run_state_reads_the_jobs(store) -> None:
@@ -465,99 +304,10 @@ def test_find_intake_runs_matches_only_the_ticket_and_its_attempts(store) -> Non
 # --------------------------------------------------------------------------
 
 
-def test_previous_attempt_run_ids_lists_earlier_identical_attempts_newest_first(store, demands) -> None:
-    _ticket(demands)
-    first = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    _kill(store, first.run_id)
-    second = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    _kill(store, second.run_id)
-    third = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert owner_intake.previous_attempt_run_ids(store, store.get_run_payload(third.run_id)) == [
-        second.run_id,
-        first.run_id,
-    ]
-    assert owner_intake.previous_attempt_run_ids(store, store.get_run_payload(second.run_id)) == [first.run_id]
-    # attempt 1 has nothing before it
-    assert owner_intake.previous_attempt_run_ids(store, store.get_run_payload(first.run_id)) == []
 
 
-def test_previous_attempt_run_ids_ignores_attempts_of_an_edited_ticket(store, demands) -> None:
-    _ticket(demands)
-    first = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-    _kill(store, first.run_id)
-    # Same ticket content (so the retry is accepted) is the normal case; simulate an edit by
-    # rewriting the stored payload of the first attempt.
-    conn = store._connect()
-    try:
-        row = conn.execute("SELECT payload FROM intake_commands WHERE run_id = ?", (first.run_id,)).fetchone()
-        import json
-
-        edited = json.loads(row["payload"])
-        edited["problem"] = "Outro problema, editado"
-        conn.execute("UPDATE intake_commands SET payload = ? WHERE run_id = ?", (json.dumps(edited), first.run_id))
-        conn.commit()
-    finally:
-        conn.close()
-    second = owner_intake.submit_ticket_to_line("USR-62", demands_store=demands, store=store)
-
-    assert second.attempt == 2
-    assert owner_intake.previous_attempt_run_ids(store, store.get_run_payload(second.run_id)) == []
 
 
-def test_previous_attempt_run_ids_is_fail_safe(store) -> None:
-    assert owner_intake.previous_attempt_run_ids(store, None) == []
-    assert owner_intake.previous_attempt_run_ids(store, {"ticket_id": "USR-1"}) == []  # no attempt key
-    assert owner_intake.previous_attempt_run_ids(store, {"ticket_id": "USR-1", "attempt": "2"}) == []
-    assert owner_intake.previous_attempt_run_ids(object(), {"ticket_id": "USR-1", "attempt": 2}) == []
-
-    class Broken:
-        def find_intake_runs(self, channel, external_id):
-            raise RuntimeError("db down")
-
-        def get_run_payload(self, run_id):
-            return {}
-
-    assert owner_intake.previous_attempt_run_ids(Broken(), {"ticket_id": "USR-1", "attempt": 2}) == []
 
 
-def test_submit_ticket_with_allow_registered_projects(store, demands, tmp_path: Path) -> None:
-    from core.projects.models import ProjectCommands, ProjectDescriptor, ProjectKind
-    from core.projects.registry import ProjectRegistry
-
-    reg_file = tmp_path / "projects.json"
-    registry = ProjectRegistry(projects_file=reg_file)
-    registry.register_project(
-        ProjectDescriptor(
-            id="proj-ext",
-            name="External Project",
-            path=str(tmp_path / "ext"),
-            kind=ProjectKind.CLIENT_PORTFOLIO,
-            prefix="EXT",
-            commands=ProjectCommands(validate=["python -m pytest"]),
-        )
-    )
-
-    _ticket(demands, "EXT-01", project_id="proj-ext")
-
-    # Without allow_registered_projects: refused
-    refused = owner_intake.submit_ticket_to_line(
-        "EXT-01", demands_store=demands, store=store, allow_registered_projects=False, project_registry=registry
-    )
-    assert refused.ok is False and "nao esta habilitado" in refused.message
-
-    # With allow_registered_projects: accepted
-    accepted = owner_intake.submit_ticket_to_line(
-        "EXT-01", demands_store=demands, store=store, allow_registered_projects=True, project_registry=registry
-    )
-    assert accepted.ok is True
-    assert accepted.project_id == "proj-ext"
-    assert accepted.run_id is not None
-
-    # Unregistered project still refused even with allow_registered_projects=True
-    _ticket(demands, "UNREG-01", project_id="totally-unregistered")
-    unreg = owner_intake.submit_ticket_to_line(
-        "UNREG-01", demands_store=demands, store=store, allow_registered_projects=True, project_registry=registry
-    )
-    assert unreg.ok is False and "nao esta habilitado" in unreg.message
 

@@ -8,7 +8,7 @@ inclui contexto configurado, modelo reportado, latência, schema e entrega real;
 desconhecida ou no piso, revisão da mesma família, timeout e teto de gasto reprovam.
 
 Essas amostras não precisam mais ser montadas manualmente (USR-471 T1): toda chamada real de
-executor em `core/line/stage_build.py` (stage `development`) e `core/line/stage_review.py`
+executor em `run_ticket.py` (stage `development`) e `core/line/stage_review.py`
 (stage `review`) grava um `ExecutionSample` via `core.models.audit.record_execution_sample`
 em `state_root()/runs/model_audit/<ticket_id>.jsonl` (append-only, uma linha por chamada, sem
 prompt/token/credencial). `quota_remaining_percent` vem de `core.line.routing.quota_remaining_percent`,

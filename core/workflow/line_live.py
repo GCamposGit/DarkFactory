@@ -30,7 +30,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.demands.readiness import evaluate_readiness
-from core.line.bindings import LINE_STAGES
 from core.line.local_progress import (
     ABANDON_AFTER_SECONDS,
     LOCAL_RUN_MODE,
@@ -60,6 +59,18 @@ from core.workflow.job_board import (
 from core.common.time import utc_now as _utc_now
 
 logger = logging.getLogger(__name__)
+
+# Stage keys of the DAG as stored on `jobs.stage` (target_journey is merged into build_deploy).
+LINE_STAGES: tuple[str, ...] = (
+    "grill",
+    "planning",
+    "development",
+    "validation",
+    "independent_review",
+    "integration",
+    "build_deploy",
+    "retrospective",
+)
 
 RUN_LIMIT = 150
 RECENT_RUN_WINDOW = timedelta(days=7)

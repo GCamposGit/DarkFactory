@@ -346,7 +346,7 @@ def test_collect_containers_metrics_offline_fallback() -> None:
             credentials_override=("https://unreachable.invalid", "fake-token"),
         )
         # Must return registered catalog fallbacks without raising
-        assert res.total_containers >= 4
+        assert res.total_containers >= 3
         names = [item.name for item in res.items]
         assert "darkfac-cloud" in names
         assert "Darkhub" in names

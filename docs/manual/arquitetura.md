@@ -9,7 +9,7 @@ Layout atual:
 
 - Contratos: `contracts.py`, `control_contracts.py`.
 - Persistencia: `control_store.py` (`ControlStore` e o Protocol; `SQLiteControlStore` a implementacao).
-- Execucao: `runtime.py`, `handlers.py`, `successors.py`, `cycle.py`.
+- Execucao: `runtime.py` (usado pelo intake integrado de demandas). `handlers.py`, `successors.py` e `cycle.py` foram removidos com a esteira da nuvem.
 - Jobs: `job_board.py`, `execution_registry.py`.
 - Politica: `effective_policy.py`.
 - Apoio: `readiness.py`, `reconciliation.py`, `verification.py`, `manual_resolution.py`, `line_live.py`. `safe_export.py` e `cli.py` foram removidos em USR-377 S2. O snapshot da frota em `line_live.py` publica os hosts de `line_fleet.json` na ordem Notebook (prioridade 1), Grokbox (2) e Desktop (3).
@@ -107,10 +107,18 @@ Removidos em USR-377 (S2): `runtime.py` e `store.py` (runtime SQLite do experime
 
 Removidos no enxugamento de 30/11/2026, sem nenhum importador em produção: os handlers antigos
 `core/workflow/{integration_handler,planning_jobs,research_handler,catalog_jobs,supervisor,capacity_policy,policy_binding,qualified_routes}.py`
-(os estágios vivos ficam em `core/line/bindings.py`), `core/orchestrator/delivery_executor.py`,
+(a execucao vive em `run_ticket.py` e `core/line/ticket_engine.py`), `core/orchestrator/delivery_executor.py`,
 `core/benchmarks/qualification.py`, `core/learning/research_dispatch.py`, `core/archetypes/scaffolder.py`,
 `core/portfolio/router_optimizer.py`, `core/demands/backfill.py`, `core/roadmap/cli.py` e os CLIs do ensaio
 HF-15 (`core/acceptance/cli.py`, `core/harness/hf15_acceptance.py`, com o `docs/OPERACAO_FABRICA_ONDA1.md`).
+
+Removidos junto com a aposentadoria da esteira da nuvem (enxugamento fatia C, 30/11/2026): a camada de handlers de
+estagio (`core/line/bindings.py`, `stage_integration.py`, `retrospective.py`, `core/workflow/{successors,handlers,cycle}.py`),
+as classes `DevelopmentStage`, `ValidationStage` e o grill de dois turnos (`run_grill`) em `stage_build.py`/`stage_grill.py`,
+`core/line/{base_sync,base_probe}.py`, `submit_ticket_to_line`/`cancel_line_run` (e o `/cancelar` do Telegram, os endpoints de
+cancelamento do Hub e o botao do modal de intervencao), `BacklogFeeder.feed_next`/`reconcile_and_feed` e
+`workspace.sweep_stale_workspaces`. Permanecem `control_store`/`control_postgres` (fila, reservas, leitura do Hub),
+`runtime.py` (intake integrado de demandas) e `autonomous_intake.py` (CLI `demands create --mode autonomous`).
 
 Regra para novos módulos: todo módulo em `core/orchestrator` precisa ter um chamador fora de
 `tests/`; uma varredura de código morto semanal abre ticket de limpeza quando isso deixa de valer.

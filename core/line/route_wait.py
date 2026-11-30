@@ -11,7 +11,7 @@ Every agent stage (`development`, `independent_review`, `grill`, `planning`) now
 
 * `retry("no_route_available not_before=<iso>")` while the run is still inside its wall-clock budget
   (`run_caps.wall_clock_hours`, measured from the run's `created_at` in the control store -- the
-  same clock `core.workflow.successors` applies to every `not_before` retry); `<iso>` comes from
+  same clock the cloud scheduler applied to every `not_before` retry); `<iso>` comes from
   `routing.earliest_route_available_at` (earliest cooldown end / known quota reset, else +60 min);
   the cause code stays within the 64 characters persisted for it;
 * `waiting_human(no_route_available)` plus a `HumanRequest(kind="infra")` (upgrade / billing guide)

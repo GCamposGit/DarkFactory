@@ -25,22 +25,6 @@ logger = logging.getLogger("darkhub.service")
 
 
 class LineDemandsMixin:
-    def cancel_line_run(self, target: str, user_id: int = 0, reason: str = "owner_cancelled") -> Any:
-        """Cancel an in-flight production line run by ticket_id or run_id (USR-123)."""
-        from core.line.owner_intake import CancelResult, cancel_line_run
-
-        try:
-            store = self._line_control_store()
-        except Exception as exc:
-            return CancelResult(ok=False, target=target, message=f"Store da linha indisponivel: {exc}")
-        return cancel_line_run(
-            target,
-            demands_store=self.demands_store,
-            store=store,
-            user_id=user_id,
-            reason=reason,
-        )
-
     def run_tests(self, instruction: TestExecutionInstruction) -> DistilledTestReport:
         """Execute test suite via headless test subagent engine and return distilled report."""
         return self._dispatch_test_run(self.test_subagent_engine, instruction)

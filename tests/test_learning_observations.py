@@ -8,15 +8,11 @@ from pathlib import Path
 import pytest
 
 from core.learning.observations import (
-    consolidate_by_cause,
     load_observations,
-    record_intervention_outcome,
     record_observation,
 )
 from core.learning.models import PreferenceCategory
 from core.learning.tracker import ContinuousLearningTracker
-from core.line.retrospective import RetrospectiveLesson, record_lessons_in_learning_tracker
-from core.learning.models import MistakeCategory
 
 
 def test_interaction_is_sanitized_project_scoped_and_recovered_after_restart(tmp_path: Path) -> None:
@@ -69,53 +65,6 @@ def test_replay_is_idempotent_and_concurrent_processes_keep_all_observations(tmp
     assert {item["identity"] for item in records} == {f"writer-{index}" for index in range(12)}
 
 
-def test_other_harness_failure_is_linked_and_cause_consolidates_with_independent_measurement(
-    tmp_path: Path,
-) -> None:
-    root = tmp_path / ".factory"
-    tracker = ContinuousLearningTracker(ledger_file=root / "learning" / "learning_ledger.json")
-    lessons = [
-        RetrospectiveLesson(
-            rule="validar dependências antes da execução",
-            category=MistakeCategory.TEST_REGRESSION,
-            cause_code="Validate-Exhausted",
-            stage="validation",
-            run_id="run-1",
-        ),
-        RetrospectiveLesson(
-            rule="validar dependências antes da execução",
-            category=MistakeCategory.TEST_REGRESSION,
-            cause_code="validate exhausted",
-            stage="validation",
-            run_id="run-2",
-        ),
-    ]
-    record_lessons_in_learning_tracker(
-        lessons, "run-1", tracker=tracker, project_id="product-a", ticket_id="USR-9",
-        evidence=["evidence://validation/report"],
-    )
-
-    records = load_observations("product-a", root=root)
-    assert all(item["ticket_id"] == "USR-9" for item in records)
-    assert all(item["stage"] == "validation" for item in records)
-    assert records[0]["evidence"] == ["evidence://validation/report"]
-    candidates = consolidate_by_cause(records)
-    assert len(candidates) == 1
-    assert candidates[0]["occurrence_count"] == 2
-
-    outcome = record_intervention_outcome(
-        project_id="product-a",
-        adjustment_id=candidates[0]["candidate_id"],
-        independent_case_id="case-independent-1",
-        interventions_before=3,
-        interventions_after=1,
-        root=root,
-    )
-    assert outcome["metrics"] == {
-        "independent_case_id": "case-independent-1",
-        "interventions_before": 3,
-        "interventions_after": 1,
-    }
 
 
 def test_record_turn_cli_leaves_checkout_clean_and_turn_is_primed(tmp_path: Path, monkeypatch, capsys) -> None:

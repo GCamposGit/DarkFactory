@@ -1,7 +1,7 @@
 """CI gate helpers shared by the autonomous merge paths (USR-85).
 
 The factory merges its own PRs (``core.git.autonomy`` for the inner cycle,
-``core.line.stage_integration`` for the production line). Before USR-85 only
+``run_ticket.py`` for the fleet). Before USR-85 only
 the line looked at CI: the inner cycle ran ``gh pr merge`` blindly, so dozens of
 PRs landed while ``DarkFac CI`` was red on ``main`` and nobody was told.
 
@@ -370,9 +370,8 @@ def classify_base_red(
 # the agent makes can fix it, so iterating the development stage would only burn agent calls. The
 # production line therefore returns `retry` with ``base_red not_before=<iso>`` (an hourly wait, the
 # same ``not_before`` convention as ``ci_pending``) up to BASE_RED_MAX_RETRIES times, and escalates
-# to `waiting_human(kind=infra)` afterwards. The wait owns its cap (counted by the integration
-# stage), so ``core.workflow.successors`` exempts it from the run wall-clock bound that rules
-# ``ci_pending``: six hourly waits would otherwise be cut short by the 6 h run budget.
+# to `waiting_human(kind=infra)` afterwards. The wait owns its cap and is exempt from the run
+# wall-clock bound that rules ``ci_pending``: six hourly waits would otherwise be cut short by the 6 h run budget.
 
 BASE_RED_CAUSE = "base_red"
 BASE_RED_RETRY_MINUTES = 60

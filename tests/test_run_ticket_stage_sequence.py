@@ -1,7 +1,7 @@
 """run_ticket executes the canonical stage sequence (USR-375 S4).
 
-One end-to-end contract over the three entry points (run_ticket CLI, the fleet dispatcher's launch
-command, the line's bindings): a ticket whose plan, review verdict or deploy report is missing is not
+One end-to-end contract over the two entry points (run_ticket CLI, the fleet dispatcher's launch
+command): a ticket whose plan, review verdict or deploy report is missing is not
 delivered, and without plan or verdict it never reaches the merge. A small fix goes through without
 the grill but still with a plan artifact.
 """
@@ -21,7 +21,7 @@ import run_ticket
 from core.demands.models import UserTicket
 from core.git.autonomy import DeliveryReport, GitAutonomyManager, TicketCompletionReport
 from core.git.ticket_workspace import TicketWorkspace
-from core.line import bindings, fleet_dispatcher, routing, stage_integration, stage_planning, stage_review
+from core.line import fleet_dispatcher, routing, stage_planning, stage_review
 from core.line import workspace as line_workspace
 from core.line.agent_cli import AgentResult
 from core.line.routing import _HARNESS_TO_PROVIDER
@@ -156,37 +156,8 @@ def _via_fleet(line: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, tmp_path:
     return run_ticket.main([*cmd[2:], "--harness", "codex", "--skip-validation"])
 
 
-def _via_line(line: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> int:
-    """The line's integration adapter refuses to merge without the plan and the verdict artifacts."""
-    ws = line_workspace.RunWorkspace(
-        project_id="darkfac", run_id="run-990", branch="df/run-990", path=tmp_path / "run", base_sha="0" * 40
-    )
-    line_workspace.write_context(ws, "DEMAND.md", "demanda\n")
-    if line.missing != "plan":
-        line_workspace.write_context(ws, "SPEC.md", "# SPEC\n")
-        line_workspace.write_context(ws, "tickets.json", json.dumps([{"id": "T1", "title": "Sub um"}]))
-    if line.missing != "verdict":
-        line_workspace.write_context(ws, VERDICT_FILE, ReviewVerdict(verdict="approve").model_dump_json())
-    monkeypatch.setattr(line_workspace, "checkout", lambda project, run_id: ws)
-
-    class _Integration:
-        def __init__(self, project: Any, **_kw: Any) -> None:
-            pass
-
-        def handle(self, context: Any) -> StageResult:
-            line.merged("run-990")
-            return StageResult(outcome="success", output_refs=["pr", "sha"])
-
-    monkeypatch.setattr(stage_integration, "IntegrationStageHandler", _Integration)
-    adapter = bindings.IntegrationStageAdapter(project_resolver=MagicMock())
-    monkeypatch.setattr(bindings, "_resolve_project", lambda context, resolver: SimpleNamespace(id="darkfac"))
-    context = SimpleNamespace(claim=SimpleNamespace(job_key=SimpleNamespace(run_id="run-990")))
-    return 0 if adapter.handle(context).outcome == "success" else 1
-
-
 _CASES = [
-    *((entry, missing) for entry in ("cli", "fleet", "line") for missing in _MISSING
-      if (entry, missing) != ("line", "deploy_report")),  # the line deploys after integration (build_deploy)
+    *((entry, missing) for entry in ("cli", "fleet") for missing in _MISSING),
     ("cli", "nothing_small_fix"),
     ("cli", "plan_route"),
     ("fleet", "review_route"),
@@ -205,13 +176,9 @@ def test_the_ticket_reaches_merge_only_with_every_stage_artifact(
     if missing.endswith("_route"):
         _assert_waits_for_a_route_and_requeues(entry, line, monkeypatch, tmp_path, capsys)
         return
-    captured = None
-    if entry == "line":
-        code = _via_line(line, monkeypatch, tmp_path)
-    else:
-        code = (_via_cli if entry == "cli" else _via_fleet)(line, monkeypatch, tmp_path)
-        captured = capsys.readouterr()
-        assert "[SUCESSO]" not in captured.out, captured.err
+    code = (_via_cli if entry == "cli" else _via_fleet)(line, monkeypatch, tmp_path)
+    captured = capsys.readouterr()
+    assert "[SUCESSO]" not in captured.out, captured.err
 
     assert code != 0
     if missing == "deploy_report":

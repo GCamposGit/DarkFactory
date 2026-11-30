@@ -52,7 +52,8 @@ botão do Telegram, ver `docs/manual/fila.md`), não cria `OwnerAction`. Por iss
 
 ## O coletor (`collect_v0_proof_evidence`)
 
-Reaproveita as stores que a linha já escreve, sem criar uma fonte de verdade paralela:
+Reaproveita as stores que a linha já escreve (o intake para o job board da nuvem foi removido; `owner_intake` guarda só
+`submit_owner_demand` e a leitura do control store), sem criar uma fonte de verdade paralela:
 
 - **Canal**: toda entrada de demanda do owner grava
   (`owner_intake.submit_owner_demand`, o intake autônomo `AutonomousIntakeService` para os canais

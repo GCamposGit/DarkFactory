@@ -196,6 +196,8 @@ python -m core.line.stale_active --dry-run
 
 Toda demanda do owner (Telegram `/demand`, DarkHub, chat) entra por UMA funcao:
 `core.line.owner_intake.submit_owner_demand(texto, source=..., demands_service=...)`.
+Nao ha mais entrada para o job board da nuvem (`submit_ticket_to_line`) nem cancelamento de run da nuvem
+(`/cancelar`, endpoints `.../line/cancel`): a fila canonica e consumida so pela frota.
 
 1. Cria o ticket no armazenamento duravel (`DemandsStore`, `demands.json` no diretorio de estado
    compartilhado), nunca em arquivo efemero de container.
