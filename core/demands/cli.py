@@ -19,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from core.demands.models import DemandInput, UserTicket
+from core.demands.models import DemandInput
 from core.demands.service import build_default_demands_service
 from core.paths import state_root
 from core.roadmap.models import DeliveryStatus, PlanningHorizon, RoadmapItemType
@@ -85,18 +85,6 @@ def _build_parser() -> argparse.ArgumentParser:
     complete_p.add_argument("--sha", required=True, help="Delivery commit sha, ancestor of origin/main")
     complete_p.add_argument("--evidence", required=True, help="Short evidence text")
     complete_p.add_argument("--project", default="darkfac", help="Project identifier")
-
-    # plan command (HF-08)
-    plan_p = subparsers.add_parser("plan", help="Resolve dependencies (G2), generate manifest and WorkflowHandoff")
-    plan_p.add_argument("ticket_id", help="Ticket ID (e.g. USR-01)")
-    plan_p.add_argument("--json", action="store_true", help="Output raw JSON")
-
-    # bootstrap command (HF-08)
-    boot_p = subparsers.add_parser("bootstrap", help="Bootstrap a greenfield or brownfield project with Skill 07")
-    boot_p.add_argument("name", help="Project name")
-    boot_p.add_argument("path", help="Target directory")
-    boot_p.add_argument("--kind", choices=["greenfield", "brownfield"], default="greenfield", help="Bootstrap mode")
-    boot_p.add_argument("--json", action="store_true", help="Output raw JSON")
 
     return parser
 
@@ -205,66 +193,6 @@ def main() -> int:
         return 0
 
     elif args.command == "create":
-        if args.mode == "autonomous":
-            import hashlib
-            from datetime import UTC, datetime
-            from core.workflow.control_contracts import (
-                IdempotencyConflict,
-                IntakeCommand,
-                StoreUnavailableError,
-            )
-            from core.workflow.control_store import SQLiteControlStore
-            from core.demands.autonomous_intake import AutonomousIntakeService
-
-            ext_id = args.external_id or f"cli-{args.project}-{hashlib.sha256(args.title.encode('utf-8')).hexdigest()[:12]}"
-            db_path = Path(args.store_path) if args.store_path else state_root() / "control.db"
-
-            try:
-                db_path.parent.mkdir(parents=True, exist_ok=True)
-                store = SQLiteControlStore(db_path=db_path)
-                auto_service = AutonomousIntakeService(store=store, demands_store=service.store)
-
-                cmd = IntakeCommand(
-                    channel="cli",
-                    external_id=ext_id,
-                    project_id=args.project,
-                    payload={
-                        "title": args.title,
-                        "problem": args.problem,
-                        "journey": args.journey,
-                        "non_goals": args.non_goals,
-                        "criteria": args.criteria,
-                        "priority": args.priority,
-                    },
-                    mode="autonomous",
-                    policy_ref="policy-v1",
-                )
-                receipt = auto_service.accept(cmd, datetime.now(UTC))
-
-                if args.json:
-                    ticket = service.store.get_ticket(receipt.demand_id)
-                    ticket_dict = ticket.model_dump(mode="json") if ticket else {"id": receipt.demand_id, "title": args.title}
-                    out_dict = {
-                        **receipt.model_dump(mode="json"),
-                        "receipt": receipt.model_dump(mode="json"),
-                        "ticket": ticket_dict,
-                        "ready_for_spec": True,
-                        "status": "accepted",
-                        "pending_questions": [],
-                    }
-                    print(json.dumps(out_dict, indent=2))
-                else:
-                    print(f"[OK] Ticket {receipt.demand_id} criado de forma autônoma no ControlStore!")
-                    print(f"Run ID: {receipt.run_id} | Initial Job: {receipt.initial_job_id}")
-                    print(f"External ID: {ext_id} | Modo: {receipt.mode}")
-                return 0
-            except IdempotencyConflict as err:
-                print(f"[CONFLITO] Conflito de idempotência na demanda '{ext_id}': {err}", file=sys.stderr)
-                return 1
-            except Exception as exc:
-                print(f"[ERRO] Falha na persistência transacional da demanda: {exc}", file=sys.stderr)
-                return 1
-
         inp = DemandInput(
             project_id=args.project,
             priority=args.priority,
@@ -390,39 +318,6 @@ def main() -> int:
             print(f"\nNon-goals atuais:")
             for ng in result.refined_ticket.non_goals:
                 print(f"  - {ng}")
-        return 0
-
-    elif args.command == "plan":
-        ticket = service.get_ticket(args.ticket_id)
-        if not ticket:
-            print(f"[ERRO] Ticket {args.ticket_id} não encontrado", file=sys.stderr)
-            return 1
-        from core.demands.contracts_adapter import build_grill_record
-        grill_rec = build_grill_record(ticket, ready_for_spec=True)
-        res = service.plan_and_resolve_dependencies(args.ticket_id, grill_rec)
-        if args.json:
-            print(res["handoff"].model_dump_json(indent=2))
-        else:
-            print(f"[OK] Handoff compilado para {args.ticket_id}!")
-            print(f"Gate de Prontidão: {res['readiness_report'].state.value}")
-            print(f"Manifesto de Ambiente: {res['environment_manifest'].environment_ref}")
-            print(f"Critérios de validação: {len(res['handoff'].validate_commands)} comando(s)")
-        return 0
-
-    elif args.command == "bootstrap":
-        res = service.bootstrap_project(args.name, args.path, kind=args.kind)
-        if args.json:
-            print(json.dumps({
-                "project": res["project_name"],
-                "target_dir": str(res["target_dir"]),
-                "environment_ref": res["environment_manifest"].environment_ref,
-                "lock_path": str(res["lock_path"]),
-            }, indent=2))
-        else:
-            print(f"[OK] Projeto '{res['project_name']}' inicializado ({args.kind})!")
-            print(f"Diretório: {res['target_dir']}")
-            print(f"Manifesto de Ambiente: {res['environment_manifest'].environment_ref}")
-            print(f"Lock de proveniência: {res['lock_path']}")
         return 0
 
     return 0

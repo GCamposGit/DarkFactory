@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from core.line import recovery_context, workspace
-from core.line.workspace import WorkspaceError
 from core.projects.models import ProjectDescriptor
+from tests.line.conftest import pin_context
 
 
 def _git(args: list[str], cwd: Path) -> str:
@@ -48,8 +48,7 @@ def test_context_ref_survives_branch_deletion_and_new_worker(tmp_path: Path, mon
     project = _project(tmp_path)
     monkeypatch.setenv("DARKFAC_WORKSPACES", str(tmp_path / "worker-a"))
     ws = _planned_workspace(project, "run-134")
-    pinned_sha = recovery_context.preserve_context(ws)
-    assert recovery_context.preserve_context(ws) == pinned_sha  # idempotent replay
+    pin_context(ws)
     _git(["push", "origin", "--delete", ws.branch], ws.path)
 
     # A new worker has only the remote default branch and the recovery ref.
@@ -63,25 +62,3 @@ def test_context_ref_survives_branch_deletion_and_new_worker(tmp_path: Path, mon
     assert not (directory / "progress.json").exists()
     main_tree = _git(["ls-tree", "-r", "--name-only", "origin/main"], resumed.path)
     assert ".darkfac/runs/" not in main_tree
-
-
-def test_archive_push_failure_leaves_context_in_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    project = _project(tmp_path)
-    monkeypatch.setenv("DARKFAC_WORKSPACES", str(tmp_path / "worker"))
-    ws = _planned_workspace(project, "run-push-fails")
-    real_run_git = recovery_context.workspace._run_git
-
-    def reject_context_push(args: list[str], **kwargs):
-        if args and args[0] == "push" and any("refs/heads/darkfac-context/" in arg for arg in args):
-            raise WorkspaceError("simulated push rejection")
-        return real_run_git(args, **kwargs)
-
-    monkeypatch.setattr(recovery_context.workspace, "_run_git", reject_context_push)
-    with pytest.raises(WorkspaceError, match="simulated push rejection"):
-        recovery_context.preserve_context(ws)
-    assert (workspace.context_dir(ws) / "tickets.json").is_file()
-    assert (workspace.context_dir(ws) / "SPEC.md").is_file()
-
-
-
-

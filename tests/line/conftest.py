@@ -198,3 +198,18 @@ def _codex_headless_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
     """USR-336 blocks headless Codex on Windows by default; line tests assume it is routable."""
     monkeypatch.setenv("DARKFAC_CODEX_HEADLESS_ALLOWED", "1")
 
+
+def pin_context(ws):
+    """Test helper: pin the run's pre-strip commit under the recovery ref (what restore_context reads)."""
+    from core.git.safe_show import safe_show
+    from core.line import recovery_context, workspace
+
+    ref = recovery_context.context_ref(ws.run_id)
+    sha = workspace._rev_parse(ws.path, "HEAD")
+    assert safe_show(sha, f".darkfac/runs/{ws.run_id}/tickets.json", cwd=ws.path).returncode == 0
+    workspace._run_git(
+        ["push", "--force", "origin", f"{sha}:{ref}"],
+        cwd=ws.path,
+        repo_url=workspace._remote_url(ws.path),
+    )
+    return sha

@@ -5,8 +5,7 @@ It is absent from the merged product tree and can be fetched by another worker
 after the run branch has been deleted. Only the planning inputs needed for a
 new development attempt are restored; progress from the failed candidate is not.
 
-The refs are removed 14 days after the run reaches a terminal state; the retention
-retention policy no longer lives in the repo (the VPS worker sweep was retired).
+Only the restore side lives here: the code that pinned the ref belonged to the retired cloud line.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ import re
 
 from core.git.safe_show import safe_show
 from core.line import workspace
-from core.line.workspace import RunWorkspace, WorkspaceError
+from core.line.workspace import RunWorkspace
 
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _REQUIRED_FILES = ("tickets.json",)
@@ -40,28 +39,6 @@ def _remote_sha(ws: RunWorkspace, ref: str) -> str | None:
         if name == ref:
             return sha
     return None
-
-
-def preserve_context(ws: RunWorkspace) -> str | None:
-    """Pin the current pre-strip commit remotely when a tickets list exists."""
-    directory = workspace.context_dir(ws)
-    if not (directory / "tickets.json").is_file():
-        return None
-    ref = context_ref(ws.run_id)
-    sha = workspace._rev_parse(ws.path, "HEAD")
-    prefix = f".darkfac/runs/{ws.run_id}/"
-    for name in _REQUIRED_FILES:
-        if safe_show(sha, prefix + name, cwd=ws.path).returncode != 0:
-            raise WorkspaceError(f"Run {ws.run_id} has uncommitted {name} before integration")
-    previous = _remote_sha(ws, ref)
-    if previous == sha:
-        return sha
-    workspace._run_git(
-        ["push", f"--force-with-lease={ref}:{previous or ''}", "origin", f"{sha}:{ref}"],
-        cwd=ws.path,
-        repo_url=workspace._remote_url(ws.path),
-    )
-    return sha
 
 
 def restore_context(ws: RunWorkspace) -> bool:

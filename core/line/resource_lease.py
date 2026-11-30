@@ -20,7 +20,7 @@ import threading
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Generator, Optional
+from typing import Any, Generator
 
 from pydantic import BaseModel, Field
 
@@ -69,16 +69,6 @@ class LeaseLostError(Exception):
         )
 
 
-def integration_resource_id(project: ProjectDescriptor, branch: str | None = None) -> str:
-    """Generate the canonical resource ID for git branch integration."""
-    target_branch = branch or project.default_branch or "main"
-    if project.repo_url:
-        from core.projects.registry import normalize_repo_url
-
-        repo_key = normalize_repo_url(project.repo_url).lower().rstrip("/")
-    else:
-        repo_key = project.id.lower()
-    return f"repo:{repo_key}:{target_branch}"
 
 
 def deploy_resource_id(project: ProjectDescriptor) -> str:

@@ -218,25 +218,6 @@ class HybridPersistenceAdapter:
         """Check whether remote PostgreSQL synchronization is available."""
         return bool(self.raw_url and self._psycopg)
 
-    def init_remote_schema(self) -> bool:
-        """Initialize PostgreSQL schema in Dokploy multi-tenant database if connected."""
-        if not self.is_remote_configured():
-            return False
-
-        try:
-            with self._psycopg.connect(self.raw_url, connect_timeout=5) as conn:
-                with conn.cursor() as cur:
-                    cur.execute(POSTGRES_SCHEMA_DDL)
-                conn.commit()
-            return True
-        except Exception as exc:
-            sanitized = sanitize_database_url(self.raw_url)
-            logger.warning(
-                "Failed to initialize remote PostgreSQL schema on %s: %s",
-                sanitized,
-                exc,
-            )
-            return False
 
     def put(
         self,

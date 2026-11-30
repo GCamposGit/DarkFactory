@@ -189,46 +189,6 @@ def load_observations(project_id: str, *, root: Path | None = None) -> list[dict
     return observations
 
 
-def consolidate_by_cause(observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return one adjustment candidate per canonical failure cause."""
-    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for item in observations:
-        if item.get("kind") not in {"harness_failure", "failure"}:
-            continue
-        project = str(item.get("project_id", ""))
-        cause = canonical_cause(str(item.get("cause", "")))
-        grouped.setdefault((project, cause), []).append(item)
-    return [
-        {
-            "project_id": project,
-            "cause": cause,
-            "candidate_id": hashlib.sha256(f"{project}:{cause}".encode("utf-8")).hexdigest()[:20],
-            "occurrence_count": len(items),
-            "identities": [item["identity"] for item in items],
-        }
-        for (project, cause), items in sorted(grouped.items())
-    ]
 
 
-def record_intervention_outcome(
-    *, project_id: str, adjustment_id: str, independent_case_id: str,
-    interventions_before: int, interventions_after: int, root: Path | None = None,
-) -> dict[str, Any]:
-    """Record measured before/after intervention counts for an independent case."""
-    if interventions_before < 0 or interventions_after < 0:
-        raise ValueError("intervention counts cannot be negative")
-    return record_observation(
-        project_id=project_id,
-        identity=f"intervention:{adjustment_id}:{independent_case_id}",
-        kind="intervention_outcome",
-        summary="Measured interventions on an independent case",
-        intention="verify that the adjustment reduces required operator interventions",
-        cause=adjustment_id,
-        root=root,
-        metrics={
-            "independent_case_id": sanitize_text(independent_case_id),
-            "interventions_before": interventions_before,
-            "interventions_after": interventions_after,
-        },
-    )
 

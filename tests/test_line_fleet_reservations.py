@@ -27,19 +27,15 @@ from __future__ import annotations
 import concurrent.futures
 import os
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
 
 import pytest
 
 from core.orchestrator.adapters.control_postgres import PostgresControlStore
 from core.workflow.control_contracts import (
-    ExternalOperation,
     FleetCapacityExceededError,
     FleetReservation,
     HostBusyError,
-    IntakeCommand,
     RuntimeOwner,
-    StageResult,
     StaleLeaseError,
     TicketAlreadyActiveError,
 )
@@ -166,87 +162,8 @@ def test_fleet_capacity_ceiling(store: ControlStore):
 # ------------------------------------------------------------------------------
 
 
-def test_stage_claim_subordination_and_host_affinity(store: ControlStore):
-    # Accept intake for a ticket
-    cmd = IntakeCommand(
-        project_id="darkfac",
-        channel="cli",
-        external_id=f"ext-{uuid4().hex[:8]}",
-        payload={
-            "title": "Subordinated Stage Test",
-            "problem": "Verify claim subordination",
-            "journey": ["step 1"],
-            "non_goals": ["none"],
-            "criteria": ["criterion 1"],
-        },
-        mode="autonomous",
-        policy_ref="default",
-    )
-    receipt = store.accept(cmd, now=NOW)
-    assert receipt.run_id is not None
-
-    # Reserve cycle on desktop
-    res = store.reserve_cycle(
-        project_id="darkfac",
-        ticket_id="darkfac",
-        run_id=receipt.run_id,
-        host_id="desktop",
-        now=NOW,
-    )
-
-    # Worker on grokbox attempts to claim: blocked by host affinity
-    claim_wrong_host = store.claim(
-        worker="grokbox-worker",
-        capabilities=["harness:codex", "grill_engine"],
-        now=NOW,
-    )
-    assert claim_wrong_host is None
-
-    # Worker on desktop attempts to claim: succeeds and inherits cycle reservation_id
-    claim_desktop = store.claim(
-        worker="desktop-worker",
-        capabilities=["harness:codex", "grill_engine"],
-        now=NOW,
-    )
-    assert claim_desktop is not None
-    assert claim_desktop.reservation_id == res.reservation_id
-    assert claim_desktop.owner == "desktop-worker"
 
 
-def test_stage_claim_blocked_on_expired_reservation(store: ControlStore):
-    cmd = IntakeCommand(
-        project_id="darkfac",
-        channel="cli",
-        external_id=f"ext-{uuid4().hex[:8]}",
-        payload={
-            "title": "Expired Cycle Claim Test",
-            "problem": "Verify claim blocked when reservation expired",
-            "journey": ["step 1"],
-            "non_goals": ["none"],
-            "criteria": ["criterion 1"],
-        },
-        mode="autonomous",
-        policy_ref="default",
-    )
-    receipt = store.accept(cmd, now=NOW)
-
-    # Reserve cycle with short lease
-    store.reserve_cycle(
-        project_id="darkfac",
-        ticket_id="darkfac",
-        run_id=receipt.run_id,
-        host_id="desktop",
-        now=NOW,
-        lease_duration_sec=10,
-    )
-
-    # Advance time past lease expiration
-    claim = store.claim(
-        worker="desktop-worker",
-        capabilities=["harness:codex", "grill_engine"],
-        now=NOW + timedelta(seconds=20),
-    )
-    assert claim is None
 
 
 def test_reserve_cycle_keeps_requested_run_id_after_expiration_sweep(store: ControlStore):
@@ -327,52 +244,6 @@ def test_heartbeat_rejects_fencing_mismatch_or_expired(store: ControlStore):
     assert "expired" in str(exc_exp.value)
 
 
-def test_fencing_prevents_old_owner_from_finishing_job(store: ControlStore):
-    cmd = IntakeCommand(
-        project_id="darkfac",
-        channel="cli",
-        external_id=f"ext-{uuid4().hex[:8]}",
-        payload={
-            "title": "Fencing Finish Test",
-            "problem": "Verify old owner cannot finish",
-            "journey": ["step 1"],
-            "non_goals": ["none"],
-            "criteria": ["criterion 1"],
-        },
-        mode="autonomous",
-        policy_ref="default",
-    )
-    receipt = store.accept(cmd, now=NOW)
-    res = store.reserve_cycle(
-        project_id="darkfac",
-        ticket_id="darkfac",
-        run_id=receipt.run_id,
-        host_id="notebook",
-        now=NOW,
-        lease_duration_sec=10,
-    )
-    claim = store.claim(
-        worker="notebook-worker",
-        capabilities=["harness:codex", "grill_engine"],
-        now=NOW,
-    )
-    assert claim is not None
-
-    # Advance time and expire the cycle reservation
-    # (USR-306: the claim renews the reservation by the store lease of 30 s, so expire it beyond that.)
-    claim = store.heartbeat(claim, NOW + timedelta(seconds=25))  # job lease alive; reservation not renewed
-    expired_reservations = store.reconcile_fleet_reservations(now=NOW + timedelta(seconds=40))
-    assert any(r.reservation_id == res.reservation_id for r in expired_reservations)
-
-    # Old owner attempts to finish after reservation expired -> rejected!
-    stage_res = StageResult(
-        outcome="success",
-        output_refs=["ref-1"],
-        evidence_refs=["ev-1"],
-    )
-    with pytest.raises(StaleLeaseError) as exc_finish:
-        store.finish(claim, stage_res, now=NOW + timedelta(seconds=41))
-    assert "no longer active" in str(exc_finish.value)
 
 
 def test_drain_host_marks_status_and_metadata(store: ControlStore):
@@ -439,41 +310,6 @@ def test_release_reservation_once(store: ControlStore):
 # ------------------------------------------------------------------------------
 
 
-def test_reconcile_unknown_operations(store: ControlStore):
-    cmd = IntakeCommand(
-        project_id="darkfac",
-        channel="cli",
-        external_id=f"ext-{uuid4().hex[:8]}",
-        payload={
-            "title": "Unknown Ops Test",
-            "problem": "Verify unknown operations",
-            "journey": ["step 1"],
-            "non_goals": ["none"],
-            "criteria": ["criterion 1"],
-        },
-        mode="autonomous",
-        policy_ref="default",
-    )
-    receipt = store.accept(cmd, now=NOW)
-    claim = store.claim(
-        worker="worker-1",
-        capabilities=["harness:codex", "grill_engine"],
-        now=NOW,
-    )
-    assert claim is not None
-
-    op = ExternalOperation(
-        operation_key="op-unknown-123",
-        request_digest="dig-1",
-        provider="github",
-        status="unknown",
-        observed_at=NOW.isoformat(),
-    )
-    store.record_operation(op, claim)
-
-    unknown_list = store.reconcile_unknown_operations(now=NOW)
-    assert len(unknown_list) == 1
-    assert unknown_list[0].operation_key == "op-unknown-123"
 
 
 # ------------------------------------------------------------------------------

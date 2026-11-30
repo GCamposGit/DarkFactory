@@ -13,8 +13,8 @@ Persistence: the request is written to
 common line contract in `docs/handoffs/production-line/INDEX.md` -- state
 lives on the branch, never in process memory) via `core.line.workspace`,
 and also mirrored into a `ManualDependency` (`core.workflow.contracts`) for
-compatibility with the pre-existing HF-08-05 `core.workflow.manual_resolution`
-probe/resume machinery. `core.workflow.control_store.ControlStore.jobs`
+compatibility with the pre-existing HF-08-05
+probe/resume machinery (since removed). `core.workflow.control_store.ControlStore.jobs`
 has no dedicated table for `ManualDependency`/`ManualStep` records (that
 model predates the line and is keyed by `WorkflowState`, whose values do
 not correspond 1:1 to line stage names), so the ManualDependency object is
