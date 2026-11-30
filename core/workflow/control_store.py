@@ -2022,7 +2022,7 @@ class SQLiteControlStore:
     def max_iteration(self, run_id: str, ticket_id: str, plan_version: str, stage: str) -> int:
         """Highest `iteration` already recorded for `(run_id, ticket_id, plan_version, stage)`, or -1.
 
-        Used by `core.workflow.successors.materialize_result` to resolve a
+        Used to resolve a
         cross-stage retry's (`retry:<stage>`, HF-27-08 D-b) target iteration
         without duck-typing store internals.
         """

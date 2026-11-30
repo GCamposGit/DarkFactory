@@ -310,47 +310,6 @@ class PortfolioReconciliationReport(BaseModel):
     resolved_dependency_ids: list[str] = Field(default_factory=list)
 
 
-def reconcile_portfolio_state(
-    store: Any,
-    now: datetime | None = None,
-    *,
-    cursor: str | None = None,
-    limit: int = 100,
-    manual_probes: Sequence[tuple[Any, ManualDependency]] | None = None,
-) -> PortfolioReconciliationReport:
-    """Execute a portfolio-wide reconciliation sweep of expired leases, state repairs, and manual probes."""
-    effective_now = now or datetime.now(UTC)
-    start_time = datetime.now(UTC)
-
-    page = store.reconcile(effective_now, cursor=cursor, limit=limit)
-
-    # Process pending manual probes during state reconciliation
-    resolved_count = 0
-    resolved_ids: list[str] = []
-    if manual_probes:
-        from core.workflow.manual_resolution import execute_manual_probe
-
-        for job, dep in manual_probes:
-            res_dep, res_job = execute_manual_probe(job, dep, store=store)
-            if res_dep.status is ManualDependencyStatus.RESOLVED:
-                resolved_count += 1
-                resolved_ids.append(res_dep.dependency_id)
-
-    duration_ms = (datetime.now(UTC) - start_time).total_seconds() * 1000.0
-
-    return PortfolioReconciliationReport(
-        cycle_id=page.cycle_id,
-        reconciled_at=effective_now,
-        visited_projects=list(page.visited_projects),
-        repaired_keys_count=len(page.repaired_keys),
-        repaired_details=list(page.repaired_keys),
-        duration_ms=round(duration_ms, 2),
-        sla_met=duration_ms <= 60000.0,
-        resolved_dependencies_count=resolved_count,
-        resolved_dependency_ids=resolved_ids,
-    )
-
-
 def reconcile_manual_dependencies(
     dependencies: Sequence[ManualDependency],
     probe_jobs: Sequence[Any],

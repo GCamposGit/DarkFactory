@@ -21,18 +21,15 @@ from typing import Any
 
 import pytest
 
-from core.line import bindings, stage_grill, stage_planning
+from core.line import stage_grill
 from core.line import workspace as ws_mod
 from core.line.agent_cli import AgentResult
-from core.line.stage_grill import run_grill
 from core.line.stage_planning import (
     GRILL_ARTIFACTS_MISSING,
     MAX_GRILL_RESCHEDULES,
     run_planning,
 )
 from core.projects.models import ProjectDescriptor
-from core.workflow import successors
-from core.workflow.control_contracts import Claim, JobKey, StageContext
 from tests.line.conftest import copy_bare_origin
 
 _PLAN = {
@@ -103,8 +100,6 @@ def test_missing_grill_artifacts_reschedule_the_grill_once_instead_of_polling(pr
 
     assert result.outcome == "retry"
     assert result.cause_code == f"retry:grill\n{GRILL_ARTIFACTS_MISSING}"
-    # The scheduler routes it as a cross-stage bounce to the grill (not a same-stage planning retry).
-    assert successors._parse_retry_cause_code(result.cause_code) == ("grill", None)
 
 
 def test_missing_grill_artifacts_after_a_reschedule_fail_fast_with_a_structured_cause(project, monkeypatch):
@@ -175,7 +170,6 @@ def test_a_missing_demand_file_is_rebuilt_from_the_intake_payload(project, monke
     ws = ws_mod.checkout(project, "run-demand")
     demand = (ws_mod.context_dir(ws) / "DEMAND.md").read_text(encoding="utf-8")
     assert demand.startswith("# DEMAND") and "Adicionar endpoint de health-check" in demand
-    assert not stage_grill.grill_artifacts_missing(ws)
 
 
 def test_a_healthy_run_plans_exactly_as_before(project, monkeypatch):
@@ -207,79 +201,18 @@ def test_a_healthy_run_plans_exactly_as_before(project, monkeypatch):
 # --------------------------------------------------------------------------
 
 
-class _FakeStore:
-    def __init__(self, jobs: list[dict[str, Any]] | None, *, has_status: bool = True) -> None:
-        self._jobs = jobs or []
-        self._has_status = has_status
-
-    def get_run_payload(self, run_id: str) -> dict[str, Any]:
-        return {"title": "HF-03-08", "problem": "p", "journey": "j"}
-
-    def __getattr__(self, name: str) -> Any:
-        if name == "get_run_status" and self._has_status:
-            return lambda run_id: {"jobs": self._jobs}
-        raise AttributeError(name)
 
 
-def _context(run_id: str) -> StageContext:
-    key = JobKey(run_id=run_id, ticket_id="acme", plan_version="1.0", stage="planning", iteration=0)
-    claim = Claim(job_key=key, lease_id="l1", owner="w1", fencing_token=1, expires_at="2099-01-01T00:00:00+00:00")
-    return StageContext(
-        claim=claim, project_id="acme", plan_ref="plan://line", plan_digest="a" * 64, config_version="1.0",
-        environment_ref="env", identity="w1", route_ref="route", memory_version="1.0", input_refs=[],
-    )
 
 
-def _handler(project: ProjectDescriptor, store: Any) -> bindings.PlanningStageHandler:
-    return bindings.PlanningStageHandler(
-        store=store, host_caps=["harness:claude"], routing_config=None, project_resolver=lambda _pid: project
-    )
 
 
-def test_handler_reschedules_the_grill_when_no_earlier_planning_job_asked_for_it(project, monkeypatch):
-    _agent_must_not_run(monkeypatch)
-    jobs = [{"stage": "grill", "iteration": 0, "status": "succeeded", "cause_code": None}]
-
-    result = _handler(project, _FakeStore(jobs)).handle(_context("run-h1"))
-
-    assert result.outcome == "retry" and result.cause_code == f"retry:grill\n{GRILL_ARTIFACTS_MISSING}"
 
 
-def test_handler_parks_the_run_once_a_planning_job_already_bounced_to_the_grill(project, monkeypatch):
-    _agent_must_not_run(monkeypatch)
-    monkeypatch.setattr(stage_planning, "request_human_help", _Humans())
-    jobs = [
-        {"stage": "grill", "iteration": 0, "status": "succeeded", "cause_code": None},
-        {"stage": "planning", "iteration": 0, "status": "retry", "cause_code": f"retry:grill\n{GRILL_ARTIFACTS_MISSING}"},
-        {"stage": "grill", "iteration": 1, "status": "succeeded", "cause_code": None},
-    ]
-
-    result = _handler(project, _FakeStore(jobs)).handle(_context("run-h2"))
-
-    assert result.outcome == "waiting_human" and result.cause_code == GRILL_ARTIFACTS_MISSING
 
 
-def test_handler_without_a_job_history_fails_closed(project, monkeypatch):
-    _agent_must_not_run(monkeypatch)
-    monkeypatch.setattr(stage_planning, "request_human_help", _Humans())
-
-    result = _handler(project, _FakeStore(None, has_status=False)).handle(_context("run-h3"))
-
-    assert result.outcome == "waiting_human"
 
 
-def test_handler_rebuilds_the_demand_file_from_the_run_payload(project, monkeypatch):
-    ws = ws_mod.checkout(project, "run-h4")
-    ws_mod.write_context(ws, "GRILL.md", "# GRILL\n\n- ok\n")
-    ws_mod.commit(ws, "grill: only grill", "run-h4:grill")
-    ws_mod.push(ws)
-    monkeypatch.setattr(stage_grill, "run_read_agent", lambda *a, **k: _reply(_PLAN))
-
-    result = _handler(project, _FakeStore([])).handle(_context("run-h4"))
-
-    assert result.outcome == "success"
-    ws = ws_mod.checkout(project, "run-h4")
-    assert "HF-03-08" in (ws_mod.context_dir(ws) / "DEMAND.md").read_text(encoding="utf-8")
 
 
 # --------------------------------------------------------------------------
@@ -287,41 +220,8 @@ def test_handler_rebuilds_the_demand_file_from_the_run_payload(project, monkeypa
 # --------------------------------------------------------------------------
 
 
-def test_grill_reruns_when_its_job_commit_has_no_artifacts(project, monkeypatch):
-    calls = {"n": 0}
-
-    def _agent(*args: Any, **kwargs: Any) -> AgentResult:
-        calls["n"] += 1
-        return _reply(_EMPTY_GRILL)
-
-    monkeypatch.setattr(stage_grill, "run_read_agent", _agent)
-    assert run_grill(project, "run-g", "Demanda simples").outcome == "success"
-
-    ws = ws_mod.checkout(project, "run-g")
-    _git(["rm", "-r", "-q", ".darkfac"], ws.path)
-    _git(["commit", "-q", "-m", "drop the context files"], ws.path)
-    ws_mod.push(ws)
-    assert stage_grill.grill_artifacts_missing(ws_mod.checkout(project, "run-g")) == ["DEMAND.md", "GRILL.md"]
-
-    again = run_grill(project, "run-g", "Demanda simples")
-
-    assert again.outcome == "success" and calls["n"] == 2
-    assert not stage_grill.grill_artifacts_missing(ws_mod.checkout(project, "run-g"))
 
 
-def test_grill_with_artifacts_is_still_idempotent(project, monkeypatch):
-    calls = {"n": 0}
-
-    def _agent(*args: Any, **kwargs: Any) -> AgentResult:
-        calls["n"] += 1
-        return _reply(_EMPTY_GRILL)
-
-    monkeypatch.setattr(stage_grill, "run_read_agent", _agent)
-
-    first = run_grill(project, "run-g2", "Demanda simples")
-    second = run_grill(project, "run-g2", "Demanda simples")
-
-    assert first.output_refs == second.output_refs and calls["n"] == 1
 
 
 # --------------------------------------------------------------------------

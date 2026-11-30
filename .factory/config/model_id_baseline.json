@@ -45,8 +45,6 @@
     ".factory/reviews/hf-wave1-luna/validation.json": 1,
     ".factory/roadmap/darkfac.json": 12,
     "README.md": 0,
-    "core/acceptance/engine.py": 2,
-    "core/acceptance/test_data.py": 1,
     "core/benchmarks/frontier.py": 1,
     "core/content/cli.py": 1,
     "core/content/engine.py": 2,

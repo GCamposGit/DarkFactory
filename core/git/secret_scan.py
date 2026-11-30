@@ -362,11 +362,6 @@ ALLOWLIST: tuple[AllowlistEntry, ...] = (
     # entrada para ele. Qualquer reaparecimento de segredo nesses arquivos falha o portao.
     # --- Sentinelas de teste: o formato E o ponto (redacao, probes, validacao). --
     AllowlistEntry(
-        path="tests/line/test_agent_failure_visibility.py",
-        patterns=(_ANTHROPIC,),
-        reason="sentinela que prova a redacao de chaves na visibilidade de falhas do agente",
-    ),
-    AllowlistEntry(
         path="tests/line/test_agent_retry.py",
         patterns=(_ANTHROPIC,),
         reason="sentinela que prova a redacao de chaves no diagnostico de retry do agente",

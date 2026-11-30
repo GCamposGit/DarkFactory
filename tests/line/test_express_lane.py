@@ -50,8 +50,6 @@ from core.owner_actions.store import OwnerActionStore
 from core.line.fleet_dispatcher import DispatcherConfig, FleetDispatcher, InFlight, classify_log_cause
 from core.line.local_progress import ProgressPublisher
 from core.line.protected_edit import grok_session_dirname
-from core.line.routing import load_routing_config
-from core.line.stage_build import DevelopmentStage
 from core.projects.models import ProjectCommands, ProjectDescriptor
 
 _TICKET = "USR-9494"
@@ -521,86 +519,8 @@ def _commands(action: Any) -> list[str]:
     return [step.command for step in action.steps if step.command]
 
 
-def test_development_stage_records_the_denial_and_does_not_edit_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, control_store: Path,
-) -> None:
-    monkeypatch.setattr("core.line.base_probe.probe_base_failures", lambda *args, **kwargs: None)
-    _silence_owner_notify(monkeypatch)
-    actions = tmp_path / "owner_actions.json"
-    monkeypatch.setenv("DARKFAC_OWNER_ACTIONS_PATH", str(actions))
-    project = _seed_stage(tmp_path, monkeypatch)
-    register_ticket(_ticket())
-    calls: list[str] = []
-
-    def blocked(req: AgentRequest) -> AgentResult:
-        calls.append(req.harness)
-        return AgentResult(
-            ok=False,
-            text=_ENGINE_TEXT,
-            harness=req.harness,
-            model=req.model,
-            duration_s=0.01,
-            error_kind="crash",
-        )
-
-    stage = DevelopmentStage(
-        run_agent_func=blocked,
-        pick_func=lambda *args, **kwargs: ("claude", "sonnet"),
-        routing_config=load_routing_config(),
-    )
-    result = stage.run(project, "run-494")
-
-    assert calls == ["claude"]
-    assert result.outcome == "failed"
-    assert result.cause_code == CAUSE_SELF_MODIFICATION
-    stored = get_ticket(_TICKET)
-    assert stored is not None
-    assert stored.tags.count(TAG_LINE_BLOCK) == 1
-    assert stored.express_causes == [CAUSE_SELF_MODIFICATION]
-    opened = OwnerActionStore(actions, remote_ref=None, control=False).list_actions(include_done=False)
-    assert len(opened) == 1
-    assert _commands(opened[0]) == [express_run_command(_TICKET)]
-    stamped = stored.updated_at
-    again = record_self_modification(_TICKET, project_id=project.id)
-    reread = get_ticket(_TICKET)
-    assert reread is not None
-    assert again.written is False and reread.updated_at == stamped
-    still = OwnerActionStore(actions, remote_ref=None, control=False).list_actions(include_done=False)
-    assert len(still) == 1 and still[0].id == opened[0].id
 
 
-def test_stage_stops_even_when_the_store_write_fails(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr("core.line.base_probe.probe_base_failures", lambda *args, **kwargs: None)
-    _silence_owner_notify(monkeypatch)
-    actions = tmp_path / "owner_actions.json"
-    monkeypatch.setenv("DARKFAC_OWNER_ACTIONS_PATH", str(actions))
-    project = _seed_stage(tmp_path, monkeypatch)
-    calls: list[int] = []
-    port = _MemoryPort(_ticket(), boom=True)
-
-    def blocked(req: AgentRequest) -> AgentResult:
-        calls.append(1)
-        return AgentResult(
-            ok=False, text=_ENGINE_TEXT, harness=req.harness, duration_s=0.01, error_kind="crash",
-        )
-
-    stage = DevelopmentStage(
-        run_agent_func=blocked,
-        pick_func=lambda *args, **kwargs: ("claude", "sonnet"),
-        routing_config=load_routing_config(),
-        express_port=port,
-    )
-    result = stage.run(project, "run-494")
-
-    assert calls == [1]
-    assert result.outcome == "failed" and result.cause_code == CAUSE_SELF_MODIFICATION
-    assert port.saves == 1 and port.ticket is not None
-    assert TAG_LINE_BLOCK not in port.ticket.tags
-    opened = OwnerActionStore(actions, remote_ref=None, control=False).list_actions(include_done=False)
-    assert len(opened) == 1
-    assert _commands(opened[0]) == [express_run_command(_TICKET)]
 
 
 def test_finish_prints_the_official_line_and_marks_once(

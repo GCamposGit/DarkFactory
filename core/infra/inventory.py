@@ -6,7 +6,6 @@ import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
 from core.infra.models import (
     ArchitectureDecisionRecord,
@@ -520,44 +519,3 @@ class InventoryManager:
                 return True
         return False
 
-    def export_markdown_summary(self) -> str:
-        """Generate a clean Markdown status overview suitable for reports or docs."""
-        inventory = self.load_or_initialize()
-        lines: list[str] = [
-            "# Dark Factory - Mapeamento e Status de Infraestrutura",
-            "",
-            f"- **Versão do Inventário**: `{inventory.version}`",
-            f"- **Última Atualização**: `{inventory.last_updated.isoformat()}`",
-            f"- **Orçamento Mensal Estimado**: `US$ {inventory.total_monthly_budget_usd:.2f}/mês`",
-            "",
-            "## 1. Nós da Topologia Híbrida",
-            "",
-            "| ID | Nome | Papel | Provedor | Status | Custo/mês |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- |",
-        ]
-
-        for n in inventory.nodes:
-            status_indicator = "🟢" if n.status == NodeStatus.ACTIVE else ("🟡" if n.status == NodeStatus.STANDBY else "⚪")
-            lines.append(
-                f"| `{n.id}` | **{n.name}** | `{n.role.value}` | {n.provider} | {status_indicator} `{n.status.value}` | US$ {n.cost_monthly_usd:.2f} |"
-            )
-
-        lines.extend([
-            "",
-            "## 2. Decisões Arquiteturais Registradas (ADRs)",
-            "",
-        ])
-
-        for adr in inventory.adrs:
-            lines.extend([
-                f"### {adr.adr_id}: {adr.title} (`{adr.status}`)",
-                f"- **Data**: {adr.date}",
-                f"- **Contexto**: {adr.context}",
-                f"- **Decisão**: {adr.decision}",
-                "- **Consequências & Benefícios**:",
-            ])
-            for cons in adr.consequences:
-                lines.append(f"  - {cons}")
-            lines.append("")
-
-        return "\n".join(lines)

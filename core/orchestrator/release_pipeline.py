@@ -548,40 +548,6 @@ class ReleasePipelineService:
         with self._lock:
             return list(self._stable_history.get(project_id, []))
 
-    def rollback_to_previous(
-        self,
-        project_id: str,
-        reason: str = "Rollback to preceding stable version in history",
-    ) -> RollbackReceipt:
-        """Rollback current stable artifact to the preceding stable version in history."""
-        with self._lock:
-            history = self._stable_history.get(project_id, [])
-            current = self._current_stable_artifact.get(project_id)
-            if not current:
-                raise ReleasePipelineError(f"No stable artifact found for project {project_id}")
-
-            target: str | None = None
-            if len(history) >= 2:
-                # current is history[-1], previous is history[-2]
-                target = history[-2]
-                self._stable_history[project_id] = history[:-1]
-                self._current_stable_artifact[project_id] = target
-            else:
-                target = None
-                self._stable_history[project_id] = []
-                self._current_stable_artifact.pop(project_id, None)
-
-            rollback = RollbackReceipt(
-                rollback_id=f"rb_{uuid.uuid4().hex[:12]}",
-                project_id=project_id,
-                failed_artifact_digest=current,
-                restored_artifact_digest=target,
-                trigger_reason=reason,
-            )
-            self._rollbacks.append(rollback)
-            self._save()
-            return rollback
-
     def get_rollbacks(self, project_id: str | None = None) -> list[RollbackReceipt]:
         with self._lock:
             if project_id:
@@ -591,76 +557,6 @@ class ReleasePipelineService:
     def get_deployments(self, project_id: str) -> list[DeploymentRecord]:
         with self._lock:
             return list(self._deployments.get(project_id, []))
-
-    def promote_with_evidence_chain(
-        self,
-        artifact_digest: str,
-        project_tier: ProjectTier = ProjectTier.INTERNAL_FREE,
-        *,
-        preflight_checks: tuple[str, ...] | None = None,
-        preflight_passed: bool = True,
-        scenarios_executed: tuple[str, ...] | None = None,
-        smoke_passed: bool = True,
-        is_simulation: bool = False,
-        caller_approval_flag: bool | None = None,
-        provided_acceptance_receipt: ClientAcceptanceReceipt | None = None,
-    ) -> DeploymentRecord:
-        """Promote an artifact to production strictly backed by verifiable evidence receipts.
-
-        Invariants (HF-12-04):
-        - Simulation or boolean approvals without verifiable cryptographic receipts fail closed.
-        - Mismatched or stale digests raise EvidenceMismatchError.
-        - Paid client acceptance must sign the EXACT same artifact_digest.
-        """
-        # 1. Block synthetic / caller-supplied boolean flags from promoting to production
-        if is_simulation:
-            raise SimulationNotPromotedError(
-                f"Artifact {artifact_digest[:12]} is marked as simulation; cannot promote simulation to production."
-            )
-
-        if caller_approval_flag is not None and not caller_approval_flag:
-            raise SimulationNotPromotedError(
-                f"Caller approval flag is False; promotion denied for {artifact_digest[:12]}."
-            )
-
-        # 2. Retrieve and verify artifact exists
-        artifact = self.get_artifact(artifact_digest)
-        if not artifact:
-            raise EvidenceMismatchError(f"Artifact digest '{artifact_digest}' not found in registry.")
-
-        # 3. If acceptance receipt is provided, verify matching digest
-        if provided_acceptance_receipt is not None:
-            if provided_acceptance_receipt.artifact_digest != artifact_digest:
-                raise EvidenceMismatchError(
-                    f"Acceptance receipt digest '{provided_acceptance_receipt.artifact_digest}' does not match "
-                    f"candidate artifact digest '{artifact_digest}'."
-                )
-            with self._lock:
-                self._acceptances[artifact_digest] = provided_acceptance_receipt
-
-        # 4. For commercial paid tier, verify registered acceptance receipt matches artifact
-        if project_tier == ProjectTier.COMMERCIAL_PAID:
-            with self._lock:
-                acc = self._acceptances.get(artifact_digest)
-                if not acc:
-                    raise ClientAcceptanceRequiredError(
-                        f"Commercial paid project '{artifact.project_id}' requires client acceptance receipt "
-                        f"matching artifact digest '{artifact_digest}'."
-                    )
-                if acc.artifact_digest != artifact_digest:
-                    raise EvidenceMismatchError(
-                        f"Recorded acceptance receipt digest '{acc.artifact_digest}' mismatch with '{artifact_digest}'."
-                    )
-
-        # 5. Deploy to production
-        return self.deploy_production(
-            artifact=artifact,
-            project_tier=project_tier,
-            preflight_checks=preflight_checks,
-            preflight_passed=preflight_passed,
-            scenarios_executed=scenarios_executed,
-            smoke_passed=smoke_passed,
-        )
 
 
 __all__ = [

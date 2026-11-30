@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from core.line.bindings import LINE_STAGES
+from core.workflow.line_live import LINE_STAGES
 from core.line.resource_lease import ResourceBusyError, ResourceLeaseCoordinator
 from scripts.start_fleet_worker import FLEET_HOST_PRIORITIES
 from core.workflow.line_live import (

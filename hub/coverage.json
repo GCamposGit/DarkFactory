@@ -80,9 +80,6 @@
     "GET /api/demands/tickets": {
       "surface": "demands-drawer"
     },
-    "POST /api/demands/tickets/{ticket_id}/line/cancel": {
-      "machine": "Cancelamento de run de ticket da linha autonoma, acionado pelo comando /cancelar do Telegram e por scripts (USR-123)."
-    },
     "POST /api/demands/tickets": {
       "surface": "demands-drawer"
     },
@@ -238,9 +235,6 @@
     },
     "GET /api/line/v0-proof": {
       "surface": "sec-v0proof"
-    },
-    "POST /api/line/runs/{run_id}/cancel": {
-      "machine": "Cancelamento de run da linha autonoma por run_id, acionado pelo comando /cancelar do Telegram e por scripts (USR-123)."
     },
     "GET /api/notifications": {
       "surface": "factory-alerts-strip"

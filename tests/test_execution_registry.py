@@ -373,43 +373,6 @@ def test_is_fixture_heuristics() -> None:
     assert not er.is_fixture("USR-208") and not er.is_fixture(None, "run_ticket", "Registro universal")
 
 
-def test_stage_handler_wrapper_tracks_and_stays_transparent(db: Path, tmp_path: Path, clock: Clock) -> None:
-    from core.line.bindings import TrackedStageHandler
-    from core.workflow.control_contracts import StageResult
-
-    seen: list[object] = []
-
-    class Inner:
-        route_waiter = "shared-waiter"
-
-        def handle(self, context: object) -> StageResult:
-            seen.append(context)
-            return StageResult(outcome="failed", cause_code="gate_red")
-
-    class Key:
-        run_id = "run-1"
-        ticket_id = "USR-12"
-
-    class Claim:
-        job_key = Key()
-        route_ref = "codex:gpt"
-
-    class Ctx:
-        claim = Claim()
-        route_ref = "codex:gpt"
-
-    reg = _registry(db, tmp_path, clock)
-    er.set_registry(reg)
-    try:
-        wrapped = TrackedStageHandler("validation", Inner())
-        assert wrapped.route_waiter == "shared-waiter"  # attribute access falls through
-        result = wrapped.handle(Ctx())  # type: ignore[arg-type]
-    finally:
-        er.set_registry(None)
-    assert result.outcome == "failed" and len(seen) == 1
-    record = _fold(db, clock)[0]
-    assert (record.source, record.stage, record.ticket_id, record.state) == ("vps_line", "validation", "USR-12", "failed")
-    assert (record.harness, record.model, record.evidence) == ("codex", "gpt", "gate_red")
 
 
 def test_frontend_derive_view_hides_fixtures_by_default() -> None:

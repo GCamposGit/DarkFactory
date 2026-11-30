@@ -131,14 +131,8 @@ def _no_host_claude_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None:
 def _disable_live_pull_request_lookups(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep ordinary tests offline; USR-418 tests exercise the PR adapter with injected results."""
     run_ticket = sys.modules.get("run_ticket")
-    owner_intake = sys.modules.get("core.line.owner_intake")
-    bindings = sys.modules.get("core.line.bindings")
     if run_ticket is not None:
         monkeypatch.setattr(run_ticket, "find_active_pull_request", lambda *_args, **_kwargs: None)
-    if owner_intake is not None:
-        monkeypatch.setattr(owner_intake, "find_active_pull_request", lambda *_args, **_kwargs: None)
-    if bindings is not None:
-        monkeypatch.setattr(bindings, "find_active_pull_request", lambda *_args, **_kwargs: None)
 
 
 @pytest.fixture(autouse=True)

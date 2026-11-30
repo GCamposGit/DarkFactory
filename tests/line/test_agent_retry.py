@@ -13,12 +13,12 @@ import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Optional
 
 import pytest
 
 import run_ticket
-from core.line import agent_cli, agent_retry, stage_build
+from core.line import agent_cli, agent_retry
 from core.line.agent_cli import STDERR_TAIL_CHARS, AgentRequest, AgentResult, run_agent
 from core.line.agent_retry import RetryReport, backoff_delay, classify_failure, run_with_retry
 from core.line.routing import RoutingConfig, record_result
@@ -535,32 +535,17 @@ def test_agent_result_equality_and_construction_are_unchanged_for_existing_calle
 _POLICY_LITERALS = ("rate_limited", "empty_output", "not_installed", "unsupported_mode", "auth_expired")
 
 
-def test_stage_build_and_run_ticket_import_the_same_policy_module() -> None:
-    assert stage_build.agent_retry is agent_retry
+def test_run_ticket_imports_the_shared_policy_module() -> None:
     assert run_ticket.agent_retry is agent_retry
-    assert not hasattr(stage_build, "_TRANSIENT_AGENT_ERRORS")  # the old private copy is gone
 
 
-@pytest.mark.parametrize("module", [stage_build, run_ticket], ids=["stage_build", "run_ticket"])
-def test_neither_caller_re_implements_the_error_classification(module) -> None:
+@pytest.mark.parametrize("module", [run_ticket], ids=["run_ticket"])
+def test_the_caller_does_not_re_implement_the_error_classification(module) -> None:
     source = Path(module.__file__).read_text(encoding="utf-8")
 
     assert [literal for literal in _POLICY_LITERALS if literal in source] == []
 
 
-def test_development_stage_picks_its_route_through_the_shared_helper(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: dict[str, object] = {}
-
-    def _shared_pick_route(pick_func, stage, host_caps, config, excluded, **kwargs):
-        seen.update(stage=stage, excluded=set(excluded), pick_func=pick_func)
-        return ("sentinel", None)
-
-    monkeypatch.setattr(agent_retry, "pick_route", _shared_pick_route)
-    marker: Callable[..., None] = lambda *a, **k: None
-    stage = stage_build.DevelopmentStage(pick_func=marker, routing_config=RoutingConfig())
-
-    assert stage._pick_route({("codex", None)}) == ("sentinel", None)
-    assert seen == {"stage": "development", "excluded": {("codex", None)}, "pick_func": marker}
 
 
 def test_stage_retry_classification_is_owned_by_agent_retry() -> None:

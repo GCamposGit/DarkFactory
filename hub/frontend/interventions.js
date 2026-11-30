@@ -862,43 +862,43 @@ window.submitGrillModalAnswers = submitGrillModalAnswers;
 
 // Instruction text per known cause_code. Sources: core/workflow/job_board.py
 // (_resolve_cause_and_diagnostic), core/line/route_wait.py (NO_ROUTE_CAUSE),
-// core/line/orphan_runs.py (ORPHAN_NO_SUCCESSOR_CAUSE), core/line/stage_integration.py
-// (base_red_exhausted, kind=repo_setting guide), core/line/stage_release.py (kind=commercial_acceptance guide).
+// core/line/orphan_runs.py (ORPHAN_NO_SUCCESSOR_CAUSE),
+// base_red_exhausted and the kind=repo_setting guide, core/line/stage_release.py (kind=commercial_acceptance guide).
 const TASK_CAUSE_GUIDES = {
   grill_pending: {
     title: "Grill pendente com o Owner",
-    instructions: "A demanda aguarda as respostas do Grill de requisitos. Responda as perguntas de desambiguação para a linha continuar. Se a demanda não vale mais, cancele o run.",
-    actions: ["grill", "cancel"],
+    instructions: "A demanda aguarda as respostas do Grill de requisitos. Responda as perguntas de desambiguação para a linha continuar.",
+    actions: ["grill"],
   },
   waiting_dependency: {
     title: "Dependência manual pendente",
-    instructions: "O job aguarda uma dependência que só uma pessoa resolve. Resolva a dependência indicada na evidência e depois retome. Se ela não será resolvida, cancele o run.",
-    actions: ["resume", "cancel"],
+    instructions: "O job aguarda uma dependência que só uma pessoa resolve. Resolva a dependência indicada na evidência e depois retome.",
+    actions: ["resume"],
   },
   no_route_available: {
     title: "Nenhum harness elegível",
-    instructions: "Nenhum harness com cota acima do piso de 15% pôde assumir o estágio. Aguarde a recuperação de cota ou retome para tentar o roteamento de novo. Se o run perdeu a utilidade, cancele.",
-    actions: ["resume", "cancel"],
+    instructions: "Nenhum harness com cota acima do piso de 15% pôde assumir o estágio. Aguarde a recuperação de cota ou retome para tentar o roteamento de novo.",
+    actions: ["resume"],
   },
   orphan_run_no_successor: {
     title: "Run sem estágio sucessor",
-    instructions: "O run terminou um estágio e nenhum estágio seguinte foi aberto. Retome para a linha reavaliar o próximo estágio ou cancele o run.",
-    actions: ["resume", "cancel"],
+    instructions: "O run terminou um estágio e nenhum estágio seguinte foi aberto. Retome para a linha reavaliar o próximo estágio.",
+    actions: ["resume"],
   },
   base_red_exhausted: {
     title: "Base vermelha esgotou as tentativas",
-    instructions: "A branch base falha nos testes mesmo sem a mudança do ticket. Corrija a base (ou abra um ticket de correção), depois retome. Se não for corrigir agora, cancele o run.",
-    actions: ["resume", "cancel"],
+    instructions: "A branch base falha nos testes mesmo sem a mudança do ticket. Corrija a base (ou abra um ticket de correção), depois retome.",
+    actions: ["resume"],
   },
   manual_decision_pending: {
     title: "Decisão manual pendente",
-    instructions: "O job aguarda uma decisão do Owner sem causa mais específica. Leia a evidência abaixo, decida e retome. Para encerrar sem decidir, cancele o run.",
-    actions: ["resume", "cancel"],
+    instructions: "O job aguarda uma decisão do Owner sem causa mais específica. Leia a evidência abaixo, decida e retome.",
+    actions: ["resume"],
   },
   ghost_open_job_on_terminal_run: {
     title: "Job aberto em run já encerrado",
-    instructions: "O run já terminou; este job é resíduo e não exige decisão do Owner. Cancele para remover da fila.",
-    actions: ["cancel"],
+    instructions: "O run já terminou; este job é resíduo e não exige decisão do Owner. Nenhuma ação sua é necessária.",
+    actions: [],
   },
 };
 
@@ -907,8 +907,8 @@ const TASK_CAUSE_PREFIX_GUIDES = [
     prefix: "waiting_human_",
     guide: {
       title: "Decisão manual em um estágio da linha",
-      instructions: "O estágio indicado pediu decisão humana sem causa específica. Leia a evidência, decida e retome. Para encerrar sem decidir, cancele o run.",
-      actions: ["resume", "cancel"],
+      instructions: "O estágio indicado pediu decisão humana sem causa específica. Leia a evidência, decida e retome.",
+      actions: ["resume"],
     },
   },
   {
@@ -916,7 +916,7 @@ const TASK_CAUSE_PREFIX_GUIDES = [
     guide: {
       title: "Configuração do repositório exige ação humana",
       instructions: "Siga o passo a passo exibido na evidência (configuração do GitHub). Depois de aplicar, a fábrica detecta a mudança; se não avançar, retome.",
-      actions: ["resume", "cancel"],
+      actions: ["resume"],
     },
   },
   {
@@ -924,15 +924,15 @@ const TASK_CAUSE_PREFIX_GUIDES = [
     guide: {
       title: "Aceite comercial pendente",
       instructions: "Este projeto exige aceite comercial antes do deploy. Revise o PR e o SHA exibidos na evidência e confirme o aceite para a fábrica seguir.",
-      actions: ["cancel"],
+      actions: [],
     },
   },
 ];
 
 const TASK_UNKNOWN_CAUSE_GUIDE = {
   title: "Causa não catalogada",
-  instructions: "Esta causa ainda não tem instrução própria. Leia a evidência crua abaixo. Se não for possível resolver, cancele o run.",
-  actions: ["cancel"],
+  instructions: "Esta causa ainda não tem instrução própria. Leia a evidência crua abaixo.",
+  actions: [],
 };
 
 function resolveTaskInterventionGuide(causeCode) {
@@ -951,14 +951,10 @@ function taskInterventionActions(item) {
   const meta = (item && item.metadata) || {};
   const guide = resolveTaskInterventionGuide(meta.cause_code);
   const ticketId = meta.ticket_id || "";
-  const runId = meta.run_id || "";
   const out = [];
   for (const kind of guide.actions) {
     if (kind === "grill" && ticketId) {
       out.push({ kind, label: "Responder Grill" });
-    } else if (kind === "cancel" && (runId || ticketId)) {
-      // POST /api/line/runs/{run_id}/cancel or /api/demands/tickets/{ticket_id}/line/cancel
-      out.push({ kind, label: "Cancelar run" });
     }
   }
   return out;
@@ -995,7 +991,6 @@ function openTaskInterventionModal(itemId) {
   const actionClass = {
     grill: "bg-amber-500 hover:bg-amber-400 text-slate-950",
     resume: "bg-emerald-600 hover:bg-emerald-500 text-white",
-    cancel: "bg-rose-600 hover:bg-rose-500 text-white",
   };
   content.innerHTML = `
     <div class="space-y-1">
@@ -1032,40 +1027,9 @@ async function runTaskInterventionAction(kind) {
   const item = interventionsState.activeTaskItem;
   if (!item) return;
   const meta = item.metadata || {};
-  const feedback = document.getElementById("task-intervention-feedback");
-  const say = (text) => { if (feedback) feedback.textContent = text; };
-
   if (kind === "grill") {
     closeTaskInterventionModal();
     openGrillModal(meta.ticket_id);
-    return;
-  }
-
-  let url = "";
-  if (kind === "cancel") {
-    if (typeof confirm === "function" && !confirm("Cancelar o run desta tarefa? Isso não pode ser desfeito.")) return;
-    url = meta.run_id
-      ? `/api/line/runs/${encodeURIComponent(meta.run_id)}/cancel`
-      : `/api/demands/tickets/${encodeURIComponent(meta.ticket_id)}/line/cancel`;
-  } else {
-    return;
-  }
-
-  say("Enviando...");
-  try {
-    const request = typeof hubFetch === "function" ? hubFetch : fetch;
-    const response = await request(url, { method: "POST", headers: { Accept: "application/json" } });
-    let payload = null;
-    try { payload = await response.json(); } catch (_) { payload = null; }
-    if (!response.ok) {
-      const detail = payload && (payload.detail || payload.message);
-      throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
-    }
-    say("Run cancelado.");
-    loadPriorityInterventions(true);
-    setTimeout(closeTaskInterventionModal, 900);
-  } catch (err) {
-    say(`Falha: ${err.message}`);
   }
 }
 

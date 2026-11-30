@@ -210,7 +210,7 @@ def _grill_artifacts_missing_result(
 ) -> StageResult:
     """Structured, non-polling answer to "the grill's context files are not on the run's branch".
 
-    First time: `retry:grill` (cross-stage bounce, see `core.workflow.successors`) so the grill is
+    First time: `retry:grill` (cross-stage bounce to the grill) so the grill is
     re-run on the run's own branch and re-materializes `DEMAND.md`/`GRILL.md`. Afterwards (the grill
     already re-ran once, or the budget is spent): `waiting_human(grill_artifacts_missing)` with the
     run, branch and missing files as evidence plus a step-by-step owner request.

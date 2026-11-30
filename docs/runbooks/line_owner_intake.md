@@ -28,7 +28,7 @@ No Dokploy, compose do DarkHub, aba **Environment**: `DARKHUB_LINE_DATABASE_URL`
 | Bot | Papel |
 |---|---|
 | `@darkfac_bot` (Owner, `TELEGRAM_OWNER_BOT_TOKEN`) | Somente ALERTAS (falha do canario da frota, pedidos de acao humana). Nao trata comandos nem demandas. |
-| `@darkfac_ops_bot` (Orchestrator, `TELEGRAM_OPS_BOT_TOKEN`) | `/demand`, voz, `/grill`, `/approve`, `/cancelar` e os botoes inline de Grill (`cb:grill:<ticket>:<opcao>`). |
+| `@darkfac_ops_bot` (Orchestrator, `TELEGRAM_OPS_BOT_TOKEN`) | `/demand`, voz, `/grill`, `/approve` e os botoes inline de Grill (`cb:grill:<ticket>:<opcao>`). |
 
 Rotas do Hub: `POST /api/webhooks/telegram/ops` e `POST /api/webhooks/telegram/owner`.
 Os botoes `cb:grill:<run>#...` e `cb:accept:<run>` da esteira da nuvem nao existem mais.

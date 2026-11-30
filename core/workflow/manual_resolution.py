@@ -11,13 +11,12 @@ Governed by Sections 2 and 7 of HYBRID_AUTONOMY_REQUIREMENTS and HF-08-05:
 
 from __future__ import annotations
 
-import re
 import uuid
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Callable, Literal, Sequence
+from typing import Any, Callable
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator
 
 from core.workflow.contracts import (
     ContractModel,
@@ -28,12 +27,9 @@ from core.workflow.contracts import (
     SanitizedIdentity,
     SecretReference,
     ShortText,
-    WorkflowHandoff,
-    WorkflowState,
     _looks_like_secret_value,
 )
 from core.workflow.control_contracts import OutboxEvent
-from core.workflow.verification import EvidenceReceipt, EvidenceResult, ValidationMode
 
 
 class ProbeJobStatus(str, Enum):
@@ -400,74 +396,3 @@ def _emit_to_store(store: Any, event: OutboxEvent, now: datetime) -> None:
         store.setdefault("outbox", []).append(event)
 
 
-def is_ticket_unblocked_by_resolution(
-    ticket_id: str,
-    stage: WorkflowState | str,
-    resolved_dependency: ManualDependency,
-) -> bool:
-    """Check if a specific ticket and stage are unblocked by the resolved dependency."""
-    if resolved_dependency.status is not ManualDependencyStatus.RESOLVED:
-        return False
-
-    if ticket_id not in resolved_dependency.ticket_ids:
-        return False
-
-    if resolved_dependency.blocked_stages:
-        stage_str = stage.value if hasattr(stage, "value") else str(stage)
-        blocked_strs = [
-            s.value if hasattr(s, "value") else str(s)
-            for s in resolved_dependency.blocked_stages
-        ]
-        return stage_str in blocked_strs
-
-    return True
-
-
-def apply_resolution_to_handoff(
-    handoff: WorkflowHandoff,
-    resolved_dependency: ManualDependency,
-) -> WorkflowHandoff:
-    """Update matching manual dependency within a handoff with strict ticket scoping."""
-    if resolved_dependency.dependency_id not in [d.dependency_id for d in handoff.manual_dependencies]:
-        return handoff
-
-    new_deps = [
-        resolved_dependency if d.dependency_id == resolved_dependency.dependency_id else d
-        for d in handoff.manual_dependencies
-    ]
-    return handoff.model_copy(update={"manual_dependencies": new_deps})
-
-
-def create_resolution_receipt(
-    probe_job: ProbeJob,
-    dependency: ManualDependency,
-    *,
-    subject: str | None = None,
-    producer: SanitizedIdentity | None = None,
-    environment_ref: str = "env-default",
-    mode: ValidationMode = ValidationMode.TARGET_ENVIRONMENT,
-    plan_digest: str | None = None,
-    candidate_digest: str | None = None,
-    config_version: str | None = None,
-    route: str | None = None,
-) -> EvidenceReceipt:
-    """Create a verifiable EvidenceReceipt from a successful manual probe job."""
-    receipt_id = probe_job.receipt_ref or f"receipt://manual-resolution/{probe_job.probe_id}"
-    subj = subject or (dependency.ticket_ids[0] if dependency.ticket_ids else dependency.dependency_id)
-    prod = producer or SanitizedIdentity(subject="manual-resolution-probe", role="supervisor")
-
-    return EvidenceReceipt(
-        receipt_id=receipt_id,
-        producer=prod,
-        subject=subj,
-        requirement=dependency.final_probe,
-        artifact_hash="manual-resolution-verified",
-        result=EvidenceResult.PASSED,
-        mode=mode,
-        observed_at=probe_job.created_at,
-        environment_ref=environment_ref,
-        plan_digest=plan_digest,
-        candidate_digest=candidate_digest,
-        config_version=config_version,
-        route=route,
-    )

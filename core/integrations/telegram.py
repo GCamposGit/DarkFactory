@@ -847,7 +847,6 @@ class TelegramGateway:
         approval_handler: Optional[Callable[[str, str, int], Dict[str, Any]]] = None,
         status_handler: Optional[Callable[[Optional[str]], Dict[str, Any]]] = None,
         audio_engine: Optional[Any] = None,
-        cancel_handler: Optional[Callable[[str, int], Dict[str, Any]]] = None,
         grill_text_handler: Optional[Callable[[str, str, int, int], Dict[str, Any]]] = None,
     ) -> None:
         self.config = config
@@ -874,8 +873,6 @@ class TelegramGateway:
         self.approval_handler = approval_handler
         self.status_handler = status_handler
         self.audio_engine = audio_engine
-        # `/cancelar <ticket_id|run_id>`: cancel an in-flight line run (USR-123).
-        self.cancel_handler = cancel_handler
 
         self.last_offset: int = 0
         self.processed_update_ids: Set[int] = set()
@@ -1139,8 +1136,6 @@ class TelegramGateway:
             return self._handle_demand(result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription)
         if cmd_str == "/newproject":
             return self._handle_newproject(result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription)
-        if cmd_str in ("/cancelar", "/cancel"):
-            return self._handle_cancel(result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription)
         if cmd_str == "/tickets":
             return self._handle_tickets(result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription)
         if cmd_str == "/status":
@@ -1273,7 +1268,6 @@ class TelegramGateway:
                 "• <code>/status [ticket_id]</code> - Consultar andamento das tarefas e etapas\n"
                 "• <code>/demand [texto ou áudio]</code> - Registrar demanda prioritária do Owner\n"
                 "• <code>/tickets</code> - Listar tarefas abertas\n"
-                "• <code>/cancelar [ticket_id|run_id]</code> - Cancelar tarefa da linha autônoma\n\n"
                 "ℹ️ <i>Demandas operacionais e backlog geral são gerenciadas no @darkfac_ops_bot</i>"
             )
         elif self.config.role == "ops":
@@ -1283,7 +1277,6 @@ class TelegramGateway:
                 "Comandos disponíveis:\n"
                 "• <code>/demand [texto da demanda]</code> - Ingerir nova demanda no backlog autônomo\n"
                 "• <code>/tickets</code> - Listar ID e descrição dos tickets abertos\n"
-                "• <code>/cancelar [ticket_id|run_id]</code> - Cancelar run da linha autônoma\n"
                 "• <code>/status [ticket_id]</code> - Consultar status de pipelines e jobs\n"
                 "• <code>/alerts</code> - Consultar telemetria operacional\n\n"
                 "• <code>/grill [ticket_id] [resposta]</code> - Responder alinhamento (Grill)\n"
@@ -1296,7 +1289,6 @@ class TelegramGateway:
                 "Available commands:\n"
                 "• <code>/demand [text]</code> - Ingest a new demand into backlog\n"
                 "• <code>/tickets</code> - List open tickets (ID and description)\n"
-                "• <code>/cancelar [ticket_id|run_id]</code> - Cancel an in-flight autonomous line run\n"
                 "• <code>/status [ticket_id]</code> - Check status of runs and pipelines\n"
                 "• <code>/alerts</code> - Check active token quota and operational alerts\n"
                 "• <code>/grill [ticket_id] [choice]</code> - Answer Grill clarification questions\n"
@@ -1430,27 +1422,6 @@ class TelegramGateway:
         )
         result.target_id = route.onboarding_request_id
         result.response_text = route.message
-        return result
-
-    def _handle_cancel(self, result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription) -> TelegramDispatchResult:
-        result.action = TelegramActionType.DEMAND
-        target = arg_str.strip().split()[0] if arg_str.strip() else ""
-        if not target:
-            result.response_text = "Uso: /cancelar <ticket_id|run_id>  (ex.: /cancelar USR-62 ou /cancelar run-xxx)"
-        elif self.cancel_handler is None:
-            result.target_id = target
-            result.response_text = "Cancelamento de run indisponivel neste canal."
-        else:
-            result.target_id = target
-            try:
-                res = self.cancel_handler(target, user_id or 0)
-                result.response_text = str(res.get("message") or f"Alvo {target} processado.")
-                if not res.get("ok", True):
-                    result.error = result.response_text
-            except Exception as exc:
-                logger.error("Cancel handler error: %s", exc)
-                result.error = str(exc)
-                result.response_text = f"Falha ao cancelar {target}: {exc}"
         return result
 
     def _handle_tickets(self, result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription) -> TelegramDispatchResult:

@@ -22,8 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import psutil
 from pydantic import BaseModel, ConfigDict, Field
@@ -411,14 +410,6 @@ def collect_containers_metrics(
                 orchestrator="Dokploy PaaS",
                 node_id="darkfac-vps-primary",
                 deployment_title="n8n Workflow Automation",
-            ),
-            ContainerStatusItem(
-                name="darkfac-canary",
-                service_type="application",
-                status="running" if dokploy_connected else "done",
-                orchestrator="Dokploy PaaS",
-                node_id="darkfac-vps-primary",
-                deployment_title="Canary Testing App",
             ),
         ]
         if "Dokploy PaaS" not in orchestrators:

@@ -6,7 +6,6 @@ originating projects, and safely synchronizes them to target repositories.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import sys
@@ -178,51 +177,6 @@ class CrossProjectCatalogManager:
         if kind:
             items = [c for c in items if c.kind == kind]
         return sorted(items, key=lambda c: c.id)
-
-    def export_from_project(
-        self,
-        source_project_id: str,
-        component_id: str,
-        name: str,
-        kind: ComponentKind | str,
-        file_paths: List[str],
-        description: str,
-        compatible_archetypes: Optional[List[str]] = None,
-        dependencies: Optional[List[str]] = None,
-        tags: Optional[List[str]] = None,
-    ) -> ComponentDescriptor:
-        """Package files from an existing project into a new reusable component."""
-        norm_kind = ComponentKind(kind) if isinstance(kind, str) else kind
-        reg = get_project_registry()
-        proj = reg.get_project(source_project_id)
-        if not proj:
-            raise KeyError(f"Source project '{source_project_id}' not found in registry.")
-
-        source_base = Path(proj.path)
-        packaged_files: List[ComponentFile] = []
-
-        for rel_path in file_paths:
-            norm_rel = rel_path.replace("\\", "/").strip().lstrip("/")
-            src_file = source_base / norm_rel
-            if not src_file.is_file():
-                raise FileNotFoundError(f"Cannot export: file not found at '{src_file}'.")
-            content = src_file.read_text(encoding="utf-8")
-            sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
-            packaged_files.append(ComponentFile(path=norm_rel, content=content, sha256=sha))
-
-        descriptor = ComponentDescriptor(
-            id=component_id.strip(),
-            name=name.strip(),
-            kind=norm_kind,
-            source_project_id=source_project_id,
-            description=description.strip(),
-            compatible_archetypes=list(compatible_archetypes or []),
-            files=packaged_files,
-            dependencies=list(dependencies or []),
-            tags=list(tags or []),
-        )
-        self.register_component(descriptor)
-        return descriptor
 
     def sync_to_project(
         self,

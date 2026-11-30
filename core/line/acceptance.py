@@ -116,7 +116,7 @@ def verify_v1(store: Any | None = None) -> CriterionResult:
                 )
 
         # Fallback contract check: check if the line stages exist and are wired
-        from core.line.bindings import LINE_STAGES
+        from core.workflow.line_live import LINE_STAGES
 
         expected_stages = ["grill", "planning", "development", "validation", "review", "integration", "release"]
         if all(s in LINE_STAGES for s in expected_stages):

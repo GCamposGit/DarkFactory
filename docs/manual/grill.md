@@ -22,13 +22,4 @@ Qualquer outra pergunta (arquitetura, biblioteca, teste, resiliencia) e descarta
 - Correcoes e ajustes pequenos ("corrigir o erro de digitacao no menu") nao geram perguntas.
 - Uma demanda vaga como "Quero um painel que mostre minhas vendas do mes" so segue depois de objetivo, criterio de sucesso verificavel e modo de aceite (`auto` ou `owner`) definidos.
 
-## Formato móvel no Telegram (USR-438)
-
-- **Corpo da mensagem**: o texto integral de cada alternativa e exibido em destaque no corpo da mensagem, com indicacao clara da recomendada (`⭐ (Recomendada)`), garantindo que nada fique truncado.
-- **Botoes de selecao**: exibem apenas o numero da opcao e um resumo conciso de 2 a 3 palavras (ex.: `1. Usar o Grok`), otimizados para telas de celular sem quebra de layout.
-- **Botao recomendado one-tap**: formato `⭐ Opção X: <resumo>` para aceite imediato com um toque.
-- **Links publicos funcionais**: todos os links apontam exclusivamente para endpoints publicos acessiveis externamente (`https://darkhub.ggcampos.com`), eliminando qualquer referencia a `127.0.0.1` ou `localhost`.
-
-**Sessao orfa e prazo vencido**: `inspect_pending_grill` valida `GRILL_PENDING.json` (ao menos uma pergunta e prazo). Sem sessao valida, o worker retoma o job uma vez para reconstruir; se a reconstrucao falhar, o stage termina com `grill_session_unrecoverable`. Com prazo vencido, o sweep retoma o job para aplicar respostas/defaults, nunca espera indefinida.
-
-**Canario da nuvem aposentado**: `AUTO_GRILL_PROJECT_IDS` (`darkfac-canary`) e a politica `grill_policy: "auto"` permanecem so como compatibilidade de runs antigos; o canario atual e o da frota (`core/line/fleet_canary.py`), cujo grill e local.
+**Esteira da nuvem aposentada**: o grill em dois turnos com `GRILL_PENDING.json`, o reenvio por Telegram e os botoes inline do grill da nuvem (`run_grill`, `inspect_pending_grill`, `AUTO_GRILL_PROJECT_IDS`) foram removidos; o grill da frota e o Gate G1 (`core/demands/grill.py`) e `stage_grill.py` guarda so os auxiliares usados pelo PLAN (`run_planning`).
