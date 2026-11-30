@@ -72,3 +72,18 @@ def test_coleta_commit_staged_e_unstaged_separadamente(repo_single_commit: Path,
     assert art.files[0].added > 0
     assert "dobro" in art.symbols
     assert art.rejected_claims == []
+
+
+def test_base_a_frente_nao_atribui_commits_dela_a_entrega(repo_single_commit: Path) -> None:
+    repo = repo_single_commit
+    _git(repo, "checkout", "-qb", "ticket")
+    _git(repo, "checkout", "-qb", "base_nova")
+    (repo / "core" / "alheio.py").write_text("def alheio():\n    pass\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "commit posterior da base")
+    _git(repo, "checkout", "-q", "ticket")
+    (repo / "core" / "calc.py").write_text("X = 2\n", encoding="utf-8")
+
+    art = build_for_delivery(repo, "base_nova", "HEAD", "USR-587")
+
+    assert [f.path for f in art.files] == ["core/calc.py"]

@@ -116,12 +116,13 @@ def _scan_untracked_symbols_tests(repo: Path, rel_path: str, symbols: list[str],
 
 
 def _collect(repo: Path, base: str, head: str) -> tuple[list[FileChange], list[str], list[str]]:
-    """Coleta base..head e, no HEAD atual, tambem staged, unstaged e untracked.
+    """Coleta merge-base..head e, no HEAD atual, tambem staged, unstaged e untracked.
 
+    Partir do ancestral comum evita atribuir a entrega os commits que a base ganhou depois.
     Cada diff e lido separadamente: comparar so a arvore final esconderia mudancas que se anulam.
     """
     working_tree = _targets_working_tree(repo, head)
-    diffs: list[tuple[str, ...]] = [(base, head)]
+    diffs: list[tuple[str, ...]] = [(_git(repo, "merge-base", base, head).strip(), head)]
     if working_tree:
         diffs += [("--cached",), ()]
     changes: dict[str, FileChange] = {}
