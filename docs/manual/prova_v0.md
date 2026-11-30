@@ -96,8 +96,8 @@ mostra zero entregas qualificadas; o placar oficial é `python -m core.line.v0_p
 ## Relatório
 
 `save_v0_proof_report(report)` grava `V0ProofReport.model_dump_json()` em
-`.factory/reports/v0-proof/<data>.json` (data extraída de `generated_at`, mesma convenção de
-`core/line/canary.py`). `save_v0_proof_markdown(report)` grava o mesmo conteúdo em
+`.factory/reports/v0-proof/<data>.json` (data extraída de `generated_at`, mesma convenção dos
+relatórios da fábrica). `save_v0_proof_markdown(report)` grava o mesmo conteúdo em
 `<data>.md` via `render_v0_proof_markdown` — cada linha é um fato ou uma ação da própria
 fábrica, nunca uma pergunta ao owner (o que falta vem pronto em `report.missing`, já no formato de
 ação, ver seção acima). As duas escritas são idempotentes: a mesma entrada produz os mesmos bytes,

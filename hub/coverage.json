@@ -74,17 +74,11 @@
     "POST /api/demands/guide": {
       "surface": "demands-drawer"
     },
-    "POST /api/demands/intake": {
-      "machine": "Canal de intake transacional headless acionado por CLI e agentes; a UI do Hub opera estritamente em modo de consulta (DH-02)."
-    },
     "GET /api/demands/next-id": {
       "surface": "demands-drawer"
     },
     "GET /api/demands/tickets": {
       "surface": "demands-drawer"
-    },
-    "POST /api/demands/tickets/{ticket_id}/line": {
-      "machine": "Envio de um ticket existente para a linha autonoma, acionado pelo comando /linha do Telegram e por scripts; sem controle proprio no DarkHub por enquanto (core/line/owner_intake.py)."
     },
     "POST /api/demands/tickets/{ticket_id}/line/cancel": {
       "machine": "Cancelamento de run de ticket da linha autonoma, acionado pelo comando /cancelar do Telegram e por scripts (USR-123)."
@@ -411,7 +405,7 @@
       "machine": "Webhook do GitHub assinado por HMAC; eventos aparecem via /api/webhooks/events"
     },
     "POST /api/webhooks/telegram/ops": {
-      "machine": "Webhook do bot Orchestrator (@darkfac_ops_bot): demandas, /linha, grill e botoes inline; registrado pelo Hub no startup"
+      "machine": "Webhook do bot Orchestrator (@darkfac_ops_bot): demandas, grill e botoes inline; registrado pelo Hub no startup"
     },
     "POST /api/webhooks/telegram/owner": {
       "machine": "Webhook do bot Owner (@darkfac_bot), somente alertas; registrado pelo Hub no startup"

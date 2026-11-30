@@ -360,12 +360,27 @@ def express_run_command(ticket_id: str, *, checkout_root: Path | None = None) ->
     return f"Set-Location {quoted}; python -m core.line.express_lane run --ticket {ticket_id.strip()}"
 
 
+def default_quota_gate() -> tuple[bool, str]:
+    """True when some write-capable harness is above the 15% floor (fail-closed on errors)."""
+    try:
+        from core.line.routing import pick
+
+        chosen = pick(
+            "development",
+            ["harness:claude", "harness:codex", "harness:grok"],
+            execution_context="headless",
+        )
+    except Exception as exc:
+        return False, f"quota_floor: probe failed ({exc})"
+    if chosen is None:
+        return False, "quota_floor: no harness above the critical floor"
+    return True, ""
+
+
 def quota_floor_gap() -> HostGap | None:
     """Piso de cota: algum harness de escrita precisa estar acima de 15%."""
 
     try:
-        from core.line.feeder_cycle import default_quota_gate
-
         ok, detail = default_quota_gate()
     except Exception as exc:  # a sonda entra na lista; nao esconde as outras falhas
         return HostGap("quota_floor", f"sonda falhou ({type(exc).__name__})")

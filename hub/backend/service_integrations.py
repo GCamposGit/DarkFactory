@@ -126,7 +126,7 @@ class IntegrationsMixin:
     def _build_telegram_gateway(self, role: str = "ops") -> TelegramGateway:
         """Constructs TelegramGateway with bound handlers to DarkHub core services.
 
-        `role="ops"` is the Orchestrator bot (@darkfac_ops_bot): demands, /linha, grill and every
+        `role="ops"` is the Orchestrator bot (@darkfac_ops_bot): demands, grill and every
         inline-button callback. `role="owner"` is the Owner bot (@darkfac_bot): alerts only, so it
         gets no handlers and the gateway answers commands with a pointer to the ops bot.
         """
@@ -190,15 +190,8 @@ class IntegrationsMixin:
                 source="telegram",
                 demands_service=self.demands_service,
                 title_prefix="Telegram: ",
-                submit_to_line=self.submit_ticket_to_line,
             )
-            response: Dict[str, Any] = {"ticket_id": outcome.ticket_id, "title": outcome.title, "status": outcome.status}
-            if outcome.line_message is not None:
-                response["line_message"] = outcome.line_message
-            if outcome.line_run_id:
-                response["line_run_id"] = outcome.line_run_id
-                response["status"] = self.get_demand_ticket(outcome.ticket_id).status.value
-            return response
+            return {"ticket_id": outcome.ticket_id, "title": outcome.title, "status": outcome.status}
 
         def _handle_project_demand(project_id: str, text: str, user_id: int) -> Dict[str, Any]:
             from core.line.owner_intake import submit_owner_demand
@@ -211,10 +204,6 @@ class IntegrationsMixin:
                 title_prefix="Telegram: ",
             )
             return {"ticket_id": outcome.ticket_id, "title": outcome.title, "status": outcome.status}
-
-        def _handle_line(ticket_id: str, user_id: int) -> Dict[str, Any]:
-            submission = self.submit_ticket_to_line(ticket_id)
-            return submission.model_dump()
 
         def _handle_status(ticket_id: Optional[str]) -> Dict[str, Any]:
             if ticket_id:
@@ -240,29 +229,6 @@ class IntegrationsMixin:
             )
             return {"receipt_id": receipt.receipt_id, "project_id": project_id, "digest": digest}
 
-        # HF-27-08 F (review item 5): wire the production-line grill-answer
-        # and commercial-acceptance callbacks to the same ControlStore the
-        # rest of this service uses, so a resumed job is visible immediately.
-        try:
-            from core.line.human import (
-                build_telegram_commercial_acceptance_handler,
-                build_telegram_line_grill_handler,
-            )
-
-            # Resolved lazily against the LINE store (Postgres in production), never the Hub's
-            # local SQLite: answers and wake-ups must reach the store the workers claim from.
-            def line_grill_handler(run_id: str, question_id: str, index: str, user_id: int) -> Dict[str, Any]:
-                return build_telegram_line_grill_handler(self._line_control_store())(
-                    run_id, question_id, index, user_id
-                )
-
-            def commercial_acceptance_handler(run_id: str, user_id: int) -> Dict[str, Any]:
-                return build_telegram_commercial_acceptance_handler(self._line_control_store())(run_id, user_id)
-        except Exception as exc:  # pragma: no cover - defensive, must never break the bot
-            logger.warning("Failed to wire production-line Telegram handlers: %s", exc)
-            line_grill_handler = None
-            commercial_acceptance_handler = None
-
         def _handle_cancel(target: str, user_id: int) -> Dict[str, Any]:
             submission = self.cancel_line_run(target, user_id=user_id)
             return submission.model_dump()
@@ -272,13 +238,10 @@ class IntegrationsMixin:
             state_dir=telegram_state_dir,
             demand_handler=_handle_demand,
             project_demand_handler=_handle_project_demand,
-            line_handler=_handle_line,
             cancel_handler=_handle_cancel,
             status_handler=_handle_status,
             grill_handler=_handle_grill,
             approval_handler=_handle_approval,
-            line_grill_handler=line_grill_handler,
-            commercial_acceptance_handler=commercial_acceptance_handler,
             grill_text_handler=self.record_telegram_grill_reply,
         )
 

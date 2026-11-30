@@ -124,10 +124,10 @@ nunca precisa de `CREATE`: o administrador cria a tabela e o indice (o script fa
 
 ### Passo a passo (uma vez, no Desktop, que ja esta na tailnet)
 
-1. **Descubra a URL de administrador.** E a mesma URL que o `darkfac-coordinator` usa em
+1. **Descubra a URL de administrador.** E a mesma URL que o compose `darkfac-cloud` usa em
    `DARKFAC_HF02_DATABASE_URL` (usuario dono das tabelas), mas com o host da tailnet:
    no Dokploy (`https://dokploy.ggcampos.com`) abra o projeto `darkfac-core` > compose
-   `darkfac-coordinator` > aba **Environment** e copie o valor de `DARKFAC_HF02_DATABASE_URL`. Troque o
+   `darkfac-cloud` > aba **Environment** e copie o valor de `DARKFAC_HF02_DATABASE_URL`. Troque o
    host `darkfaccore-postgresprimary-aebh67` por `100.83.176.60` (veja `docs/runbooks/HF-27-09_topology.md`,
    secao 2). O formato final e `postgresql://USUARIO:SENHA@100.83.176.60:5432/BANCO`.
 2. **Abra um PowerShell** (menu Iniciar > digite `PowerShell` > Enter) e defina a URL **so nesta

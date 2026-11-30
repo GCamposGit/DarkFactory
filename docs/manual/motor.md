@@ -620,12 +620,8 @@ artefatos de `<strip_sha>^` em diretorio temporario para validar `MERGE_PREREQUI
 mantendo falha fechada (`stage_artifact_missing`) caso haja commits pos-strip ou os
 artefatos originais nao estejam integros.
 
-No canario diario (`core/line/canary.py`), `run_daily` executa preflight antes de
-submeter novas tentativas: impede concorrencia com runs ativos de `darkfac-canary`,
-reconcilia PRs abertos de runs terminais (`failed`/`cancelled` sem jobs ativos ou
-reserva, fechando sem `--delete-branch`), bloqueia novas tentativas no mesmo dia em
-falhas estruturais nao retentaveis e deduplica alertas entre dias enquanto persistir
-a mesma assinatura estrutural (detalhes operacionais em
+O canario da nuvem (`core/line/canary.py`, com preflight e reconciliacao de PRs) foi aposentado;
+o canario diario e o da frota (`core/line/fleet_canary.py`, detalhes em
 [canary runbook](../runbooks/canary.md)).
 
 ## Isolamento de `state_root` no digest e filtro de revisao headless (USR-531 / USR-519)

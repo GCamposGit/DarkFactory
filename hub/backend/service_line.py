@@ -25,18 +25,6 @@ logger = logging.getLogger("darkhub.service")
 
 
 class LineDemandsMixin:
-    def submit_ticket_to_line(self, ticket_id: str) -> Any:
-        """Push an existing demands.json ticket into the autonomous production line."""
-        from core.line.owner_intake import submit_ticket_to_line
-
-        try:
-            store = self._line_control_store()
-        except Exception as exc:
-            from core.line.owner_intake import LineSubmission
-
-            return LineSubmission(ok=False, ticket_id=ticket_id, message=f"Store da linha indisponivel: {exc}")
-        return submit_ticket_to_line(ticket_id, demands_store=self.demands_store, store=store)
-
     def cancel_line_run(self, target: str, user_id: int = 0, reason: str = "owner_cancelled") -> Any:
         """Cancel an in-flight production line run by ticket_id or run_id (USR-123)."""
         from core.line.owner_intake import CancelResult, cancel_line_run
@@ -52,36 +40,6 @@ class LineDemandsMixin:
             user_id=user_id,
             reason=reason,
         )
-
-    def set_autonomous_intake_service(self, service: Any) -> None:
-        """Inject an AutonomousIntakeService instance (HF-08-02)."""
-        self._autonomous_intake_service = service
-
-    def get_autonomous_intake_service(self) -> Any:
-        """Get or initialize the autonomous intake service with ControlStore (HF-08-02)."""
-        if self._autonomous_intake_service is None:
-            from core.demands.autonomous_intake import AutonomousIntakeService
-            from core.workflow.control_contracts import StoreUnavailableError
-
-            try:
-                store = self._line_control_store()
-            except Exception as exc:
-                raise StoreUnavailableError(f"Underlying control store unavailable: {exc}") from exc
-
-            self._autonomous_intake_service = AutonomousIntakeService(
-                store=store,
-                demands_store=self.demands_store,
-            )
-        return self._autonomous_intake_service
-
-    def accept_autonomous_demand(
-        self,
-        command: Any,
-        now: Optional[datetime] = None,
-    ) -> Any:
-        """Accept an intake command transactionally and commit to ControlStore (HF-08-02)."""
-        service = self.get_autonomous_intake_service()
-        return service.accept(command, now=now)
 
     def run_tests(self, instruction: TestExecutionInstruction) -> DistilledTestReport:
         """Execute test suite via headless test subagent engine and return distilled report."""
@@ -165,35 +123,24 @@ class LineDemandsMixin:
 
     def get_line_status(self) -> LineStatusResponse:
         """Real-time status of the autonomous production line (USR-93)."""
-        from core.line.canary import REPORTS_DIR, green_streak, load_reports
         from core.line.acceptance import ACCEPTANCE_JSON
 
         streak = 0
         last_canary: dict[str, Any] | None = None
         live_criteria: dict[str, Any] = {}
         try:
-            # USR-215: the streak and V1/V2 come from the control store (same source as the live
-            # board); the canary report files only exist on the host that ran the canary.
+            # The streak comes from the fleet canary state (V2); V1 from the control store.
             from core.line.acceptance import verify_v1, verify_v2
 
             line_store = self._line_control_store()
-            v2 = verify_v2(store=line_store)
+            v2 = verify_v2()
             streak = int(v2.details.get("streak", 0) or 0)
             if v2.details.get("last_date"):
-                last_canary = {"date": v2.details["last_date"], "source": "control_store"}
+                last_canary = {"date": v2.details["last_date"], "source": "fleet_canary"}
             live_criteria["V2"] = v2.model_dump(mode="json")
             live_criteria["V1"] = verify_v1(store=line_store).model_dump(mode="json")
         except Exception as exc:
-            logger.warning("Failed to load canary streak from control store for line status: %s", exc)
-        if not live_criteria:
-            try:
-                reports = load_reports(REPORTS_DIR, limit=10)
-                streak = green_streak(reports)
-                if reports:
-                    last_canary = reports[-1].model_dump(mode="json")
-            except Exception as exc:
-                logger.warning("Failed to load canary streak for line status: %s", exc)
-
+            logger.warning("Failed to load canary streak for line status: %s", exc)
         active_runs: list[dict[str, Any]] = []
         try:
             store = self._line_control_store()

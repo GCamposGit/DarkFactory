@@ -28,9 +28,6 @@ runbook descreve o que roda sozinho, os limiares, os comandos de emergencia e co
 | Limpeza pre/pos-deploy | `scripts/dokploy_redeploy.py` | antes (so se livre < 8 GB) e depois de cada redeploy bem-sucedido (imagens sempre; build cache so se livre < 8 GB) | idem; `--skip-disk-hygiene` desliga |
 | Limpeza pre/pos-deploy da linha | `core/line/stage_release.py` (estagio `build_deploy`, alvos Dokploy) | antes e depois de cada deploy | mesma politica; nunca altera o resultado do estagio |
 | Limpeza de emergencia | `scripts/dokploy_redeploy.py` | quando um build falha com assinatura de disco cheio | poda tudo e manda rodar o redeploy de novo |
-| Retencao de workspaces da linha | `CloudWorker` (`core/line/workspace.py::sweep_stale_workspaces`) | a cada 6h | apaga `/workspaces/<projeto>/runs/<run>` de runs terminais ha mais de 3 dias (`DARKFAC_WORKSPACE_RETENTION_DAYS`, 0 desliga); nunca run ativo/com job vivo/em andamento neste worker; orfaos so apos 14 dias |
-| Retencao de artefatos de workflows (USR-148) | `CloudWorker` (`core/orchestrator/artifact_retention.py::sweep_stale_artifacts`) | a cada 6h (e no primeiro poll do worker) | remove `/app/.factory/artifacts/<run_id>/` de runs terminais ha mais de 30 dias (`DARKFAC_ARTIFACT_RETENTION_DAYS`, 0 desliga); ver secao 9 |
-| Retencao das refs de contexto de recuperacao (USR-169) | `CloudWorker` (`core/line/context_retention.py::sweep_recovery_contexts`) | a cada 6h (e no primeiro poll do worker) | remove do GitHub `refs/heads/darkfac-context/<run_id>` de runs terminais ha 14 dias ou mais, sem job vivo (`DARKFAC_CONTEXT_RETENTION_DAYS`, 0 desliga); ver secao 10 |
 | Logs de container limitados | `deploy/dokploy/docker-compose.{cloud,hub,n8n}.yml` | sempre | `json-file`, `max-size 10m`, `max-file 3` por servico |
 | Limpeza nativa do Dokploy | Dokploy | diario 23:50 UTC | continua como rede de seguranca |
 
@@ -45,7 +42,7 @@ em emergencia (livre <= 2 GB); se a checagem de deploy falhar, nao poda (fail-cl
 - 90%: alerta **CRITICO**.
 - No maximo 1 alerta por nivel a cada 6h (estado em `/app/.factory/artifacts/disk_guard_state.json`, no
   volume `darkfac-artifacts`, sobrevive a reinicios). Subir de 80 para 90% alerta na hora.
-- A mensagem traz usos, maiores consumidores (`/workspaces`, artefatos, test logs, e o `docker system df`
+- A mensagem traz usos, maiores consumidores (artefatos, test logs, e o `docker system df`
   do Dokploy quando disponivel), se a limpeza foi adiada (deploy em andamento) e se as credenciais do
   Dokploy estao ausentes (nesse caso diz explicitamente que a limpeza automatica esta DESATIVADA).
 - Dentro de um container `/` reporta o filesystem que sustenta `/var/lib/docker`, isto e, o disco da VPS.
@@ -68,7 +65,7 @@ artefatos, `darkfac-codex-auth`).
 ### 5.1 Garantir as variaveis do servico `darkfac-backup-cron`
 
 O compose agora injeta `DOKPLOY_API_URL`, `DOKPLOY_API_KEY` e `DARKFAC_VPS_MIN_FREE_GB`. Elas vem do
-ambiente do compose `darkfac-cloud` no Dokploy (as mesmas que o worker ja usa).
+ambiente do compose `darkfac-cloud` no Dokploy .
 
 1. Dokploy > projeto `darkfac-core` > compose `darkfac-cloud` > aba **Environment**.
 2. Confirme que existem `DOKPLOY_API_URL=https://dokploy.ggcampos.com` e `DOKPLOY_API_KEY=<chave admin>`.
@@ -101,7 +98,7 @@ Nao reinicia servicos. O padrao do Docker e 5 por servico.
 
 ### 5.4 (Opcional) Limite de log por daemon
 
-Aplica-se tambem aos apps que nao sao compose (ex.: o app `darkfac-canary`). Em `/etc/docker/daemon.json`:
+Aplica-se tambem aos apps que nao sao compose (ex.: apps avulsos). Em `/etc/docker/daemon.json`:
 
 ```json
 { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
@@ -129,7 +126,7 @@ python C:\dev\DarkFac\scripts\dokploy_redeploy.py --list
    `DARKFAC_VPS_MIN_FREE_GB=39`; no proximo ciclo (<= 30 min) o guard deve podar imagens/cache (log
    `cleaned`), e o alerta de 80% so dispara de verdade se o disco passar de 80%. Volte para `8` depois.
 4. Apos um redeploy, a saida traz `[DISK HYGIENE] pre-deploy: ...` e `[DISK HYGIENE] post-deploy: ...`.
-5. Workspaces: `docker exec darkfac-worker-1 du -sh /workspaces` fica estavel ao longo dos dias.
+5. (aposentado) `/workspaces` nao existe mais na VPS.
 
 ## 7. Timeout de settings.cleanUnusedImages (USR-180)
 
@@ -158,95 +155,13 @@ Tratamento atual:
 
 ## 8. Limites conhecidos
 
-- O espelho git por projeto (`/workspaces/<projeto>/.mirror`) cresce lentamente com o repositorio.
 - O Postgres de controle fica em outro servico do Dokploy (fora destes composes); acompanhe pelo alerta de disco.
 
-## 9. Retencao do volume `darkfac-artifacts` (USR-148)
+## 9. Retencao dos volumes da esteira da nuvem (aposentada)
 
-O volume guarda um diretorio por workflow (`<run_id>/`, escrito por `CloudArtifactStore`) mais arquivos de
-estado na raiz (`build_ledger.json`, `disk_guard_state.json`, ...). O `CloudWorker` aplica a politica abaixo
-a cada 6h (o worker e o unico processo com acesso ao control store, necessario para saber quais runs estao
-vivos); o resultado vai para o log do worker como uma linha `artifact_retention_sweep {json}` com os runs
-removidos (ou que seriam removidos), motivo, bytes liberados (`bytes_freed`) ou liberaveis em dry-run
-(`bytes_reclaimable`) e erros.
-
-| Situacao do diretorio `<run_id>/` | Acao |
-|---|---|
-| Run `active`, `waiting_*`, qualquer status nao terminal ou com job vivo (`pending`/`running`/`retry`/`replan`/`waiting_dependency`/`waiting_human`) | **Nunca removido**, por mais antigo que seja |
-| Run em execucao neste worker agora | Nunca removido |
-| Run terminal (`completed`/`failed`/`cancelled`/`succeeded`) concluido ha menos de 30 dias, ou com qualquer arquivo modificado ha menos de 30 dias | Mantido |
-| Run terminal concluido e sem escrita ha 30 dias ou mais | **Removido** |
-| Diretorio sem run no control store (orfao) sem escrita ha menos de 60 dias | Mantido |
-| Orfao sem escrita ha 60 dias ou mais | **Removido** |
-| Falha ao consultar o control store (banco fora do ar) | Mantido (fail-closed) |
-| Run terminal sem `completed_at`/`updated_at` | Mantido |
-| Arquivos na raiz, diretorios iniciados por `.` e symlinks | Nunca tocados |
-
-Variaveis (ambiente do compose `darkfac-cloud`, servico `worker`):
-
-| Variavel | Padrao | Efeito |
-|---|---|---|
-| `DARKFAC_ARTIFACT_RETENTION_DAYS` | `30` | Idade minima de runs terminais; `0` desliga o sweep |
-| `DARKFAC_ARTIFACT_ORPHAN_RETENTION_DAYS` | `60` | Idade minima de orfaos (nunca menor que a de runs terminais) |
-| `DARKFAC_ARTIFACT_RETENTION_DRY_RUN` | desligado | `1`/`true`: so loga o que removeria, nao apaga nada |
-
-Para validar antes de confiar: ponha `DARKFAC_ARTIFACT_RETENTION_DRY_RUN=1`, faca o deploy, e procure nos logs
-do worker no Dokploy a linha `artifact_retention_sweep` (campos `would_remove` e `bytes_reclaimable`);
-remova a variavel para ativar a remocao real. Valores invalidos (texto, negativos) voltam ao padrao.
-
-## 10. Retencao das refs de contexto de recuperacao (USR-169, decisao OA-005 opcao A)
-
-A integracao remove o contexto do run (`.darkfac/runs/<run_id>/`) da branch do produto, e o commit
-pre-strip fica fixado no repositorio do projeto-alvo na ref `refs/heads/darkfac-context/<run_id>`
-(`core/line/recovery_context.py`), para um rollback/retry em outro worker ainda ler SPEC e tickets. Sem
-limpeza, essas refs se acumulavam para sempre no GitHub. A politica do owner e: **limpar 14 dias apos o
-estado terminal**. O `CloudWorker` a aplica a cada 6h (e no primeiro poll do worker); o resultado vai para o
-log do worker como uma linha `context_retention_sweep {json}` com `scanned`, `kept`, `kept_reasons`,
-`removed` (run, ref e sha de cada remocao), `would_remove` (dry-run), `lease_lost` e `errors`.
-
-| Situacao da ref `darkfac-context/<run_id>` | Acao |
-|---|---|
-| Run terminal (`completed`/`failed`/`cancelled`/`succeeded`), sem job vivo, concluido ha 14 dias ou mais (contados de `completed_at`, senao `updated_at`, nunca da data do commit) | **Removida** |
-| Run terminal concluido ha menos de 14 dias | Mantida (`too_recent`) |
-| Run `active`, `waiting_*`, qualquer status nao terminal ou com job vivo (`pending`/`running`/`retry`/`replan`/`waiting_dependency`/`waiting_human`) | **Nunca removida**, por mais antiga que seja |
-| Run em execucao neste worker agora | Nunca removida (`protected`) |
-| Run desconhecido do control store (orfao) | Mantida (`unknown_run`): sem estado terminal nao ha como contar os 14 dias |
-| Run de outro projeto, run terminal sem `completed_at`/`updated_at`, falha ao consultar o control store | Mantida (fail-closed) |
-| Ref reapontada entre a leitura e a remocao | Mantida (`lease_lost`), nao e erro |
-| Nome fora de `darkfac-context/<run_id>` valido; qualquer outra ref (`df/*`, `ticket/*`, branch padrao, tags) | Nunca tocada (`invalid_ref_name`) |
-
-A remocao e segura e idempotente: o run e consultado de novo imediatamente antes de apagar (um run
-reaberto no meio mantem a ref), e o delete e um compare-and-swap
-(`git push --force-with-lease=<ref>:<sha> origin :<ref>`). Rodar de novo, ou dois workers varrendo ao mesmo
-tempo, nao gera erro. Um erro de git ou de rede em um projeto ou ref vai para `errors` e a varredura
-segue; a proxima varredura repete. O sweep usa um repositorio bare vazio em
-`/workspaces/<projeto>/.context-retention.git` so como diretorio de trabalho (sem checkout nem worktree).
-
-Variaveis (ambiente do compose `darkfac-cloud`, servico `worker`):
-
-| Variavel | Padrao | Efeito |
-|---|---|---|
-| `DARKFAC_CONTEXT_RETENTION_DAYS` | `14` | Idade minima, apos o estado terminal, para remover a ref; `0` desliga o sweep (nenhuma chamada de git) |
-| `DARKFAC_CONTEXT_RETENTION_DRY_RUN` | desligado | `1`/`true`/`yes`/`on`: so loga o que removeria, nao apaga nada |
-
-Valores invalidos (texto, vazio, negativos, `nan`) voltam ao padrao de 14 dias.
-
-Para validar antes de confiar: ponha `DARKFAC_CONTEXT_RETENTION_DRY_RUN=1`, faca o deploy, e procure nos logs
-do worker no Dokploy a linha `context_retention_sweep` (campo `would_remove`); remova a variavel para ativar a
-remocao real. Para listar as refs que existem hoje no repositorio do DarkFac:
-
-```powershell
-git -C C:\dev\DarkFac ls-remote origin "refs/heads/darkfac-context/*"
-```
-
-Recuperacao: se uma ref foi removida e o run precisa dela (por exemplo, o owner reabriu um run antigo), o sha
-removido esta no campo `removed[].sha` da linha `context_retention_sweep` daquele dia. Enquanto o GitHub
-ainda guardar o commit, a ref volta com:
-
-```powershell
-git -C C:\dev\DarkFac push origin <sha>:refs/heads/darkfac-context/<run_id>
-```
-
-Se o commit ja nao existir mais, o `restore_context` devolve `False` e o estagio falha com causa estruturada
-em vez de voltar ao desenvolvimento sem tickets; nesse caso o run precisa ser replanejado. Para suspender a
-limpeza enquanto investiga, ponha `DARKFAC_CONTEXT_RETENTION_DAYS=0` e faca o deploy.
+O `CloudWorker` (varreduras de workspaces, de artefatos de workflows e das refs de contexto de recuperacao,
+USR-148/USR-169) foi aposentado com a esteira da nuvem: nao ha mais `/workspaces` nem execucao de run na VPS.
+O volume `darkfac-artifacts` so guarda o estado do disk guard (`disk_guard_state.json`) e o `build_ledger.json`;
+o volume `darkfac-workspaces` pode ser removido no host (`docker volume rm darkfac-workspaces
+darkfac-codex-auth darkfac-canary-reports-v2`, so depois do redeploy sem os servicos antigos).
+O disk guard continua reportando `/app/.factory/artifacts` e `/app/.factory/test_logs`.

@@ -664,13 +664,10 @@ Regras da VPS (Hetzner CX23, 2 vCPU, 4 GB):
 
 | Servico | Compose | Limite |
 |---|---|---|
-| darkfac-coordinator | cloud | 512M |
-| darkfac-worker | cloud | 1536M |
 | darkfac-backup-cron | cloud | 256M |
-| darkfac-canary | cloud | 192M |
 | darkfac-pg-tailnet | cloud | 64M |
 | darkhub | hub | 512M |
-| Total | | 3072M (teto 3200M) |
+| Total | | 832M (teto 3200M) |
 
 ## Como restaurar o n8n
 
@@ -685,7 +682,7 @@ Recoloque os dois arquivos em `deploy/dokploy/`, recrie o compose no Dokploy e r
 
 ## Imagem do cloud no GHCR
 
-O job `cloud` de `.github/workflows/hub-image.yml` publica `ghcr.io/gcamposgit/darkfac-cloud:<sha>` (coordinator, worker, backup-cron, canary) junto com a imagem do Hub. O `DARKFAC_GIT_SHA` do compose `darkfac-cloud` e gravado pela propria fabrica: `scripts/dokploy_redeploy.py` (`pin_cloud_git_sha`) acrescenta `DARKFAC_GIT_SHA=<sha da imagem>` ao env do compose no Dokploy antes de cada deploy, preservando as outras variaveis. Esse sha e o do alvo quando o commit toca os paths do workflow; quando o alvo esta fora desses paths e ha runtime pendente desde o SHA live, e o ultimo ancestral que o workflow publica (USR-515). O sync segue no SHA alvo. Antes do POST o script espera a tag `ghcr.io/gcamposgit/darkfac-cloud:<sha da imagem>` no GHCR (mesmo mecanismo do Hub); se ela nao aparecer no prazo, nao grava o sha novo nem dispara o deploy, e o sha anterior continua rodando. Depois da espera, o pin e revalidado contra o SHA live sob lock antes da troca; se o Hub avancou alem dele, o deploy e recusado. A mesma protecao cobre compose, blue-green e retrigger apos um deploy joined. A verificacao pos-deploy consulta `docker.getContainers` e exige que coordinator e worker estejam saudaveis, em execucao, com a imagem GHCR no SHA exato. O titulo do deploy Dokploy fica informativo: `Manual deployment` nao invalida evidencia da imagem em execucao. O stdout registra imagem, estado e saude para cada componente; sem prova completa, o backup pos-deploy nao roda. Se Git nao provar a linha necessaria para selecionar um pin, o diff acumulado nao autoriza consultar a tag do alvo. Sem sha valido, o disparo falha fechado em vez de construir na VPS. O alcance desse atraso sai no stdout (`published=` e `reach=`).
+O job `cloud` de `.github/workflows/hub-image.yml` publica `ghcr.io/gcamposgit/darkfac-cloud:<sha>` (backup-cron) junto com a imagem do Hub. O `DARKFAC_GIT_SHA` do compose `darkfac-cloud` e gravado pela propria fabrica: `scripts/dokploy_redeploy.py` (`pin_cloud_git_sha`) acrescenta `DARKFAC_GIT_SHA=<sha da imagem>` ao env do compose no Dokploy antes de cada deploy, preservando as outras variaveis. Esse sha e o do alvo quando o commit toca os paths do workflow; quando o alvo esta fora desses paths e ha runtime pendente desde o SHA live, e o ultimo ancestral que o workflow publica (USR-515). O sync segue no SHA alvo. Antes do POST o script espera a tag `ghcr.io/gcamposgit/darkfac-cloud:<sha da imagem>` no GHCR (mesmo mecanismo do Hub); se ela nao aparecer no prazo, nao grava o sha novo nem dispara o deploy, e o sha anterior continua rodando. Depois da espera, o pin e revalidado contra o SHA live sob lock antes da troca; se o Hub avancou alem dele, o deploy e recusado. A mesma protecao cobre compose, blue-green e retrigger apos um deploy joined. A verificacao pos-deploy consulta `docker.getContainers` e exige que o `darkfac-backup-cron` esteja em execucao (saudavel quando declara healthcheck), com a imagem GHCR no SHA exato. O titulo do deploy Dokploy fica informativo: `Manual deployment` nao invalida evidencia da imagem em execucao. O stdout registra imagem, estado e saude para cada componente; sem prova completa, o backup pos-deploy nao roda. Se Git nao provar a linha necessaria para selecionar um pin, o diff acumulado nao autoriza consultar a tag do alvo. Sem sha valido, o disparo falha fechado em vez de construir na VPS. O alcance desse atraso sai no stdout (`published=` e `reach=`).
 
 Mudancas em `.factory/config/**` (precos, roteamento, registro de modelos) reconstroem a imagem do Hub (USR-397); o ledger (`.factory/demands`, `.factory/owner_actions`) continua somente dados.
 
@@ -792,8 +789,8 @@ python -m core.line.stale_active --max-actions 25 --idle-hours 24
 
 ## Canario diario da frota (29/11/2026)
 
-O canario antigo (`core/line/canary.py`) roda na nuvem pelo control store e ficou verde enquanto a
-frota do Notebook estava parada. O canario da frota (`core/line/fleet_canary.py`) mede o caminho que
+O canario antigo (nuvem) ficou verde enquanto a frota do Notebook estava parada e foi aposentado: o
+canario da frota agora e a prova de entrega e alimenta o streak do Hub e do criterio V2. O canario da frota (`core/line/fleet_canary.py`) mede o caminho que
 entrega de verdade: a partir das 06:00 de Brasilia, o gancho diario do despachante (o mesmo do resumo
 ao owner) cria um ticket fixo no produto ficticio `pilot-hello` (`Canario da frota <dia>: registrar o
 dia em CANARY.md`, tag `fleet-canary`). O ticket passa pela fila, por `run_ticket.py`, pelo portao,

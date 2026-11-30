@@ -30,3 +30,5 @@ Qualquer outra pergunta (arquitetura, biblioteca, teste, resiliencia) e descarta
 - **Links publicos funcionais**: todos os links apontam exclusivamente para endpoints publicos acessiveis externamente (`https://darkhub.ggcampos.com`), eliminando qualquer referencia a `127.0.0.1` ou `localhost`.
 
 **Sessao orfa e prazo vencido**: `inspect_pending_grill` valida `GRILL_PENDING.json` (ao menos uma pergunta e prazo). Sem sessao valida, o worker retoma o job uma vez para reconstruir; se a reconstrucao falhar, o stage termina com `grill_session_unrecoverable`. Com prazo vencido, o sweep retoma o job para aplicar respostas/defaults, nunca espera indefinida.
+
+**Canario da nuvem aposentado**: `AUTO_GRILL_PROJECT_IDS` (`darkfac-canary`) e a politica `grill_policy: "auto"` permanecem so como compatibilidade de runs antigos; o canario atual e o da frota (`core/line/fleet_canary.py`), cujo grill e local.

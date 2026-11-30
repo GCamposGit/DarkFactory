@@ -35,19 +35,15 @@ four kinds of wait.
 
 from __future__ import annotations
 
-import json
 import logging
-import subprocess
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable, Literal, Optional
+from typing import Callable, Literal, Optional
 
 from pydantic import BaseModel, Field
 
 from core.line import workspace
 from core.projects.models import ProjectDescriptor
-from core.workflow.control_contracts import JobKey
 from core.workflow.control_store import ControlStore
 
 logger = logging.getLogger(__name__)
@@ -69,13 +65,6 @@ class HumanRequest(BaseModel):
 
 
 NotifySender = Callable[[str], bool]
-
-
-def _win_kwargs() -> dict[str, Any]:
-    kwargs: dict[str, Any] = {}
-    if sys.platform == "win32":
-        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
-    return kwargs
 
 
 # --------------------------------------------------------------------------
@@ -223,25 +212,6 @@ def request_human_help(
 # --------------------------------------------------------------------------
 
 
-def run_probe(probe_cmd: str, *, timeout_s: int = 60) -> bool:
-    """Run `probe_cmd` (a shell command string) and return True on exit code 0."""
-    try:
-        proc = subprocess.run(
-            probe_cmd,
-            shell=True,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout_s,
-            **_win_kwargs(),
-        )
-    except (subprocess.TimeoutExpired, OSError) as exc:
-        logger.info("Human-request probe failed to run (%s): %s", probe_cmd, exc)
-        return False
-    return proc.returncode == 0
-
-
 def resume_blocked_job(
     store: ControlStore, run_id: str, blocking_stage: str, *, now: Optional[datetime] = None
 ) -> bool:
@@ -264,108 +234,6 @@ def resume_blocked_job(
     return resumed
 
 
-def probe_and_resume(
-    store: ControlStore,
-    project: ProjectDescriptor,
-    run_id: str,
-    *,
-    now: Optional[datetime] = None,
-) -> bool:
-    """Re-run a saved HumanRequest's `probe_cmd` (if any) and resume on success.
-
-    Used for `secret`/`account`/`repo_setting`/`infra` kinds, which resolve
-    by a deterministic check rather than an owner answer. A request with no
-    `probe_cmd` resumes unconditionally (the owner's own confirmation, via
-    whatever channel delivered it, is the "probe").
-    """
-    request = load_request(project, run_id)
-    if request is None:
-        return False
-    if request.probe_cmd and not run_probe(request.probe_cmd):
-        return False
-    return resume_blocked_job(store, run_id, request.blocking_stage, now=now)
-
-
-# --------------------------------------------------------------------------
-# Telegram callback wiring (HF-27-08 item F)
-# --------------------------------------------------------------------------
-
-
-def build_telegram_line_grill_handler(
-    store: ControlStore, *, project_resolver: Optional[Callable[[str], Optional[ProjectDescriptor]]] = None
-) -> Callable[[str, str, str, int], dict[str, Any]]:
-    """`TelegramGateway.line_grill_handler` for `cb:grill:<run_id>#<question_id>:<index>`.
-
-    Resolves the project from the run's grill job (`ControlStore.find_job`,
-    `ticket_id` is the project id for line runs), calls
-    `stage_grill.submit_grill_answers`, then resumes only the grill job --
-    per stage_grill's own docstring, the next `run_grill()` reconciles
-    partial answers (not every question needs to be answered before the
-    job resumes; a still-incomplete set returns `waiting_human` again).
-    """
-    from core.line.bindings import default_project_resolver, project_for_run
-
-    resolver = project_resolver or default_project_resolver()
-
-    def _handler(run_id: str, question_id: str, index: str, user_id: int) -> dict[str, Any]:
-        del user_id
-        from core.line import stage_grill
-
-        job_key = store.find_job(run_id, "grill")
-        if job_key is None:
-            return {"resumed": False}
-        recorder = getattr(store, "record_grill_answer", None)
-        if recorder is not None:
-            # Record the answer in the control store and wake only the grill job: the worker applies
-            # it on the next claim. Needs no git access, so the DarkHub (no git) can do it.
-            recorder(run_id, question_id, index, datetime.now(UTC))
-            return {"resumed": resume_blocked_job(store, run_id, "grill")}
-        project = project_for_run(store, run_id, resolver)
-        if project is None:
-            return {"resumed": False}
-        submitted = stage_grill.submit_grill_answers(project, run_id, {question_id: index})
-        if not submitted:
-            return {"resumed": False}
-        resumed = resume_blocked_job(store, run_id, "grill")
-        return {"resumed": resumed}
-
-    return _handler
-
-
-def build_telegram_commercial_acceptance_handler(
-    store: ControlStore, *, project_resolver: Optional[Callable[[str], Optional[ProjectDescriptor]]] = None
-) -> Callable[[str, int], dict[str, Any]]:
-    """`TelegramGateway.commercial_acceptance_handler` for `cb:accept:<run_id>` (D-g).
-
-    Resolves the project and `merge_sha` from the waiting `build_deploy`
-    job's `input_refs` (`[pr_url, merge_sha]`, per `stage_release`'s own
-    docstring), records the acceptance, then resumes only that job.
-    """
-    from core.line.bindings import default_project_resolver, project_for_run
-
-    resolver = project_resolver or default_project_resolver()
-
-    def _handler(run_id: str, user_id: int) -> dict[str, Any]:
-        del user_id
-        from core.line.stage_release import default_state_store, record_commercial_acceptance
-
-        job_key = store.find_job(run_id, "build_deploy", status="waiting_human")
-        if job_key is None:
-            return {"resumed": False}
-        project = project_for_run(store, run_id, resolver)
-        if project is None:
-            return {"resumed": False}
-        input_refs = store.get_latest_success_output_refs(run_id, exclude_stage="build_deploy")
-        sha = input_refs[-1] if input_refs else ""
-        if not sha:
-            return {"resumed": False}
-        record_commercial_acceptance(default_state_store(project), project.id, run_id, sha)
-        resumed = resume_blocked_job(store, run_id, "build_deploy")
-        return {"resumed": resumed, "sha": sha}
-
-    return _handler
-
-
 __all__ = [
     "HumanRequest",
     "HumanRequestKind",
@@ -373,9 +241,5 @@ __all__ = [
     "load_request",
     "notify_human_request",
     "request_human_help",
-    "run_probe",
     "resume_blocked_job",
-    "probe_and_resume",
-    "build_telegram_line_grill_handler",
-    "build_telegram_commercial_acceptance_handler",
 ]

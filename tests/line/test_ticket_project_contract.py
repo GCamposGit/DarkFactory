@@ -8,9 +8,7 @@ import pytest
 
 from core.demands.models import UserTicket
 from core.line import bindings, owner_intake
-from core.orchestrator.cloud_worker import CloudWorker
 from core.projects.models import ProjectDescriptor
-from core.workflow.control_contracts import StageResult
 from core.workflow.control_store import SQLiteControlStore
 
 
@@ -23,35 +21,6 @@ def _accept(store: SQLiteControlStore, ticket_id: str = "AUDIT-READONLY", projec
     receipt = store.accept(owner_intake.command_for_ticket(ticket), datetime.now(UTC))
     assert receipt.run_id
     return receipt.run_id
-
-
-def test_public_ticket_reaches_grill_handler_of_its_project(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    store = _store(tmp_path)
-    run_id = _accept(store)
-    seen: dict[str, object] = {}
-
-    def fake_run_grill(project, rid, demand_text, **kwargs):
-        seen["project"] = project.id
-        seen["run_id"] = rid
-        return StageResult(outcome="success", output_refs=["grill-ok"])
-
-    monkeypatch.setattr(bindings.stage_grill, "run_grill", fake_run_grill)
-    # real default resolver (project registry): NOT a permissive stub
-    registry = bindings.build_line_registry(["grill_engine", "git", "harness:any"], store=store)
-    worker = CloudWorker(
-        worker_id="w1", max_slots=1, store=store,
-        capabilities=["grill_engine", "git", "harness:any"], registry=registry,
-    )
-
-    assert worker.poll_and_execute_once() is True
-
-    assert seen == {"project": "darkfac", "run_id": run_id}
-    status = store.get_run_status(run_id)
-    assert status["project_id"] == "darkfac"
-    grill = next(j for j in status["jobs"] if j["stage"] == "grill")
-    assert grill["ticket_id"] == "AUDIT-READONLY"
-    assert store.get_run_payload(run_id)["ticket_id"] == "AUDIT-READONLY"
-    assert grill["cause_code"] in (None, "")
 
 
 def test_accept_is_idempotent_and_keeps_ticket_identity(tmp_path) -> None:
@@ -108,62 +77,6 @@ def test_unknown_project_error_is_preserved_for_unregistered_run_project(tmp_pat
         bindings._resolve_project(ctx, lambda pid: None)
 
 
-def test_planning_successor_keeps_persisted_project_and_business_ticket(tmp_path, monkeypatch) -> None:
-    from core.workflow.successors import materialize_result
-
-    store = _store(tmp_path)
-    run_id = _accept(store, ticket_id="USR-315")
-    claim = store.claim("grill-worker", ["grill_engine", "git", "harness:any"], datetime.now(UTC))
-    assert claim is not None
-    result = StageResult(outcome="success", output_refs=["grill-ok"])
-    store.finish(claim, result, datetime.now(UTC))
-    materialize_result(claim.job_key, result, store, now=datetime.now(UTC))
-    seen = []
-
-    def planning(project, rid, **kwargs):
-        seen.append((project.id, rid))
-        return StageResult(outcome="success", output_refs=["planning-ok"])
-
-    monkeypatch.setattr(bindings.stage_planning, "run_planning", planning)
-    caps = ["planner", "git", "harness:any"]
-    worker = CloudWorker(worker_id="planning-worker", max_slots=1, store=store, capabilities=caps,
-                         registry=bindings.build_line_registry(caps, store=store))
-    monkeypatch.setattr(worker, "_agent_route_unavailable", lambda stage: None)
-    assert worker.poll_and_execute_once()
-    assert seen == [("darkfac", run_id)]
-    jobs = store.get_run_status(run_id)["jobs"]
-    assert next(j for j in jobs if j["stage"] == "planning")["ticket_id"] == "USR-315"
-
-
-@pytest.mark.parametrize("fault,cause", [
-    ("unavailable", "project_lookup_unavailable"),
-    ("missing", "run_missing"),
-    ("empty", "run_project_missing"),
-])
-def test_failed_identity_lookup_never_resolves_ticket_or_leaves_running_job(
-    tmp_path, monkeypatch, fault, cause
-) -> None:
-    store = _store(tmp_path)
-    run_id = _accept(store, ticket_id="USR-315")
-
-    def identity(rid):
-        if fault == "unavailable":
-            raise RuntimeError("private connection detail")
-        return None if fault == "missing" else {"project_id": ""}
-
-    monkeypatch.setattr(store, "get_run_identity", identity)
-    resolved = []
-    caps = ["grill_engine", "git", "harness:any"]
-    registry = bindings.build_line_registry(caps, store=store, project_resolver=lambda pid: resolved.append(pid))
-    worker = CloudWorker(worker_id="worker", max_slots=1, store=store, capabilities=caps, registry=registry)
-    assert worker.poll_and_execute_once()
-    job = store.get_run_status(run_id)["jobs"][0]
-    assert job["cause_code"] == cause
-    assert job["status"] == ("retry" if fault == "unavailable" else "failed")
-    assert not resolved
-    assert "private" not in job["cause_code"]
-
-
 def test_missing_context_project_never_uses_ticket_as_legacy_project(tmp_path) -> None:
     from core.workflow.control_contracts import Claim, JobKey, StageContext
 
@@ -192,21 +105,6 @@ def test_project_lookup_never_uses_fallback_for_unknown_run(tmp_path) -> None:
     asked = []
     assert bindings.project_for_run(_store(tmp_path), "missing", lambda pid: asked.append(pid)) is None
     assert not asked
-
-
-def test_registered_projects_with_same_ticket_prefix_resolve_separately(tmp_path) -> None:
-    from core.workflow.control_contracts import Claim, JobKey
-
-    store = _store(tmp_path)
-    worker = CloudWorker(worker_id="w", max_slots=1, store=store, capabilities=[])
-    resolver = bindings.default_project_resolver()
-    for pid, tid in [("darkfac", "USR-315"), ("pilot-hello", "USR-316")]:
-        run_id = _accept(store, ticket_id=tid, project_id=pid)
-        claim = Claim(job_key=JobKey(run_id=run_id, ticket_id=tid, plan_version="1", stage="planning", iteration=0),
-                      lease_id="l", owner="w", fencing_token=1, expires_at=datetime.now(UTC).isoformat())
-        context = worker._build_stage_context(claim)
-        assert context.claim.job_key.ticket_id == tid
-        assert bindings._resolve_project(context, resolver).id == pid
 
 
 def test_postgres_identity_failure_is_not_an_absent_run() -> None:

@@ -24,9 +24,7 @@ from core.line.agent_cli import AgentRequest, _run_bounded, run_agent
 from core.line.cancellation import RunCancelledError, run_scope
 from core.line.workspace import checkout, commit, push, write_context
 from core.orchestrator.adapters.control_postgres import PostgresControlStore
-from core.orchestrator.cloud_worker import CloudWorker
-from core.workflow.control_contracts import IntakeCommand, RuntimeOwner, StageResult
-from core.workflow.handlers import HandlerRegistry
+from core.workflow.control_contracts import IntakeCommand, RuntimeOwner
 from tests.line.test_workspace import _git, _init_bare_origin, _project
 
 # The agent prints its own pid and its child's pid, then sleeps. A real agent CLI behaves the same way
@@ -292,104 +290,6 @@ def _accept_grill(store: PostgresControlStore) -> str:
     receipt = store.accept(cmd, datetime.now(UTC))
     assert receipt.run_id is not None
     return receipt.run_id
-
-
-class _AgentThenPublishHandler:
-    """Stands in for DevelopmentStage: run a long agent, then try to commit what it produced."""
-
-    def __init__(self, agent_argv: list[str], pid_sink: dict[str, Any]) -> None:
-        self.agent_argv = agent_argv
-        self.sink = pid_sink
-
-    def handle(self, context: Any) -> StageResult:
-        res = _run_bounded(self.agent_argv, timeout_s=300.0, grace_s=5.0)
-        self.sink["stdout"] = res.stdout
-        self.sink["cancelled"] = res.cancelled
-        try:
-            cancellation.ensure_not_cancelled(context.claim.job_key.run_id)
-        except RunCancelledError:
-            self.sink["publish_blocked"] = True
-            raise
-        self.sink["published"] = True
-        return StageResult(outcome="success", output_refs=["sha-never"])
-
-
-def test_worker_stops_agent_when_run_is_cancelled(
-    store: PostgresControlStore, fake_agent: list[str], fast_polls: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    sink: dict[str, Any] = {}
-    registry = HandlerRegistry()
-    registry[("grill", "v1")] = _AgentThenPublishHandler(fake_agent, sink)
-    worker = CloudWorker(
-        worker_id="w1", max_slots=1, store=store, capabilities=["grill_engine", "git", "harness:any"],
-        registry=registry,
-    )
-    notified: list[str] = []
-    monkeypatch.setattr(worker, "_notify_stage_outcome", lambda claim, result: notified.append("x"))
-    marked: list[tuple[str, str]] = []
-    monkeypatch.setattr(ws_mod, "mark_run_cancelled", lambda pid, rid, reason="": marked.append((pid, rid)) or True)
-
-    run_id = _accept_grill(store)
-
-    def cancel_when_agent_started() -> None:
-        deadline = time.monotonic() + 30.0
-        while time.monotonic() < deadline:
-            time.sleep(0.2)
-            status = store.get_run_status(run_id)
-            job = next((j for j in status["jobs"] if j["stage"] == "grill"), None)
-            if job and job["status"] == "running":
-                time.sleep(1.5)  # let the fake agent spawn its child
-                store.cancel_run(run_id, reason="owner_cancelled", actor="owner")
-                return
-
-    canceller = threading.Thread(target=cancel_when_agent_started, daemon=True)
-    canceller.start()
-    start = time.perf_counter()
-    executed = worker.poll_and_execute_once()
-    elapsed = time.perf_counter() - start
-    canceller.join(timeout=5.0)
-
-    assert executed is True
-    assert elapsed < 60.0, f"worker stayed {elapsed:.1f}s on a cancelled run"
-    assert sink["cancelled"] is True
-    assert sink.get("publish_blocked") is True and "published" not in sink
-    agent_pid, child_pid = _pids(sink["stdout"])
-    assert _wait_dead(agent_pid) and _wait_dead(child_pid)
-
-    status = store.get_run_status(run_id)
-    assert status["status"] == "cancelled"
-    for job in status["jobs"]:
-        assert job["status"] == "cancelled"
-        assert job["cause_code"] == "owner_cancelled"
-    assert len(status["jobs"]) == 1, "a successor job was scheduled for a cancelled run"
-    assert notified == [], "the owner was notified about a discarded result"
-    assert marked and marked[0][1] == run_id, "the run workspace was not marked cancelled"
-
-
-def test_worker_without_cancel_finishes_normally(store: PostgresControlStore, tmp_path: Path, fast_polls: None) -> None:
-    class _Handler:
-        def handle(self, context: Any) -> StageResult:
-            script = tmp_path / "quick.py"
-            script.write_text(QUICK_AGENT_SCRIPT, encoding="utf-8")
-            res = _run_bounded([sys.executable, str(script)], timeout_s=30.0)
-            assert res.cancelled is False and "QUICK_OK" in res.stdout
-            cancellation.ensure_not_cancelled(context.claim.job_key.run_id)
-            return StageResult(outcome="failed", cause_code="plain_failure")
-
-    registry = HandlerRegistry()
-    registry[("grill", "v1")] = _Handler()
-    worker = CloudWorker(
-        worker_id="w1", max_slots=1, store=store, capabilities=["grill_engine", "git", "harness:any"],
-        registry=registry,
-    )
-    run_id = _accept_grill(store)
-    assert worker.poll_and_execute_once() is True
-
-    status = store.get_run_status(run_id)
-    job = next(j for j in status["jobs"] if j["stage"] == "grill")
-    assert job["status"] == "failed"
-    assert job["cause_code"] == "plain_failure"
-    assert status["status"] != "cancelled"
 
 
 def test_no_scope_leaks_between_tests() -> None:

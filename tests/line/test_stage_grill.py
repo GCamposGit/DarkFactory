@@ -562,12 +562,6 @@ def test_is_auto_grill_matches_canary_project_and_payload_flag():
     assert stage_grill.is_auto_grill(other, None) is False
 
 
-def test_canary_project_id_is_in_sync_with_the_canary_module():
-    from core.line import canary
-
-    assert canary.CANARY_PROJECT_ID in stage_grill.AUTO_GRILL_PROJECT_IDS
-
-
 def test_grill_handler_passes_the_auto_policy_through_bindings(project, monkeypatch):
     from core.line.bindings import GrillStageHandler
 

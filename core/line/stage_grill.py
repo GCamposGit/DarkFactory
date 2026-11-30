@@ -75,7 +75,7 @@ _OWNER_CATEGORIES = frozenset({"objective", "success", "business", "new_secret",
 _BLOCKING_KINDS = frozenset({"business", "intent", "secret", "account", "objective", "success", "new_secret", "acceptance"})
 # Canary demands must never wait for a human: their intent/business questions are resolved
 # immediately with the recommended answer (tag `auto_canary`). A run is a canary run when its
-# payload says `grill_policy: "auto"` (set by core.line.canary) or when it belongs to one of these
+# payload says `grill_policy: "auto"` (legacy flag) or when it belongs to one of these
 # projects (covers runs accepted before the flag existed, e.g. an already-pending grill).
 AUTO_GRILL_POLICY = "auto"
 AUTO_GRILL_PROJECT_IDS = frozenset({"darkfac-canary"})

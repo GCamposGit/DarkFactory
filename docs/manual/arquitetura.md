@@ -86,14 +86,14 @@ Módulos que permanecem, todos com chamador em produção:
 
 | Módulo | Para que serve | Quem usa |
 | --- | --- | --- |
-| `guard.py` | Lista de arquivos de governança protegidos | `core/line/protected_edit.py`, `dogfood.py` |
+| `guard.py` | Lista de arquivos de governança protegidos | `core/line/protected_edit.py` |
 | `delivery.py` | Contratos de entrega e integração | `hub/backend/webhooks.py` |
 | `build_artifacts.py`, `deployment_adapter.py`, `compose_render.py`, `bluegreen.py` | Artefatos imutáveis, deploy e blue-green | `core/line/stage_release.py`, `scripts/dokploy_*.py` |
 | `release_pipeline.py` | Pipeline de release (build, staging, produção, backup) | `core/workflow/release_handlers.py`, `hub/backend/service.py` |
-| `cloud_coordinator.py`, `cloud_worker.py`, `cloud_db.py`, `cloud_artifacts.py`, `artifact_retention.py`, `adapters/control_postgres.py` | Coordenação de workers na nuvem e banco de controle | `scripts/start_fleet_worker.py`, `core/line/*` |
+| `cloud_db.py`, `adapters/control_postgres.py` | Banco de controle (Postgres) e fila canônica; o coordenador, o worker e os artefatos da nuvem foram aposentados (a execução é da frota: `run_ticket.py` + `core/line/fleet_dispatcher.py`) | `scripts/start_fleet_worker.py` (probe), `core/line/*` |
 | `context.py` | Contexto de aprendizado | `core/learning/service.py` |
 
-O coordenador passa o horário de cada ciclo ao control store. SQLite e PostgreSQL usam esse
+A reserva de ciclo da frota (`LineLock`) passa o horário ao control store. SQLite e PostgreSQL usam esse
 horário para filtrar novas admissões por `not_before` e deixam expirar as reservas que só têm
 jobs pendentes com prazo futuro.
 

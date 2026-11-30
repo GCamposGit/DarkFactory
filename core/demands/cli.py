@@ -53,9 +53,6 @@ def _build_parser() -> argparse.ArgumentParser:
     create_p.add_argument("--horizon", default="now", choices=["now", "next", "later", "exploratory", "unscheduled"])
     create_p.add_argument("--type", default="feature", choices=["feature", "quality", "infrastructure", "operations", "documentation"])
     create_p.add_argument("--force-heuristic", action="store_true", help="Force deterministic script without Ollama")
-    create_p.add_argument("--mode", choices=["autonomous", "documentary"], default="documentary", help="Intake execution mode")
-    create_p.add_argument("--external-id", default=None, help="External ID for idempotency and replay")
-    create_p.add_argument("--store-path", default=None, help="Path to control database")
     create_p.add_argument("--json", action="store_true", help="Output raw JSON")
 
     # list command
@@ -82,22 +79,6 @@ def _build_parser() -> argparse.ArgumentParser:
     grill_p.add_argument("--force-heuristic", action="store_true", help="Force deterministic questions without Ollama")
     grill_p.add_argument("--answers", default=None, help="JSON string with custom answers dict")
     grill_p.add_argument("--json", action="store_true", help="Output raw JSON")
-
-    # intake command (HF-08)
-    intake_p = subparsers.add_parser("intake", help="Submit a demand, evaluate Grill clarity (G1), and register run")
-    intake_p.add_argument("--title", required=True, help="Demand title")
-    intake_p.add_argument("--problem", default="", help="Problem statement")
-    intake_p.add_argument("--journey", default="", help="Core user journey")
-    intake_p.add_argument("--non-goals", nargs="*", default=[], help="List of non-goals")
-    intake_p.add_argument("--criteria", nargs="*", default=[], help="Acceptance criteria")
-    intake_p.add_argument("--audio-file", default=None, help="Audio file to transcribe via Skill 09")
-    intake_p.add_argument("--project", default="darkfac", help="Project identifier")
-    intake_p.add_argument("--priority", type=int, default=0, help="Queue priority (larger values run first)")
-    intake_p.add_argument("--mode", choices=["autonomous", "documentary"], default="autonomous", help="Intake execution mode")
-    intake_p.add_argument("--external-id", default=None, help="External ID for idempotency and replay")
-    intake_p.add_argument("--store-path", default=None, help="Path to control database")
-    intake_p.add_argument("--force-heuristic", action="store_true", help="Force deterministic script")
-    intake_p.add_argument("--json", action="store_true", help="Output raw JSON")
 
     complete_p = subparsers.add_parser("complete", help="Close a ticket delivered to origin/main, proving the sha")
     complete_p.add_argument("ticket_id", help="Ticket ID (e.g. USR-447)")
@@ -162,6 +143,37 @@ def main() -> int:
     service = build_default_demands_service(PROJECT_ROOT)
 
     if args.command == "guide":
+        inp = DemandInput(
+            project_id=args.project,
+            priority=args.priority,
+            title=args.title,
+            problem_statement=args.problem,
+            core_journey=args.journey,
+            non_goals=args.non_goals,
+            acceptance_criteria=args.criteria,
+        )
+        guidance = service.guide_demand(inp, force_heuristic=args.force_heuristic)
+        if args.json:
+            print(guidance.model_dump_json(indent=2))
+        else:
+            print(f"=== Orientações de Demanda (Motor: {guidance.engine_used} - Custo: ${guidance.cost_usd:.2f}) ===")
+            print(f"Score de Prontidão: {guidance.readiness_score}/100 {'[PRONTO]' if guidance.is_ready else '[INCOMPLETO]'}")
+            if guidance.missing_elements:
+                print("\nPendências identificadas:")
+                for m in guidance.missing_elements:
+                    print(f"  - {m}")
+            if guidance.suggestions:
+                print("\nSugestões:")
+                for s in guidance.suggestions:
+                    print(f"  * {s}")
+            if guidance.suggested_ticket:
+                t = guidance.suggested_ticket
+                print(f"\nTicket sugerido: [{t.id}] {t.title}")
+                print(f"Tags: {', '.join(t.tags)}")
+                print(f"Reachability: {t.reachability_contract}")
+        return 0
+
+    elif args.command == "create":
         inp = DemandInput(
             project_id=args.project,
             priority=args.priority,
@@ -379,67 +391,6 @@ def main() -> int:
             for ng in result.refined_ticket.non_goals:
                 print(f"  - {ng}")
         return 0
-
-    elif args.command == "intake":
-        import hashlib
-        from datetime import UTC, datetime
-        from core.workflow.control_contracts import (
-            IdempotencyConflict,
-            IntakeCommand,
-            StoreUnavailableError,
-        )
-        from core.workflow.control_store import SQLiteControlStore
-        from core.demands.autonomous_intake import AutonomousIntakeService
-
-        ext_id = args.external_id or f"cli-{args.project}-{hashlib.sha256(args.title.encode('utf-8')).hexdigest()[:12]}"
-        db_path = Path(args.store_path) if args.store_path else state_root() / "control.db"
-
-        try:
-            db_path.parent.mkdir(parents=True, exist_ok=True)
-            store = SQLiteControlStore(db_path=db_path)
-            auto_service = AutonomousIntakeService(store=store, demands_store=service.store)
-
-            cmd = IntakeCommand(
-                channel="cli",
-                external_id=ext_id,
-                project_id=args.project,
-                payload={
-                    "title": args.title,
-                    "problem": args.problem,
-                    "journey": args.journey,
-                    "non_goals": args.non_goals,
-                    "criteria": args.criteria,
-                    "priority": args.priority,
-                },
-                mode=args.mode,
-                policy_ref="policy-v1",
-            )
-            receipt = auto_service.accept(cmd, datetime.now(UTC))
-
-            if args.json:
-                ticket = service.store.get_ticket(receipt.demand_id)
-                ticket_dict = ticket.model_dump(mode="json") if ticket else {"id": receipt.demand_id, "title": args.title}
-                out_dict = {
-                    **receipt.model_dump(mode="json"),
-                    "receipt": receipt.model_dump(mode="json"),
-                    "ticket": ticket_dict,
-                    "ready_for_spec": True,
-                    "status": "accepted",
-                    "pending_questions": [],
-                }
-                print(json.dumps(out_dict, indent=2))
-            else:
-                print(f"[OK] Demanda {receipt.demand_id} aceita atomicamente no ControlStore!")
-                print(f"Run ID: {receipt.run_id} | Initial Job: {receipt.initial_job_id}")
-                print(f"External ID: {ext_id} | Modo: {receipt.mode}")
-            return 0
-        except IdempotencyConflict as err:
-            print(f"[CONFLITO] Conflito de idempotência na demanda '{ext_id}': {err}", file=sys.stderr)
-            return 1
-        except Exception as exc:
-            # Undisposable store must never pretend to accept
-            print(f"[ERRO] Falha na persistência transacional da demanda: {exc}", file=sys.stderr)
-            return 1
 
     elif args.command == "plan":
         ticket = service.get_ticket(args.ticket_id)

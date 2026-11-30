@@ -372,16 +372,6 @@ ALLOWLIST: tuple[AllowlistEntry, ...] = (
         reason="sentinela que prova a redacao de chaves no diagnostico de retry do agente",
     ),
     AllowlistEntry(
-        path="tests/line/test_claude_probe_hardening.py",
-        patterns=(_ANTHROPIC,),
-        reason="sentinela que prova que o probe do Claude nao vaza a chave no resultado",
-    ),
-    AllowlistEntry(
-        path="tests/test_continuous_observer.py",
-        patterns=(_GITHUB,),
-        reason="sentinela de token do GitHub para provar a redacao do observador continuo",
-    ),
-    AllowlistEntry(
         path="tests/test_dokploy_redeploy.py",
         patterns=(_OPENAI,),
         reason="sentinela de chave marcada como 'leak' para provar que o redeploy nao a imprime",

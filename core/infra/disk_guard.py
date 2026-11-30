@@ -34,7 +34,7 @@ logger = logging.getLogger("darkfac.infra.disk_guard")
 
 DEFAULT_CHECK_INTERVAL_MINUTES = 30.0
 DEFAULT_PRUNE_INTERVAL_HOURS = 6.0
-DEFAULT_REPORT_PATHS = "/workspaces,/app/.factory/artifacts,/app/.factory/test_logs"
+DEFAULT_REPORT_PATHS = "/app/.factory/artifacts,/app/.factory/test_logs"
 DEFAULT_TEST_LOG_DIR = "/app/.factory/test_logs"
 DEFAULT_TEST_LOG_RETENTION_DAYS = 14.0
 

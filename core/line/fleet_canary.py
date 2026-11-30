@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -176,6 +177,45 @@ def _tick(now: datetime, path: Path, create: Callable[[str], str],
     if changed:
         _write_state(path, state)
     return state
+
+
+_TITLE_DAY = re.compile(r"Canario da frota (\d{4}-\d{2}-\d{2})")
+
+
+def state_from_queue(tickets: list[Any] | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """Canary days rebuilt from the canonical queue (readable by the Hub on the VPS).
+
+    The state file lives on the host that runs the dispatcher; the queue is shared. A day is green
+    when its ticket completed, red after ``DEADLINE`` without completing, pending otherwise.
+    """
+    if tickets is None:
+        from core.demands import queue_store
+
+        tickets = queue_store.list_queue_tickets()
+    moment = now or datetime.now(timezone.utc)
+    days: dict[str, dict[str, Any]] = {}
+    for ticket in tickets:
+        match = _TITLE_DAY.search(str(getattr(ticket, "title", "")))
+        if TAG not in (getattr(ticket, "tags", None) or []) or match is None:
+            continue
+        status = getattr(getattr(ticket, "status", None), "value", str(getattr(ticket, "status", "")))
+        created = getattr(ticket, "created_at", None)
+        if status in _DONE:
+            result: str | None = "green"
+        elif isinstance(created, datetime) and moment - created >= DEADLINE:
+            result = "red"
+        else:
+            result = None
+        day = match.group(1)
+        if days.get(day, {}).get("result") != "green":
+            days[day] = {"ticket_id": ticket.id, "result": result}
+    return {"days": days}
+
+
+def current_state() -> dict[str, Any]:
+    """Queue-derived state when the queue has canary tickets, else the local state file."""
+    queued = state_from_queue()
+    return queued if queued["days"] else _read_state(_state_path())
 
 
 def green_streak(state: dict[str, Any]) -> int:

@@ -10,7 +10,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from fastapi import status
 from fastapi.testclient import TestClient
 
 from core.demands.models import UserTicket
@@ -27,7 +26,7 @@ from hub.backend.service import HubService
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in (*owner_intake.DATABASE_URL_ENVS, owner_intake.AUTOSUBMIT_ENV, owner_intake.PROJECTS_ENV):
+    for name in (*owner_intake.DATABASE_URL_ENVS, owner_intake.PROJECTS_ENV):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -163,22 +162,14 @@ def test_line_store_falls_back_when_no_database_url(store) -> None:
     assert owner_intake.open_line_store(fallback=store) is store
 
 
-def test_database_url_precedence_and_autosubmit_switch(monkeypatch) -> None:
-    assert owner_intake.line_database_url() is None and owner_intake.autosubmit_enabled() is False
+def test_database_url_precedence(monkeypatch) -> None:
+    assert owner_intake.line_database_url() is None
     monkeypatch.setenv("DARKHUB_CONTROL_DATABASE_URL", "postgresql://control")
     assert owner_intake.line_database_url() == "postgresql://control"
     monkeypatch.setenv("DARKFAC_HF02_DATABASE_URL", "postgresql://hf02")
     assert owner_intake.line_database_url() == "postgresql://hf02"
     monkeypatch.setenv("DARKHUB_LINE_DATABASE_URL", "postgresql://line")
     assert owner_intake.line_database_url() == "postgresql://line"
-    assert owner_intake.autosubmit_enabled() is True  # URL present -> on by default
-    monkeypatch.setenv(owner_intake.AUTOSUBMIT_ENV, "false")
-    assert owner_intake.autosubmit_enabled() is False  # explicit kill switch wins
-    monkeypatch.delenv("DARKHUB_LINE_DATABASE_URL")
-    monkeypatch.delenv("DARKFAC_HF02_DATABASE_URL")
-    monkeypatch.delenv("DARKHUB_CONTROL_DATABASE_URL")
-    monkeypatch.setenv(owner_intake.AUTOSUBMIT_ENV, "true")
-    assert owner_intake.autosubmit_enabled() is True  # explicit opt-in without URL
 
 
 # --------------------------------------------------------------------------
@@ -202,32 +193,12 @@ def _hub_ticket(service: HubService, ticket_id: str = "USR-62") -> None:
     )
 
 
-def test_hub_endpoint_pushes_an_existing_ticket_into_the_line(hub, store) -> None:
-    service, client = hub
-    _hub_ticket(service)
-
-    resp = client.post("/api/demands/tickets/USR-62/line")
-
-    assert resp.status_code == status.HTTP_202_ACCEPTED
-    body = resp.json()
-    assert body["ok"] is True and body["run_id"] and body["ticket_id"] == "USR-62"
-    assert _run_count(store) == 1
-    again = client.post("/api/demands/tickets/USR-62/line")
-    assert again.status_code == status.HTTP_202_ACCEPTED and again.json()["run_id"] == body["run_id"]
-    assert _run_count(store) == 1
 
 
-def test_hub_endpoint_error_codes(hub) -> None:
-    service, client = hub
-    assert client.post("/api/demands/tickets/USR-404/line").status_code == status.HTTP_404_NOT_FOUND
-    service.demands_store.save_ticket(
-        UserTicket(id="USR-71", project_id="site-ggcampos", title="Outro projeto", problem_statement="x")
-    )
-    assert client.post("/api/demands/tickets/USR-71/line").status_code == 422
 
 
 # --------------------------------------------------------------------------
-# Telegram: /linha and /demand
+# Telegram: /demand
 # --------------------------------------------------------------------------
 
 
@@ -255,30 +226,11 @@ def _update(update_id: int, text: str) -> dict:
     }
 
 
-def test_telegram_linha_command_pushes_the_ticket_and_reports_the_run(hub, store, tmp_path) -> None:
-    service, _client = hub
-    _hub_ticket(service)
-    gateway = _gateway(tmp_path, service)
-
-    result = gateway.process_update(_update(1, "/linha usr-62"))
-
-    assert result.authorized and result.target_id == "USR-62" and result.error is None
-    assert "enviado a linha" in (result.response_text or "")
-    assert _run_count(store) == 1
 
 
-def test_telegram_linha_reports_unknown_ticket_and_usage(hub, store, tmp_path) -> None:
-    service, _client = hub
-    gateway = _gateway(tmp_path, service)
-
-    unknown = gateway.process_update(_update(2, "/linha USR-404"))
-    assert "nao encontrado" in (unknown.response_text or "") and unknown.error
-    usage = gateway.process_update(_update(3, "/linha"))
-    assert "Uso: /linha" in (usage.response_text or "")
-    assert _run_count(store) == 0
 
 
-def test_telegram_demand_does_not_touch_the_line_unless_autosubmit_is_on(hub, store, tmp_path) -> None:
+def test_telegram_demand_registers_a_ticket_and_never_touches_the_cloud_line(hub, store, tmp_path) -> None:
     service, _client = hub
     gateway = _gateway(tmp_path, service)
 
@@ -289,29 +241,8 @@ def test_telegram_demand_does_not_touch_the_line_unless_autosubmit_is_on(hub, st
     assert _run_count(store) == 0
 
 
-def test_telegram_demand_enqueues_a_line_run_when_autosubmit_is_on(hub, store, tmp_path, monkeypatch) -> None:
-    service, _client = hub
-    monkeypatch.setenv(owner_intake.AUTOSUBMIT_ENV, "true")
-    gateway = _gateway(tmp_path, service)
-
-    result = gateway.process_update(_update(5, "/demand Adicionar um menu vertical esquerdo no DarkHub"))
-
-    assert result.target_id and result.target_id.startswith("USR-")
-    assert "Linha autonoma" in (result.response_text or "")
-    assert _run_count(store) == 1
-    conn = store._connect()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT external_id FROM intake_commands")
-        assert cur.fetchone()[0] == f"ticket:{result.target_id}"
-    finally:
-        conn.close()
 
 
-def test_help_lists_the_linha_command(hub, tmp_path) -> None:
-    service, _client = hub
-    gateway = _gateway(tmp_path, service)
-    assert "/linha" in (gateway.process_update(_update(6, "/help")).response_text or "")
 
 
 # --------------------------------------------------------------------------
@@ -525,30 +456,8 @@ def test_find_intake_runs_matches_only_the_ticket_and_its_attempts(store) -> Non
     assert sorted(found) == ["ticket:USR-62", "ticket:USR-62:a10", "ticket:USR-62:a2"]
 
 
-def test_hub_endpoint_maps_the_attempt_limit_to_409(hub, store, monkeypatch) -> None:
-    service, client = hub
-    monkeypatch.setenv(owner_intake.MAX_ATTEMPTS_ENV, "1")
-    _hub_ticket(service)
-    first = client.post("/api/demands/tickets/USR-62/line").json()
-    _kill(store, first["run_id"])
-    resp = client.post("/api/demands/tickets/USR-62/line")
-    assert resp.status_code == 409 and "tentativas permitidas" in resp.json()["detail"]
 
 
-def test_telegram_linha_reports_the_attempt_and_the_delivered_state(hub, store, tmp_path) -> None:
-    service, _client = hub
-    _hub_ticket(service)
-    gateway = _gateway(tmp_path, service)
-    first = gateway.process_update(_update(30, "/linha USR-62"))
-    assert "tentativa 1" in first.response_text
-    run_id = store.find_intake_runs("owner", "ticket:USR-62")[0][1]
-    _kill(store, run_id)
-    second = gateway.process_update(_update(31, "/linha USR-62"))
-    assert "tentativa 2" in second.response_text and "enviado a linha" in second.response_text
-    run2 = store.find_intake_runs("owner", "ticket:USR-62")[-1][1]
-    _deliver(store, run2)
-    third = gateway.process_update(_update(32, "/linha USR-62"))
-    assert "ja foi entregue" in third.response_text and third.error is None
 
 
 # --------------------------------------------------------------------------

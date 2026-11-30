@@ -841,16 +841,12 @@ class TelegramGateway:
         config: TelegramConfig,
         state_dir: Optional[Path] = None,
         state_file: Optional[Path] = None,
-        intake_service: Optional[Any] = None,
         project_demand_handler: Optional[Callable[[str, str, int], Dict[str, Any]]] = None,
         demand_handler: Optional[Callable[[str, int], Dict[str, Any]]] = None,
         grill_handler: Optional[Callable[[str, str, int], Dict[str, Any]]] = None,
         approval_handler: Optional[Callable[[str, str, int], Dict[str, Any]]] = None,
         status_handler: Optional[Callable[[Optional[str]], Dict[str, Any]]] = None,
-        line_grill_handler: Optional[Callable[[str, str, str, int], Dict[str, Any]]] = None,
-        commercial_acceptance_handler: Optional[Callable[[str, int], Dict[str, Any]]] = None,
         audio_engine: Optional[Any] = None,
-        line_handler: Optional[Callable[[str, int], Dict[str, Any]]] = None,
         cancel_handler: Optional[Callable[[str, int], Dict[str, Any]]] = None,
         grill_text_handler: Optional[Callable[[str, str, int, int], Dict[str, Any]]] = None,
     ) -> None:
@@ -870,7 +866,6 @@ class TelegramGateway:
             self.state_file = self.state_dir / "gateway_state.json"
             self.outbox_file = self.state_dir / "outbox.json"
 
-        self.intake_service = intake_service
         self.project_demand_handler = project_demand_handler
         self.demand_handler = demand_handler
         self.grill_handler = grill_handler
@@ -878,14 +873,7 @@ class TelegramGateway:
         self.grill_text_handler = grill_text_handler
         self.approval_handler = approval_handler
         self.status_handler = status_handler
-        # HF-27-08 F: production-line grill answers (cb:grill:<run_id>#<qid>:<idx>,
-        # disambiguated from the legacy cb:grill:<ticket_id>:<choice> by the
-        # "#") and commercial-acceptance (cb:accept:<run_id>) callbacks.
-        self.line_grill_handler = line_grill_handler
-        self.commercial_acceptance_handler = commercial_acceptance_handler
         self.audio_engine = audio_engine
-        # `/linha <ticket_id>`: push an existing demands.json ticket into the production line.
-        self.line_handler = line_handler
         # `/cancelar <ticket_id|run_id>`: cancel an in-flight line run (USR-123).
         self.cancel_handler = cancel_handler
 
@@ -1151,8 +1139,6 @@ class TelegramGateway:
             return self._handle_demand(result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription)
         if cmd_str == "/newproject":
             return self._handle_newproject(result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription)
-        if cmd_str in ("/linha", "/line"):
-            return self._handle_line(result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription)
         if cmd_str in ("/cancelar", "/cancel"):
             return self._handle_cancel(result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription)
         if cmd_str == "/tickets":
@@ -1287,7 +1273,6 @@ class TelegramGateway:
                 "• <code>/status [ticket_id]</code> - Consultar andamento das tarefas e etapas\n"
                 "• <code>/demand [texto ou áudio]</code> - Registrar demanda prioritária do Owner\n"
                 "• <code>/tickets</code> - Listar tarefas abertas\n"
-                "• <code>/linha [ticket_id]</code> - Enviar tarefa para desenvolvimento na linha autônoma\n"
                 "• <code>/cancelar [ticket_id|run_id]</code> - Cancelar tarefa da linha autônoma\n\n"
                 "ℹ️ <i>Demandas operacionais e backlog geral são gerenciadas no @darkfac_ops_bot</i>"
             )
@@ -1298,7 +1283,6 @@ class TelegramGateway:
                 "Comandos disponíveis:\n"
                 "• <code>/demand [texto da demanda]</code> - Ingerir nova demanda no backlog autônomo\n"
                 "• <code>/tickets</code> - Listar ID e descrição dos tickets abertos\n"
-                "• <code>/linha [ticket_id]</code> - Enviar um ticket existente para a linha autônoma\n"
                 "• <code>/cancelar [ticket_id|run_id]</code> - Cancelar run da linha autônoma\n"
                 "• <code>/status [ticket_id]</code> - Consultar status de pipelines e jobs\n"
                 "• <code>/alerts</code> - Consultar telemetria operacional\n\n"
@@ -1312,7 +1296,6 @@ class TelegramGateway:
                 "Available commands:\n"
                 "• <code>/demand [text]</code> - Ingest a new demand into backlog\n"
                 "• <code>/tickets</code> - List open tickets (ID and description)\n"
-                "• <code>/linha [ticket_id]</code> - Send existing ticket to autonomous line\n"
                 "• <code>/cancelar [ticket_id|run_id]</code> - Cancel an in-flight autonomous line run\n"
                 "• <code>/status [ticket_id]</code> - Check status of runs and pipelines\n"
                 "• <code>/alerts</code> - Check active token quota and operational alerts\n"
@@ -1342,8 +1325,7 @@ class TelegramGateway:
         else:
             demand_project = route.project_id
             arg_str = route.text
-            active_intake = self.intake_service
-            if active_intake is None and demand_project != "darkfac" and self.project_demand_handler is not None:
+            if demand_project != "darkfac" and self.project_demand_handler is not None:
                 # USR-340: other projects register a ticket with their own prefix (PH-..), never USR-.
                 try:
                     res = self.project_demand_handler(demand_project, arg_str, user_id or 0)
@@ -1359,37 +1341,10 @@ class TelegramGateway:
                     result.response_text = (
                         f"❌ Intake indisponivel para o projeto {demand_project}: nada foi registrado ({exc})."
                     )
-            elif demand_project != "darkfac" and active_intake is None:
+            elif demand_project != "darkfac":
                 result.response_text = (
                     f"Este canal nao encaminha demandas ao projeto {demand_project}: nada foi registrado."
                 )
-            elif active_intake is not None:
-                try:
-                    from core.workflow.control_contracts import IntakeCommand
-                    ext_id = f"tg-msg-{chat_id}-{msg.message_id}"
-                    cmd = IntakeCommand(
-                        project_id=demand_project,
-                        channel="telegram",
-                        external_id=ext_id,
-                        payload={
-                            "title": arg_str[:80],
-                            "problem": arg_str,
-                            "journey": [f"Telegram user {user_id} in chat {chat_id}"],
-                            "non_goals": [],
-                            "criteria": ["Autonomous intake verification"],
-                        },
-                        mode="autonomous",
-                        policy_ref="telegram-policy-v1",
-                    )
-                    receipt = active_intake.accept(cmd, datetime.now(UTC))
-                    demand_id = receipt.demand_id
-                    result.target_id = demand_id
-                    prefix = "👑 [Owner Demand] " if self.config.role == "owner" else ""
-                    result.response_text = f"✅ {prefix}Demand registered successfully: <b>{demand_id}</b>"
-                except Exception as exc:
-                    logger.error("Telegram intake_service error: %s", exc)
-                    result.error = str(exc)
-                    result.response_text = _demand_failure_response(exc)
             elif self.demand_handler:
                 try:
                     res = self.demand_handler(arg_str, user_id or 0)
@@ -1416,9 +1371,6 @@ class TelegramGateway:
                             f"📊 <b>Status:</b> {status_val}\n\n"
                             f"<i>Demanda inserida no backlog da Dark Factory.</i>"
                         )
-                    line_message = res.get("line_message")
-                    if line_message:
-                        result.response_text += f"\n\nLinha autonoma: {line_message}"
                 except Exception as exc:
                     logger.error("Demand handler error: %s", exc)
                     result.error = str(exc)
@@ -1478,27 +1430,6 @@ class TelegramGateway:
         )
         result.target_id = route.onboarding_request_id
         result.response_text = route.message
-        return result
-
-    def _handle_line(self, result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription) -> TelegramDispatchResult:
-        result.action = TelegramActionType.DEMAND
-        target = arg_str.strip().split()[0].upper() if arg_str.strip() else ""
-        if not target:
-            result.response_text = "Uso: /linha <ticket_id>  (ex.: /linha USR-62)"
-        elif self.line_handler is None:
-            result.target_id = target
-            result.response_text = "Envio para a linha autonoma indisponivel neste canal."
-        else:
-            result.target_id = target
-            try:
-                res = self.line_handler(target, user_id or 0)
-                result.response_text = str(res.get("message") or f"Ticket {target} processado.")
-                if not res.get("ok", True):
-                    result.error = result.response_text
-            except Exception as exc:
-                logger.error("Line handler error: %s", exc)
-                result.error = str(exc)
-                result.response_text = f"Falha ao enviar {target} para a linha: {exc}"
         return result
 
     def _handle_cancel(self, result, msg, user_id, chat_id, arg_str, raw_text, is_voice_demand, voice_transcription) -> TelegramDispatchResult:
@@ -1698,29 +1629,7 @@ class TelegramGateway:
             authorized=True,
         )
 
-        if len(parts) >= 4 and parts[1] == "grill" and "#" in parts[2]:
-            # HF-27-08 F: cb:grill:<run_id>#<question_id>:<index>, produced
-            # by core.line.stage_grill._build_message. Disambiguated from
-            # the legacy cb:grill:<ticket_id>:<choice> format by the "#".
-            run_id, question_id = parts[2].split("#", 1)
-            index = parts[3]
-            result.action = TelegramActionType.GRILL
-            result.target_id = run_id
-            if self.line_grill_handler:
-                try:
-                    res = self.line_grill_handler(run_id, question_id, index, user_id)
-                    result.resumed = res.get("resumed", True)
-                    result.response_text = f"✅ Resposta registrada para {run_id} (pergunta {question_id})."
-                except Exception as exc:
-                    result.error = str(exc)
-                    result.response_text = f"❌ Não foi possível enviar a resposta: {exc}"
-            else:
-                # No handler wired: this is not a success, never claim resumed.
-                result.resumed = False
-                result.error = "line_grill_handler not configured"
-                result.response_text = "❌ Nenhum gravador de alinhamento configurado; a resposta não foi aplicada."
-
-        elif len(parts) >= 4 and parts[1] == "grill":
+        if len(parts) >= 4 and parts[1] == "grill":
             # cb:grill:<ticket_id>:<choice>
             ticket_id, choice = parts[2], parts[3]
             result.action = TelegramActionType.GRILL
@@ -1736,26 +1645,6 @@ class TelegramGateway:
             else:
                 result.resumed = True
                 result.response_text = f"Opção '{choice}' registrada para {ticket_id}."
-
-        elif len(parts) >= 3 and parts[1] == "accept":
-            # HF-27-08 D-g/F: cb:accept:<run_id> -- commercial acceptance.
-            run_id = parts[2]
-            result.action = TelegramActionType.ACCEPT
-            result.target_id = run_id
-            if self.commercial_acceptance_handler:
-                try:
-                    res = self.commercial_acceptance_handler(run_id, user_id)
-                    result.resumed = res.get("resumed", True)
-                    sha = res.get("sha", "")
-                    result.response_text = f"✅ Aceite registrado para {run_id} ({sha[:12]}). Publicação liberada."
-                except Exception as exc:
-                    result.error = str(exc)
-                    result.response_text = f"❌ Não foi possível registrar o aceite: {exc}"
-            else:
-                # No handler wired: this is not a success, never claim resumed.
-                result.resumed = False
-                result.error = "commercial_acceptance_handler not configured"
-                result.response_text = "❌ Nenhum gravador de aceite configurado; nada foi registrado."
 
         elif len(parts) >= 4 and parts[1] == "release":
             # cb:release:<project_id>:<digest>:<choice>

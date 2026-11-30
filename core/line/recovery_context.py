@@ -6,7 +6,7 @@ after the run branch has been deleted. Only the planning inputs needed for a
 new development attempt are restored; progress from the failed candidate is not.
 
 The refs are removed 14 days after the run reaches a terminal state; the retention
-policy lives in `core.line.context_retention` (USR-169) and never changes this module.
+retention policy no longer lives in the repo (the VPS worker sweep was retired).
 """
 
 from __future__ import annotations

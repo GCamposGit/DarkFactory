@@ -149,7 +149,6 @@ class HubService(
             store=self.demands_store,
             specifier=DemandSpecifier(ollama_url=ollama_base_url),
         )
-        self._autonomous_intake_service: Optional[Any] = None
 
         repository_root = project_root or roadmap_root or Path(__file__).resolve().parents[2]
         self.project_root = repository_root

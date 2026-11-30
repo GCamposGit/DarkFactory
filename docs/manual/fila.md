@@ -202,14 +202,8 @@ Toda demanda do owner (Telegram `/demand`, DarkHub, chat) entra por UMA funcao:
 2. Registra o ticket na fila canonica. Quando `core.demands.queue_store.register_ticket`
    (USR-343 S4a) estiver em `main`, o gancho `_register_in_canonical_queue` passa a usa-lo sem
    outra mudanca; ate la o `DemandsStore` e a fila canonica.
-3. Se `autosubmit_enabled()`, empurra o ticket para a linha (`submit_ticket_to_line`).
-
-## Um alimentador so
-
-O `CloudCoordinator` inicia um unico alimentador: `FeederCycle` (agenda, a cada 15 min) que
-envolve `BacklogFeeder` (avalia G1, dependencias e vagas). Um redeploy nao perde nada: o
-alimentador le o armazenamento duravel e o `submit_ticket_to_line` e idempotente
-(`ticket:<id>`).
+Nada e empurrado para uma esteira na nuvem: a frota (`run_ticket.py` + `fleet_dispatcher`) le a fila
+canonica. O coordenador, o `FeederCycle` e o `autosubmit` foram aposentados.
 
 Antes de admitir trabalho, o launcher e o intake da linha consultam os PRs abertos no repositorio
 do projeto (`ProjectRegistry`). Um PR que identifica o mesmo ticket pela branch, titulo ou corpo
@@ -220,10 +214,9 @@ e liberada no encerramento, permitindo nova tentativa, e tickets diferentes cont
 
 ## Grill de um toque
 
-A mensagem de grill no Telegram traz, por pergunta com recomendacao, o botao
-"Aceitar recomendada": payload `cb:grill:<run_id>#<question_id>:<indice da opcao>`, o mesmo
-caminho dos botoes de opcao (`build_telegram_line_grill_handler`), que grava a resposta e
-acorda o job de grill.
+O grill da frota e local (`run_ticket.py`); a resposta chega por `/grill` ou pelos botoes legados
+`cb:grill:<ticket_id>:<opcao>` (`record_telegram_grill_reply`). Os botoes `cb:grill:<run_id>#...` e
+`cb:accept:<run_id>` da esteira da nuvem foram removidos.
 
 
 ### Fonte unica de OAs no DarkHub

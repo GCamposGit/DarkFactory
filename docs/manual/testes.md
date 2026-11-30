@@ -224,17 +224,16 @@ O laço de autocorrecao classifica `gate_dirty_worktree` somente quando encontra
 emitida por `core/harness/runner.py`; menções ao texto em tracebacks ou logs de testes não bastam.
 
 Teste que limpa todo prefixo `DARKFAC_*` do ambiente (ex.: `_isolated_env` em
-`tests/line/test_context_retention.py`) deve reinstalar `DARKFAC_STATE_ROOT` dentro do seu proprio
+`tests/line/test_recovery_context.py`) deve reinstalar `DARKFAC_STATE_ROOT` dentro do seu proprio
 `tmp_path` logo depois da limpeza. Sem isso, `core.paths.state_root()` cai de volta em
 `project_root() / ".factory"`, a raiz real do checkout/worktree — e o portao oficial roda a suite sob
 uma trava de linha propria e viva la (USR-413/425). `line_lock.is_locked()` entao ve essa trava do
-proprio portao e qualquer teste que dependa de `CloudWorker.poll_and_execute_once` (ex.: o sweep de
-retencao de contextos) é descartado antes de rodar, sem nenhuma excecao — falha muda (USR-427).
+proprio portao e qualquer teste que dependa de `line_lock.is_locked()` é descartado antes de rodar, sem nenhuma excecao — falha muda (USR-427).
 
 ## Contratos de camada e ratchet de complexidade (USR-377)
 
 - `.importlinter` define dois contratos: `core` nao importa `hub`, e `core` nao importa `fastapi`/`starlette`. Rode `lint-imports` (dependencia `import-linter` em `requirements.txt`).
-- Excecoes reais ficam explicitas em `ignore_imports` (hoje `core.harness.remote_worker` e `core.orchestrator.cloud_coordinator` importam `fastapi`; TODO: mover a camada HTTP para fora de `core`). Nao adicione excecoes novas sem ticket.
+- Excecoes reais ficam explicitas em `ignore_imports` (hoje `core.harness.remote_worker` importa `fastapi`; TODO: mover a camada HTTP para fora de `core`). Nao adicione excecoes novas sem ticket.
 - `python C:\dev\DarkFac\scripts\complexity_ratchet.py` mede o tamanho de cada funcao em `core/` e `hub/backend/` e compara com `.factory/config/complexity_baseline.json`: falha para funcao nova acima de 150 linhas ou funcao ja grande que cresce.
 - Apos reduzir uma funcao grande, rode com `--update` para o baseline encolher (nunca cresce).
 - Passos de CI pendentes (`.github/workflows/ci.yml` e protegido pelo guard; owner publica). Inserir no job `pr-tests` depois de "Install dependencies" (e, se desejado, no `ledger-fast`):
