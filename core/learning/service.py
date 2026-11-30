@@ -189,21 +189,6 @@ class PersistentMemoryService:
                 matched.append(c)
         return matched
 
-    def compute_memory_version(self, project_id: Optional[str] = None) -> str:
-        """Compute a deterministic hash representing the active memory rules state."""
-        active_rules = self.list_active_rules(project_id=project_id)
-        if not active_rules:
-            scope_tag = (project_id or "global").strip().lower()
-            digest = hashlib.sha256(f"empty:{scope_tag}".encode("utf-8")).hexdigest()
-            return f"mem-v1:{digest[:16]}"
-
-        sorted_rules = sorted(active_rules, key=lambda r: r.rule_id)
-        tokens: list[str] = []
-        for r in sorted_rules:
-            tokens.append(f"{r.rule_id}:{r.eval_version}:{r.scope}:{r.rule_content}")
-        payload = "|".join(tokens)
-        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-        return f"mem-v1:{digest[:16]}"
 
     # -------------------------------------------------------------
     # Research Dossier Persistence (Scenario G7)

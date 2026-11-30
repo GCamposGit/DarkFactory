@@ -57,7 +57,7 @@ CLOCK_BOMB_EXCEPTIONS: dict[str, str] = {
     "tests/test_hub_cloud_seed.py": "'applied_revision' e um marcador de revisao do catalogo comparado so com o proprio conteudo versionado, nunca com o relogio real",
     # -- fixed value threaded explicitly into the production call (DI the scanner's keyword check
     # does not recognize by name) or inert, confirmed by reading the exercised production path.
-    "tests/test_control_store_failure_evidence.py": "_T0 passado explicitamente em todo accept/claim/finish; SQLiteControlStore só lê o relógio real quando now é omitido, nunca é o caso aqui",
+    "tests/test_control_store.py": "now passado explicitamente em todo accept(); a idempotencia compara so os proprios recibos, nunca o relogio real",
     "tests/test_infra08_three_tier_backup.py": "dt fixo so verifica se o assinador SigV4 formata UM datetime DADO corretamente; nunca comparado ao relogio real",
     "tests/test_line_owner_intake.py": "jobs semeados via SQL bruto nunca tem cause_code='no_route_available', unico caso em que run_state cairia no fallback de relogio real",
     "tests/test_local_progress_visibility.py": "T0 so alimenta o campo 'at' de um LocalRunEvent escrito via conexao psycopg fake; nunca e lido de volta nem comparado",

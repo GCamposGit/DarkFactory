@@ -11,7 +11,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 FLEET_POLICY_SNAPSHOT = "fleet_policy_snapshot.json"
 MODEL_AUDIT_RECEIPT = "model_audit_receipt.json"
@@ -106,33 +106,5 @@ def atomic_write_json(path: Path, payload: Any) -> Path:
             temporary_path.unlink(missing_ok=True)
 
 
-def write_fleet_policy_snapshot(
-    snapshot: Mapping[str, Any],
-    *,
-    state_root: str | os.PathLike[str] | None = None,
-    project_root: str | os.PathLike[str] | None = None,
-) -> Path:
-    return atomic_write_json(
-        runtime_sidecar_path(
-            FLEET_POLICY_SNAPSHOT,
-            state_root=state_root,
-            project_root=project_root,
-        ),
-        snapshot,
-    )
 
 
-def write_model_audit_receipt(
-    receipt: Mapping[str, Any],
-    *,
-    state_root: str | os.PathLike[str] | None = None,
-    project_root: str | os.PathLike[str] | None = None,
-) -> Path:
-    return atomic_write_json(
-        runtime_sidecar_path(
-            MODEL_AUDIT_RECEIPT,
-            state_root=state_root,
-            project_root=project_root,
-        ),
-        receipt,
-    )

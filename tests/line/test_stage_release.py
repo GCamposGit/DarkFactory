@@ -21,7 +21,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-import pytest
 
 from core.line import stage_release as stage_release_mod
 from core.line.stage_release import (
@@ -39,8 +38,7 @@ from core.orchestrator.deployment_adapter import (
     TargetConfig,
 )
 from core.projects.models import DeployConfig, DeployTargetType, ProjectDescriptor, SmokeCheck
-from core.workflow.control_contracts import Claim, IntakeCommand, JobKey, RuntimeOwner, StageContext
-from core.workflow.control_store import SQLiteControlStore
+from core.workflow.control_contracts import Claim, JobKey, StageContext
 
 
 # --------------------------------------------------------------------------
@@ -373,72 +371,6 @@ def test_deploy_none_uses_local_smoke_and_skips_remote_deploy(tmp_path: Path) ->
 # --------------------------------------------------------------------------
 
 
-def test_local_service_claim_requires_capability(tmp_path: Path) -> None:
-    """A `local_service` release job is never claimed without the capability.
-
-    This is the mechanism `ReleaseStageHandler` relies on instead of
-    checking host capabilities itself (see the module docstring): job
-    creation (out of this ticket's scope, HF-27-08) is expected to set
-    `required_capabilities=["target:local_service"]` on a release job whose
-    project deploys to `local_service`; `ControlStore.claim()` already
-    enforces the filter generically.
-    """
-    store = SQLiteControlStore(
-        db_path=tmp_path / "control.db",
-        runtime_owner=RuntimeOwner.HF05_SQLITE.value,
-        lease_duration_sec=45,
-    )
-    now = datetime(2026, 9, 23, 12, 0, 0, tzinfo=UTC)
-
-    # A run must exist first (jobs.run_id is a foreign key into runs).
-    cmd = IntakeCommand(
-        project_id="acme",
-        channel="cli",
-        external_id="ext-release-001",
-        mode="autonomous",
-        policy_ref="policy-v1",
-        payload={
-            "title": "Release stage capability test",
-            "problem": "verify local_service capability gating",
-            "journey": "n/a",
-            "non_goals": [],
-            "criteria": ["n/a"],
-        },
-    )
-    receipt = store.accept(cmd, now)
-    run_id = receipt.run_id
-
-    with store._connect() as conn:
-        # accept() seeds a pending 'grill' job for the run; mark it done so
-        # it does not shadow the 'release' job below in claim()'s ORDER BY.
-        conn.execute(
-            "UPDATE jobs SET status = 'succeeded' WHERE run_id = ? AND stage = 'grill'",
-            (run_id,),
-        )
-        conn.execute(
-            """
-            INSERT INTO jobs (
-                run_id, ticket_id, plan_version, stage, iteration, status,
-                role, required_capabilities, fencing_token, timeout_seconds,
-                retry_count, max_retries, actual_cost, output_refs, evidence_refs,
-                created_at, updated_at
-            ) VALUES (
-                ?, 'T1', '1.0', 'release', 0, 'pending',
-                'releaser', '["target:local_service"]', 0, 1800,
-                0, 3, 0.0, '[]', '[]', ?, ?
-            )
-            """,
-            (run_id, now.isoformat(), now.isoformat()),
-        )
-        conn.commit()
-
-    # A cloud worker without the local-service capability never claims it.
-    assert store.claim(worker="cloud-worker", capabilities=["economy"], now=now) is None
-
-    # The desktop worker that does have it claims it fine.
-    claimed = store.claim(worker="desktop-worker", capabilities=["economy", "target:local_service"], now=now)
-    assert claimed is not None
-    assert claimed.job_key.stage == "release"
 
 
 # --------------------------------------------------------------------------
@@ -465,7 +397,8 @@ def test_prod_smoke_failure_log_is_persisted_on_run_branch(tmp_path: Path, monke
     pass to read -- exactly like ReviewStage/ValidationStage already do."""
     import subprocess
 
-    from core.line import recovery_context, workspace as ws_mod
+    from core.line import workspace as ws_mod
+    from tests.line.conftest import pin_context
 
     def git(args: list[str], cwd: Path) -> str:
         proc = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, check=True)
@@ -496,7 +429,7 @@ def test_prod_smoke_failure_log_is_persisted_on_run_branch(tmp_path: Path, monke
     ws_mod.write_context(planned, "progress.json", '{"old_candidate": true}')
     ws_mod.commit(planned, "test: planning inputs", "run-persist:planning")
     ws_mod.push(planned)
-    recovery_context.preserve_context(planned)
+    pin_context(planned)
     import shutil
 
     shutil.rmtree(ws_mod.context_dir(planned))

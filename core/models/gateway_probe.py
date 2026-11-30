@@ -241,16 +241,6 @@ def probe_registry(
     return check_gateway_ids(registry, snapshot_model_ids(snapshot))
 
 
-def assert_registry_gateways_available(
-    registry_path: Path | str = DEFAULT_REGISTRY_PATH,
-    snapshot_path: Path | str = DEFAULT_SNAPSHOT_PATH,
-) -> None:
-    """Raise an actionable error when a claimed wire ID is unavailable."""
-
-    findings = probe_registry(registry_path, snapshot_path)
-    if findings:
-        details = "\n".join(f"- {finding.message}" for finding in findings)
-        raise AssertionError(f"OpenRouter gateway probe failed:\n{details}")
 
 
 def _download_catalog(url: str, *, timeout: float) -> Mapping[str, Any]:

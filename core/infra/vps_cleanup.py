@@ -380,16 +380,6 @@ def read_dokploy_credentials(env: Optional[Dict[str, str]] = None) -> Tuple[Opti
     return (api_url.rstrip("/") if api_url else None, api_key if api_key else None)
 
 
-def clean_vps_if_configured() -> Optional[Dict[str, Any]]:
-    """Safely cleans Dokploy docker build cache and unused images if credentials are available (USR-122)."""
-    try:
-        api_url, api_key = read_dokploy_credentials()
-        if api_url and api_key:
-            return clean_vps_docker_cache(api_url, api_key)
-        return None
-    except Exception as exc:
-        logger.debug("Dokploy credentials not configured or cleanup skipped: %s", exc)
-        return None
 
 
 # ---------------------------------------------------------------------------

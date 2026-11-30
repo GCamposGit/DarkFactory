@@ -22,7 +22,7 @@ from core.acceptance.models import (
     HF15PreflightReport,
 )
 from core.integrations.n8n import N8nConfig, N8nProbe, load_n8n_config
-from core.integrations.telegram import TelegramConfig, load_telegram_config
+from core.integrations.telegram import load_telegram_config
 from core.orchestrator.cloud_db import probe_cloud_database
 from core.paths import project_root, state_root
 
@@ -240,19 +240,3 @@ class HF15EnvironmentManager:
             environment_mode="live" if self.config.live_mode else "sandbox",
         )
 
-    def teardown_environment(self, preserve_reports: bool = True) -> None:
-        """Cleans up temporary state while preserving reports and logs."""
-        root = self.config.sandbox_root
-        if not root.exists():
-            return
-
-        db_path = root / "db" / "acceptance_sandbox.db"
-        if db_path.exists():
-            try:
-                db_path.unlink()
-            except Exception as exc:
-                logger.warning("Could not unlink %s: %s", db_path, exc)
-
-        if not preserve_reports:
-            import shutil
-            shutil.rmtree(root, ignore_errors=True)

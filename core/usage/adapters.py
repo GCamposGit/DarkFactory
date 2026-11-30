@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from core.common.tempdirs import ProbeSandbox, SandboxCleanup, probe_sandbox
-from core.models.registry import id_of, resolve_claude_probe_model, resolve_known
+from core.models.registry import resolve_claude_probe_model, resolve_known
 from core.usage.models import (
     AccountConnectionStatus,
     ProbeFailure,
@@ -1743,26 +1743,6 @@ class ClaudeCodeAccountAdapter(AccountUsageAdapter):
                 access_token = env_token
         return access_token, email, plan or "Claude Pro"
 
-    def _refresh_claude_token_via_cli(self) -> bool:
-        """Invokes Claude Code CLI headlessly to refresh expired OAuth credentials in ~/.claude/.credentials.json."""
-        executable = self._find_claude()
-        if not executable or not self._paid_probe_allowed():
-            return False
-        try:
-            res = subprocess.run(
-                [executable, "-p", "ping"],
-                input="",
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=12,
-                creationflags=_CREATE_NO_WINDOW if os.name == "nt" else 0,
-            )
-            return res.returncode == 0 or "pong" in res.stdout.lower() or "pronto para ajudar" in res.stdout.lower()
-        except Exception as exc:
-            logger.debug("Failed to refresh Claude token via CLI: %s", exc)
-            return False
 
     _version_cache: Dict[Tuple[str, float], Tuple[int, ...]] = {}
 

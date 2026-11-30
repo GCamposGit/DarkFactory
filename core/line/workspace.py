@@ -45,7 +45,6 @@ from typing import Callable, Optional
 
 from pydantic import BaseModel
 
-from core.git.safe_show import safe_show
 from core.git.state_guard import check_staged_state_files
 from core.git.ticket_workspace import apply_drop_delivery_scratch, without_delivery_scratch
 from core.line import cancellation
@@ -577,23 +576,6 @@ def find_commit_by_job(ws: RunWorkspace, job_key: str, ref: Optional[str] = None
     return None
 
 
-def read_file_at(ws: RunWorkspace, ref: str, path: str) -> Optional[str]:
-    """Text of `path` at git `ref` (e.g. another run's `origin/df/<run>` branch), or None if unreadable.
-
-    The mirror is a partial clone, so a missing blob is fetched lazily; the auth header is passed
-    so that works for private repositories too.
-    """
-    proc = safe_show(
-        ref,
-        path,
-        cwd=ws.path,
-        runner=lambda args, directory: _run_git(
-            list(args), cwd=directory, repo_url=_remote_url(directory), check=False
-        ),
-    )
-    if proc.returncode != 0:
-        return None
-    return proc.stdout
 
 
 def cleanup(ws: RunWorkspace, keep_days: int = 7) -> list[str]:

@@ -294,35 +294,5 @@ def reconcile_environment_manifest(
     return merged_manifest, diff
 
 
-class PortfolioReconciliationReport(BaseModel):
-    """Structured report of portfolio-level lease, state, and outbox reconciliation."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    cycle_id: str
-    reconciled_at: datetime
-    visited_projects: list[str] = Field(default_factory=list)
-    repaired_keys_count: int = 0
-    repaired_details: list[dict[str, Any]] = Field(default_factory=list)
-    duration_ms: float = 0.0
-    sla_met: bool = True
-    resolved_dependencies_count: int = 0
-    resolved_dependency_ids: list[str] = Field(default_factory=list)
 
 
-def reconcile_manual_dependencies(
-    dependencies: Sequence[ManualDependency],
-    probe_jobs: Sequence[Any],
-    *,
-    store: Any = None,
-) -> list[tuple[ManualDependency, Any]]:
-    """Reconcile a collection of manual dependencies with their submitted probe jobs."""
-    from core.workflow.manual_resolution import execute_manual_probe
-
-    results: list[tuple[ManualDependency, Any]] = []
-    jobs_by_dep = {job.dependency_id: job for job in probe_jobs}
-    for dep in dependencies:
-        job = jobs_by_dep.get(dep.dependency_id)
-        if job is not None:
-            results.append(execute_manual_probe(job, dep, store=store))
-    return results
