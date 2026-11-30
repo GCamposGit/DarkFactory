@@ -43,6 +43,11 @@ lista sem gravar. Ticket em ``in_flight`` deste processo nao entra. Falha do swe
 em ``reconciled`` e o ciclo segue. O estado, inclusive ``reconciled``, vai para
 ``fleet_dispatcher_state.json``.
 
+So um ``--loop`` real despacha por host (USR-587): ``main`` obtem a trava de SO de
+``core.line.instance_lock`` antes de construir o despachante e sai com o evento
+``dispatcher_instance_refused`` se outra instancia a segura. Os dois reinicios por ``exec``
+marcam ``DARKFAC_DISPATCHER_LOCK_HANDOFF`` para o sucessor esperar a trava ser solta.
+
 Uso::
 
     python -m core.line.fleet_dispatcher --loop
@@ -71,7 +76,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
 from core.demands.models import TAG_LINE_BLOCK
 from core.harness.pytest_runtime import console_python
-from core.line import run_outcome
+from core.line import instance_lock, run_outcome
 from core.line.failure_taxonomy import canonical_cause, classify
 from core.infra.git_sha import current_git_sha, normalize_sha
 from core.paths import state_root
@@ -1208,6 +1213,18 @@ class FleetDispatcher:
             return None
         return normalize_sha(raw)
 
+    def _exec_successor(self, command: list[str]) -> None:
+        """``exec`` com a passagem da trava de instancia marcada no ambiente do sucessor.
+
+        A trava nao e solta aqui: o SO a libera quando esta imagem sai. Se o exec levanta, este
+        processo segue dono dela e a marca sai do ambiente.
+        """
+        os.environ[instance_lock.HANDOFF_ENV] = str(os.getpid())
+        try:
+            self._exec_fn(sys.executable, command)
+        finally:
+            os.environ.pop(instance_lock.HANDOFF_ENV, None)
+
     def _exec_if_checkout_sha_changed(self) -> bool:
         """Substitui este processo quando o HEAD do checkout mudou desde a largada.
 
@@ -1226,7 +1243,7 @@ class FleetDispatcher:
             self._startup_sha, current,
         )
         try:
-            self._exec_fn(sys.executable, command)
+            self._exec_successor(command)
         except Exception:  # noqa: BLE001 - falha de exec nao pode derrubar o daemon
             logger.exception(
                 "reinicio do despachante falhou apos mudanca de SHA %s -> %s",
@@ -1268,7 +1285,7 @@ class FleetDispatcher:
         )
         os.environ[IMPORT_RESTART_SHA_ENV] = current
         try:
-            self._exec_fn(sys.executable, command)
+            self._exec_successor(command)
         except Exception:  # noqa: BLE001 - falha de exec nao pode derrubar o daemon
             logger.exception(
                 "reinicio do despachante falhou apos import obsoleto na geracao %s",
@@ -2713,6 +2730,26 @@ class FleetDispatcher:
             time.sleep(self.config.cycle_sec)
 
 
+def _acquire_instance_lock(lock: instance_lock.InstanceLock) -> Optional[int]:
+    """None com a trava obtida; senao o codigo de saida. Sucessor de um exec espera o antecessor."""
+    handoff = os.environ.pop(instance_lock.HANDOFF_ENV, None)  # os filhos nao herdam a marca
+    event: dict[str, Any] = {"pid": os.getpid(), "lock_path": str(lock.path), "handoff_from": handoff}
+    try:
+        acquired = lock.acquire(instance_lock.HANDOFF_TIMEOUT_SEC if handoff else 0.0)
+    except (OSError, RuntimeError) as exc:
+        event.update(event="dispatcher_instance_lock_unavailable", error=f"{type(exc).__name__}: {exc}")
+        logger.error(json.dumps(event, ensure_ascii=False, sort_keys=True))
+        return 1
+    if not acquired:
+        # Saida 0: a tarefa agendada repete a cada minuto e a recusa nao e falha.
+        event.update(event="dispatcher_instance_refused", holder_pid=lock.owner_pid())
+        logger.warning(json.dumps(event, ensure_ascii=False, sort_keys=True))
+        return 0
+    event["event"] = "dispatcher_instance_lock_acquired"
+    logger.info(json.dumps(event, ensure_ascii=False, sort_keys=True))
+    return None
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Despachante continuo da frota (USR-366)")
     ap.add_argument("--loop", action="store_true")
@@ -2751,6 +2788,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
     log_dir = Path(os.environ.get("DARKFAC_FLEET_LOG_DIR", str(LOG_DIR)))
     configure_logging(log_dir)
+    lock = instance_lock.InstanceLock()
+    if args.loop and not args.once and not args.dry_run:
+        refused = _acquire_instance_lock(lock)
+        if refused is not None:
+            return refused
+    try:
+        return _run_dispatcher(args, argv, log_dir)
+    finally:
+        lock.release()
+
+
+def _run_dispatcher(args: argparse.Namespace, argv: Optional[list[str]], log_dir: Path) -> int:
     from core.line.sentinel import maybe_run_sentinel
     from core.line.fleet_canary import tick as fleet_canary_tick
     from core.notifications.daily_digest import maybe_send_due

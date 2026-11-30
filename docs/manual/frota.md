@@ -1,4 +1,4 @@
-<!-- covers: core/line/fleet_dispatcher.py, core/line/pending_delivery.py, core/line/express_lane.py, core/line/admission_store.py, core/line/failure_taxonomy.py, core/line/run_outcome.py, core/line/failure_alerts.py, core/line/stale_active.py -->
+<!-- covers: core/line/fleet_dispatcher.py, core/line/pending_delivery.py, core/line/express_lane.py, core/line/admission_store.py, core/line/failure_taxonomy.py, core/line/run_outcome.py, core/line/failure_alerts.py, core/line/stale_active.py, core/line/instance_lock.py -->
 <!-- covers: core/line/fleet_dispatcher.py, core/line/recovery_receipt.py -->
 <!-- covers: core/line/fleet_policy.py, core/line/operational_context.py -->
 <!-- covers: core/harness/remote_worker.py -->
@@ -451,6 +451,41 @@ A variável é gravada antes da substituição. Com ela igual ao HEAD atual, uma
 ocorrência só registra a causa no ciclo e o loop dorme: não há segundo exec nessa
 geração. Se o exec falha, o erro fica no log e essa geração também não tenta outro
 exec. `--once`, `--dry-run` e um `launch` presente não disparam esse reinício.
+
+## Trava de instância única (USR-587)
+
+Só um despachante `--loop` despacha em cada host. Antes de construir o despachante, `main`
+obtém um lock de SO (`msvcrt.locking` no Windows, `fcntl.flock` no POSIX) em um arquivo que
+não depende do checkout, da raiz de estado nem do bootstrap:
+
+- Windows: `C:\ProgramData\DarkFac\fleet\dispatcher.lock`;
+- Linux: `/tmp/darkfac-fleet-dispatcher.lock`.
+
+`DARKFAC_DISPATCHER_LOCK_PATH` troca o caminho; todos os despachantes do host precisam enxergar
+o mesmo valor. O sistema operacional solta a trava quando o processo morre, inclusive se for
+morto à força, então não há arquivo para apagar à mão. O `dispatcher.json` ao lado guarda o PID
+do dono apenas para diagnóstico. Os `run_ticket.py` filhos não herdam a trava.
+
+A segunda instância não despacha: registra uma linha JSON em `fleet-dispatcher.log` com
+`"event": "dispatcher_instance_refused"`, `pid`, `holder_pid` e `lock_path`, e sai com código 0.
+A tarefa agendada repete a tentativa a cada minuto e assume quando o dono morre. Se o arquivo
+não puder ser aberto, o evento é `dispatcher_instance_lock_unavailable`, o código é 1 e nada é
+despachado. `--once`, `--dry-run` e os comandos de pausa não usam a trava.
+
+Nos dois reinícios por `exec` (SHA do checkout e import obsoleto), o processo antigo não solta a
+trava por conta própria: ela cai quando ele sai. Ele marca `DARKFAC_DISPATCHER_LOCK_HANDOFF`
+com o próprio PID, e o sucessor espera até 60 segundos pela trava em vez de desistir na primeira
+recusa. Quem não segura a trava não despacha; se outra instância a obtiver nesse intervalo, o
+sucessor sai com `dispatcher_instance_refused` e ela segue sozinha. Se o `exec` falha, o
+processo antigo continua dono da trava.
+
+Um despachante iniciado com código anterior a esta trava não a segura: encerre-o uma vez para
+que só a instância nova fique ativa. Para conferir no Windows:
+
+```powershell
+Get-Content C:\ProgramData\DarkFac\fleet\dispatcher.json
+Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" | Where-Object CommandLine -Match 'fleet_(dispatcher|bootstrap)' | Select-Object ProcessId, ParentProcessId, CommandLine
+```
 
 ## Pausa operacional do despachante (USR-577)
 

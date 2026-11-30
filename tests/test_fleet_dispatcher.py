@@ -22,12 +22,14 @@ HOSTS = [fd.HostSpec("notebook", 1, None), fd.HostSpec("grokbox", 2, "http://g")
 
 
 @pytest.fixture(autouse=True)
-def _no_git_sha_subprocesses(monkeypatch):
+def _no_git_sha_subprocesses(monkeypatch, tmp_path):
     """Every dispatcher build and cycle reads two SHAs through ``git``.
 
     Process creation can take seconds on a loaded Windows host, and this file has to finish inside
     the deadline of the nested run in ``test_pytest_cache_dir_worktree.py``.
+    ``main(["--loop"])`` must not contend for the lock of a dispatcher running on this host.
     """
+    monkeypatch.setenv("DARKFAC_DISPATCHER_LOCK_PATH", str(tmp_path / "dispatcher.lock"))
     monkeypatch.setattr(fd.run_outcome, "main_sha", lambda _repo: "c" * 40)
     monkeypatch.setattr(fd, "_default_checkout_sha", lambda: "c" * 40)
 
