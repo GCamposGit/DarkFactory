@@ -23,7 +23,6 @@
     "core/line/stage_review.py::ReviewStage.run": 199,
     "core/orchestrator/adapters/control_postgres.py::PostgresControlStore.accept": 157,
     "core/orchestrator/adapters/control_postgres.py::PostgresControlStore.finish": 173,
-    "core/orchestrator/cloud_coordinator.py::CloudCoordinator.admit_eligible_cycles": 181,
     "core/orchestrator/deployment_adapter.py::DokployDeploymentAdapter.start": 152,
     "core/usage/adapters.py::GeminiAccountAdapter._probe_language_server": 182,
     "core/visual/cli.py::main": 171,

@@ -779,7 +779,7 @@ def test_missing_quota_floor_alone_does_not_launch(capsys: pytest.CaptureFixture
 
 def test_quota_floor_probe_joins_the_gap_list(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "core.line.feeder_cycle.default_quota_gate",
+        "core.line.express_lane.default_quota_gate",
         lambda: (False, "quota_floor: no harness above the critical floor"),
     )
     gaps = collect_host_gaps([quota_floor_gap])

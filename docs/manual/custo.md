@@ -38,8 +38,8 @@ snapshot nao esta fresco; nenhuma chamada HTTP e feita para coletar a cota.
 
 ## Contrato do sandbox de sonda (USR-457)
 
-Toda sonda que sobe subprocesso (`_probe_claude_headless` aqui; `probe_claude` em
-`core/line/auth_bootstrap.py`; a leitura de Grok em modo `read` de `core/line/agent_cli.py`) abre
+Toda sonda que sobe subprocesso (`_probe_claude_headless` aqui; a sonda de auth do Claude em
+`core/line/agent_cli.py`; a leitura de Grok em modo `read` de `core/line/agent_cli.py`) abre
 seu diretorio de trabalho com `core.common.tempdirs.probe_sandbox`, nunca com
 `tempfile.TemporaryDirectory` cru. A diferenca importa: `TemporaryDirectory` remove o diretorio
 num callback `weakref.finalize`, que roda no encerramento do interpretador e, se a remocao falhar

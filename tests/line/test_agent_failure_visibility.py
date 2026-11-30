@@ -10,22 +10,18 @@
 from __future__ import annotations
 
 import json
-import logging
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from core.line import agent_cli, stage_grill
-from core.line import workspace as ws_mod
 from core.line.agent_cli import AgentRequest, AgentResult
 from core.line.routing import load_routing_config
 from core.line.stage_build import DevelopmentStage
 from core.line.stage_grill import extract_json_object, parse_grill_plan, run_grill
 from core.projects.models import ProjectDescriptor
-from core.workflow.control_contracts import StageResult
 from tests.line.conftest import copy_bare_origin
 from tests.line.test_stage_build import (
     _CHECK_COMMANDS,
@@ -321,19 +317,3 @@ def test_codex_bypass_keeps_cli_default_model_and_writes_last_message(monkeypatc
 # --------------------------------------------------------------------------
 # 1b. Cloud worker WARNING per non-success stage
 # --------------------------------------------------------------------------
-
-
-def test_worker_logs_a_redacted_warning_for_every_non_success_stage(caplog) -> None:
-    from core.orchestrator.cloud_worker import CloudWorker
-
-    claim = SimpleNamespace(job_key=SimpleNamespace(stage="development", run_id="run-w1"))
-    with caplog.at_level(logging.WARNING):
-        CloudWorker._log_stage_outcome(claim, StageResult(outcome="failed", cause_code=f"validate_exhausted {SECRET} " + "y" * 900))
-        CloudWorker._log_stage_outcome(claim, StageResult(outcome="success", output_refs=["sha"]))
-        CloudWorker._log_stage_outcome(claim, StageResult(outcome="waiting_human", cause_code="no_route_available"))
-    messages = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert len(messages) == 2  # success is silent
-    assert "development" in messages[0] and "run-w1" in messages[0] and "failed" in messages[0]
-    assert "validate_exhausted" in messages[0] and SECRET not in messages[0]
-    assert len(messages[0]) < 500 and messages[0].endswith("...")
-    assert "waiting_human" in messages[1] and "no_route_available" in messages[1]

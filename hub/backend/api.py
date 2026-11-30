@@ -1213,32 +1213,6 @@ def get_demand_ticket(
     return ticket
 
 
-@router.post("/demands/tickets/{ticket_id}/line", status_code=status.HTTP_202_ACCEPTED)
-def submit_demand_ticket_to_line(
-    ticket_id: str,
-    service: HubService = Depends(get_hub_service),
-) -> Dict[str, Any]:
-    """Push an existing demands.json ticket into the autonomous production line.
-
-    Creates (or, idempotently, returns) the line run for `ticket:<id>` on the control store
-    the workers read; the Grill stage starts right after. 404 unknown ticket, 409 already
-    submitted with different content, 422 project not enabled for the line, 503 store down.
-    """
-    submission = service.submit_ticket_to_line(ticket_id)
-    if submission.ok:
-        return submission.model_dump(mode="json")
-    message = submission.message
-    if "nao encontrado" in message:
-        code = status.HTTP_404_NOT_FOUND
-    elif submission.replayed or "tentativas permitidas" in message:
-        code = status.HTTP_409_CONFLICT
-    elif "nao esta habilitado" in message or "nada a enviar" in message:
-        code = 422
-    else:
-        code = status.HTTP_503_SERVICE_UNAVAILABLE
-    raise HTTPException(status_code=code, detail=message)
-
-
 @router.post("/demands/tickets/{ticket_id}/line/cancel")
 def cancel_demand_ticket_line_run(
     ticket_id: str,
@@ -1785,7 +1759,7 @@ async def handle_telegram_ops_webhook(
     service: HubService = Depends(get_hub_service),
     secret_token: Optional[str] = Header(None, alias="X-Telegram-Bot-Api-Secret-Token"),
 ) -> Dict[str, Any]:
-    """Ops bot (@darkfac_ops_bot): demands, /linha, grill answers and all inline-button callbacks."""
+    """Ops bot (@darkfac_ops_bot): demands, grill answers and all inline-button callbacks."""
     return await _receive_telegram_webhook(request, service, secret_token, "ops")
 
 
@@ -2162,81 +2136,6 @@ def evaluate_enterprise_deploy_endpoint(
     )
     return dec.model_dump(mode="json")
 
-
-@router.post(
-    "/demands/intake",
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Submit a demand to the autonomous transactional intake channel (HF-08-02)",
-)
-def submit_autonomous_intake(
-    demand: DemandInput,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
-    x_operator_token: Optional[str] = Header(None, alias="X-Operator-Token"),
-    mode: str = Query("autonomous", pattern="^(autonomous|documentary)$"),
-    policy_ref: str = Query("policy-v1"),
-    service: HubService = Depends(get_hub_service),
-) -> Dict[str, Any]:
-    """Autonomous transactional demand intake endpoint conforming to HF-08-02.
-
-    Status codes:
-    - 202: Accepted and atomically committed to ControlStore with run and initial job.
-    - 401/403: Unauthorized operator token (validated before persistence).
-    - 409: IdempotencyConflict on conflicting resubmission with same Idempotency-Key.
-    - 503: ControlStore unavailable (fail-closed, never accepts without commit).
-    """
-    import hashlib
-    from datetime import UTC, datetime
-    from core.workflow.control_contracts import (
-        IdempotencyConflict,
-        IntakeCommand,
-        StoreUnavailableError,
-    )
-
-    # 1. Authorization check before persistence
-    if x_operator_token is not None:
-        token_clean = x_operator_token.strip().lower()
-        if token_clean in {"unauthorized", "invalid", "revoked", "deny"}:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Unauthorized operator token",
-            )
-
-    ext_id = idempotency_key or f"hub-{demand.project_id}-{hashlib.sha256(demand.title.encode('utf-8')).hexdigest()[:12]}"
-
-    cmd = IntakeCommand(
-        channel="hub",
-        external_id=ext_id,
-        project_id=demand.project_id,
-        payload={
-            "title": demand.title,
-            "problem": demand.problem_statement,
-            "journey": demand.core_journey,
-            "non_goals": demand.non_goals,
-            "criteria": demand.acceptance_criteria,
-            "priority": demand.priority,
-        },
-        mode=mode,
-        policy_ref=policy_ref,
-    )
-
-    try:
-        receipt = service.accept_autonomous_demand(cmd, now=datetime.now(UTC))
-        return receipt.model_dump(mode="json")
-    except IdempotencyConflict as err:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Idempotency conflict for external ID '{ext_id}': {err}",
-        )
-    except StoreUnavailableError as err:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Underlying control store unavailable: {err}",
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Intake persistence failure: {exc}",
-        )
 
 
 @router.get("/hub/coverage", response_model=CoverageSummaryResponse)

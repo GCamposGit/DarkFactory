@@ -24,8 +24,6 @@ Environment
   `DARKHUB_CONTROL_DATABASE_URL` (first one set wins): Postgres URL of the line's
   control store. It must allow INSERT (intake writes runs/jobs), so a read-only
   role is not enough for this bridge.
-- `DARKFAC_LINE_AUTOSUBMIT`: `true`/`false`. Whether a Telegram `/demand` also
-  enqueues a line run. Unset means "on iff a line database URL is configured".
 - `DARKFAC_LINE_INTAKE_PROJECTS`: comma-separated project ids (default `darkfac`).
 """
 
@@ -55,7 +53,6 @@ DATABASE_URL_ENVS: tuple[str, ...] = (
     "DARKFAC_HF02_DATABASE_URL",
     "DARKHUB_CONTROL_DATABASE_URL",
 )
-AUTOSUBMIT_ENV = "DARKFAC_LINE_AUTOSUBMIT"
 PROJECTS_ENV = "DARKFAC_LINE_INTAKE_PROJECTS"
 DEFAULT_PROJECTS = "darkfac"
 MAX_ATTEMPTS_ENV = "DARKFAC_LINE_MAX_TICKET_ATTEMPTS"
@@ -95,16 +92,6 @@ def line_database_url() -> str | None:
         if value and not value.startswith("mock"):
             return value
     return None
-
-
-def autosubmit_enabled() -> bool:
-    """Should a Telegram `/demand` also enqueue a line run? Explicit env wins, else URL presence."""
-    raw = os.environ.get(AUTOSUBMIT_ENV, "").strip().lower()
-    if raw in {"1", "true", "yes", "on"}:
-        return True
-    if raw in {"0", "false", "no", "off"}:
-        return False
-    return line_database_url() is not None
 
 
 def allowed_projects() -> frozenset[str]:
@@ -657,8 +644,6 @@ class OwnerDemandResult(BaseModel):
     status: str = ""
     source: str = ""
     queue_registered: bool = False
-    line_message: str | None = None
-    line_run_id: str | None = None
 
 
 def _register_in_canonical_queue(ticket: UserTicket, source: str) -> bool:
@@ -687,14 +672,12 @@ def submit_owner_demand(
     demands_service: Any,
     project_id: str = "darkfac",
     title_prefix: str = "",
-    submit_to_line: Any | None = None,
 ) -> OwnerDemandResult:
     """The single entry for owner demands (Telegram `/demand`, DarkHub, chat).
 
-    Creates the ticket through `demands_service` (durable `DemandsStore`), registers it in the
-    canonical queue and, when `autosubmit_enabled()`, pushes it to the line via `submit_to_line`
-    (a callable `ticket_id -> LineSubmission`). The backlog feeder then picks any ticket the
-    direct push did not take, so a redeploy loses nothing.
+    Creates the ticket through `demands_service` (durable `DemandsStore`) and registers it in the
+    canonical queue; the fleet (`run_ticket.py`) picks it from there. Nothing is pushed to a
+    cloud line.
 
     `source` is stamped onto the ticket as a `channel:<source>` tag (USR-279): the V0 proof
     collector (`core.line.v0_proof`) reads it back from `UserTicket.tags` to tell a Telegram,
@@ -711,15 +694,10 @@ def submit_owner_demand(
         ),
         force_heuristic=True,
     )
-    result = OwnerDemandResult(
+    return OwnerDemandResult(
         ticket_id=ticket.id,
         title=ticket.title,
         status=ticket.status.value,
         source=source,
         queue_registered=_register_in_canonical_queue(ticket, source),
     )
-    if submit_to_line is not None and autosubmit_enabled():
-        submission = submit_to_line(ticket.id)
-        result.line_message = submission.message
-        result.line_run_id = submission.run_id
-    return result

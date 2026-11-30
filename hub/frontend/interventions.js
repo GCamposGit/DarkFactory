@@ -956,9 +956,6 @@ function taskInterventionActions(item) {
   for (const kind of guide.actions) {
     if (kind === "grill" && ticketId) {
       out.push({ kind, label: "Responder Grill" });
-    } else if (kind === "resume" && ticketId) {
-      // POST /api/demands/tickets/{ticket_id}/line (hub/backend/api.py: submit_demand_ticket_to_line)
-      out.push({ kind, label: "Retomar na linha" });
     } else if (kind === "cancel" && (runId || ticketId)) {
       // POST /api/line/runs/{run_id}/cancel or /api/demands/tickets/{ticket_id}/line/cancel
       out.push({ kind, label: "Cancelar run" });
@@ -1045,9 +1042,7 @@ async function runTaskInterventionAction(kind) {
   }
 
   let url = "";
-  if (kind === "resume") {
-    url = `/api/demands/tickets/${encodeURIComponent(meta.ticket_id)}/line`;
-  } else if (kind === "cancel") {
+  if (kind === "cancel") {
     if (typeof confirm === "function" && !confirm("Cancelar o run desta tarefa? Isso não pode ser desfeito.")) return;
     url = meta.run_id
       ? `/api/line/runs/${encodeURIComponent(meta.run_id)}/cancel`
@@ -1066,7 +1061,7 @@ async function runTaskInterventionAction(kind) {
       const detail = payload && (payload.detail || payload.message);
       throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
     }
-    say(kind === "resume" ? "Tarefa reenviada à linha." : "Run cancelado.");
+    say("Run cancelado.");
     loadPriorityInterventions(true);
     setTimeout(closeTaskInterventionModal, 900);
   } catch (err) {

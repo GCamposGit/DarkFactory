@@ -89,8 +89,8 @@ O serviço fica em `http://127.0.0.1:8888` por padrão. Projetos locais de demon
 
 ## Aceleração da suíte de testes (lock, cache, xdist)
 
-A fábrica roda em 3 hosts (VPS Linux 2 vCPU via Dokploy, Desktop Windows,
-Notebook Windows), todos executando `core/orchestrator/cloud_worker.py`, e
+A fábrica roda em 3 hosts de frota (Notebook Windows, Grokbox Linux, Desktop
+Windows; a VPS só hospeda o Hub e o backup), e
 múltiplos harnesses (Claude Code, Codex, Grok, Antigravity) podem validar no
 mesmo host ao mesmo tempo. Sem coordenação, isso significa N processos
 disputando os mesmos núcleos de CPU e o mesmo `control.db`/`orchestrator.sqlite3`,

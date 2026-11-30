@@ -43,9 +43,9 @@ NOT_A_ROUTE_PARK: dict[str, str] = {
         "USR-488: pure selection of the review route. It returns None when no level has a route and the callers, "
         "admission and stage_review, are the ones that wait; it never runs or parks a stage."
     ),
-    "feeder_cycle.py": (
-        "USR-304: optional admission quota gate (DARKFAC_FEEDER_QUOTA_GATE) only asks whether ANY harness is above "
-        "the 15% floor before admitting tickets; it never runs or parks a stage, so there is no route to wait for."
+    "express_lane.py": (
+        "USR-304: the express lane preflight (default_quota_gate) only asks whether ANY harness is above "
+        "the 15% floor before launching a ticket; it never runs or parks a stage, so there is no route to wait for."
     ),
     "route_probe.py": (
         "USR-346: standalone health probe asks whether normal routing can currently elect a route so the cloud-worker "
@@ -159,8 +159,6 @@ def _violations() -> list[str]:
     found: list[str] = []
     for path in _line_files():
         found.extend(_violations_in(path.name, path.read_text(encoding="utf-8")))
-    cloud_worker_path = Path(__file__).resolve().parents[2] / "core" / "orchestrator" / "cloud_worker.py"
-    found.extend(_violations_in("cloud_worker.py", cloud_worker_path.read_text(encoding="utf-8")))
     return sorted(set(found))
 
 
@@ -241,9 +239,3 @@ def test_other_modules_that_pick_a_route_are_explicitly_accounted_for() -> None:
         f"{unexplained} call pick(): use RouteWaiter.no_route_result for 'no route', or document why "
         "not in NOT_A_ROUTE_PARK"
     )
-
-
-def test_cloud_worker_routes_missing_harness_through_waiter() -> None:
-    source = (Path(__file__).resolve().parents[2] / "core" / "orchestrator" / "cloud_worker.py").read_text(encoding="utf-8")
-    assert "RouteWaiter" in source, "cloud_worker.py must route missing harness through RouteWaiter"
-    assert "no_route_result" in source, "cloud_worker.py must call RouteWaiter.no_route_result"

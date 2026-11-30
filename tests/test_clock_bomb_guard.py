@@ -54,7 +54,6 @@ CLOCK_BOMB_EXCEPTIONS: dict[str, str] = {
     "tests/test_roadmap.py": "'DEVELOPMENT_PLAN_2026-09-05.md' e nome de arquivo versionado, nao uma data lida do relogio",
     "tests/test_roadmap_history.py": "'DEVELOPMENT_PLAN_2026-09-05.md' e nome de arquivo versionado, nao uma data lida do relogio",
     "tests/test_hub_hf13.py": "'HYBRID_WORKFLOW_PLAN_2026-09-08.md' e nome de arquivo versionado, nao uma data lida do relogio",
-    "tests/test_cloud_artifacts.py": "'wf-2026-001' e id de workflow, nao uma data",
     "tests/test_quota_meter_contract.py": "'xai_2026-10-01.json' e nome de arquivo de fixture versionado em tests/fixtures/usage/, nao uma data lida do relogio",
     "tests/test_hub_catalog_revisions.py": "'applied_revision' e um marcador de revisao do catalogo comparado so com o proprio conteudo versionado, nunca com o relogio real",
     "tests/test_hub_cloud_seed.py": "'applied_revision' e um marcador de revisao do catalogo comparado so com o proprio conteudo versionado, nunca com o relogio real",
@@ -62,7 +61,6 @@ CLOCK_BOMB_EXCEPTIONS: dict[str, str] = {
     # does not recognize by name) or inert, confirmed by reading the exercised production path.
     "tests/test_control_store_failure_evidence.py": "_T0 passado explicitamente em todo accept/claim/finish; SQLiteControlStore só lê o relógio real quando now é omitido, nunca é o caso aqui",
     "tests/test_infra08_three_tier_backup.py": "dt fixo so verifica se o assinador SigV4 formata UM datetime DADO corretamente; nunca comparado ao relogio real",
-    "tests/test_line_dogfood.py": "created_at so usado como chave de ordenacao relativa; o fallback de relogio real de submit_dogfood_item nao e exercitado com esse valor",
     "tests/test_line_owner_intake.py": "jobs semeados via SQL bruto nunca tem cause_code='no_route_available', unico caso em que run_state cairia no fallback de relogio real",
     "tests/test_local_progress_visibility.py": "T0 so alimenta o campo 'at' de um LocalRunEvent escrito via conexao psycopg fake; nunca e lido de volta nem comparado",
     "tests/test_postgres_hybrid_persistence.py": "timestamps sao apenas colunas simuladas de linha de banco (conflito de sync por versao); o arquivo nao le o relogio real em nenhum ponto",

@@ -45,8 +45,8 @@ from core.orchestrator.compose_render import (
 logger = logging.getLogger(__name__)
 
 # Dokploy ids the production line must NEVER deploy: redeploying the
-# `darkfac-cloud` compose (coordinator + worker + canary + backup-cron) from
-# inside a line run would restart the very worker executing that run. The
+# `darkfac-cloud` compose (backup-cron + Postgres forwarder) from
+# inside a line run would restart the VPS support services mid-run. The
 # DarkHub is a separate compose. Extra ids can be added (never removed) with
 # DARKFAC_LINE_FORBIDDEN_DEPLOY_IDS (comma-separated).
 SELF_DEPLOY_COMPOSE_ID = "QJK0YXPQvCgjrpdgWH0uo"

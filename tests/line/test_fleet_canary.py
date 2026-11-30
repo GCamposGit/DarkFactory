@@ -45,3 +45,21 @@ def test_daily_canary_is_created_once_judged_and_alerts_only_when_late(tmp_path:
 
     # A crashing dependency never escapes into the dispatcher cycle.
     assert fleet_canary.tick(now=day2, state_path=tmp_path / "fresh.json", create=lambda _d: 1 / 0) == {}
+
+    # The Hub (VPS) rebuilds the same judgement from the shared queue, without the state file.
+    from types import SimpleNamespace
+
+    def ticket(tid: str, day: str, status: str, age: timedelta) -> SimpleNamespace:
+        return SimpleNamespace(id=tid, title=f"Canario da frota {day}: registrar o dia em CANARY.md",
+                               tags=[fleet_canary.TAG], status=SimpleNamespace(value=status),
+                               created_at=day2 - age)
+
+    queued = fleet_canary.state_from_queue(
+        [ticket("PH-10", "2026-11-30", "completed", timedelta(days=1)),
+         ticket("PH-11", "2026-12-01", "planned", fleet_canary.DEADLINE),
+         ticket("PH-12", "2026-12-02", "planned", timedelta(hours=1)),
+         SimpleNamespace(id="PH-13", title="outra demanda", tags=[], status=SimpleNamespace(value="completed"))],
+        now=day2,
+    )
+    assert {d: r["result"] for d, r in queued["days"].items()} == {
+        "2026-11-30": "green", "2026-12-01": "red", "2026-12-02": None}

@@ -11,15 +11,11 @@ Acceptance criteria:
 
 from __future__ import annotations
 
-import json
-import os
-import subprocess
-import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -29,21 +25,7 @@ from core.git.ticket_workspace import TicketWorkspace
 from core.line import line_lock, routing
 from core.line.agent_cli import AgentResult
 from core.line.stage_build import CommandRunResult, DevelopmentProgress, DevelopmentStage, TicketSpec, ValidationStage
-from core.orchestrator.adapters.control_postgres import PostgresControlStore
-from core.orchestrator.cloud_worker import CloudWorker
 from core.projects.models import ProjectCommands, ProjectDescriptor, ProjectKind
-from core.workflow.control_contracts import (
-    Claim,
-    FleetCapacityExceededError,
-    FleetReservation,
-    HostBusyError,
-    IntakeCommand,
-    JobKey,
-    RuntimeOwner,
-    StageContext,
-    StageResult,
-    TicketAlreadyActiveError,
-)
 from core.workflow.control_store import SQLiteControlStore
 from run_ticket import main
 
@@ -236,79 +218,6 @@ def test_manual_launcher_releases_reservation_on_failure(launcher_env: dict[str,
 # ==============================================================================
 # 2. Continuous worker & local line lock interaction
 # ==============================================================================
-
-
-def test_cloud_worker_skips_poll_when_local_line_lock_held(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    db_file = tmp_path / "worker_control.db"
-    store = PostgresControlStore(mock_mode=True, runtime_owner=RuntimeOwner.HF05_SQLITE.value, lease_duration_sec=30)
-    store._backend.db_path = db_file
-
-    worker = CloudWorker(worker_id="cloud-worker-notebook", host_id="notebook", store=store)
-
-    # Hold local line lock from a different (simulated) process
-    other_info = line_lock.LineLockInfo(
-        pid=999_999_999,
-        ticket_id="USR-MANUAL",
-        hostname="NOTEBOOK-GUI",
-        started_at=time.time(),
-        heartbeat_at=time.time(),
-    )
-    path = line_lock.lock_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(other_info.to_dict()), encoding="utf-8")
-    monkeypatch.setattr(line_lock, "_pid_alive", lambda pid: True)
-
-    # Worker poll must be refused / skipped due to held local lock
-    claimed = worker.poll_and_execute_once()
-    assert claimed is False
-
-
-def test_cloud_worker_holds_local_line_lock_during_dispatch(tmp_path: Path) -> None:
-    db_file = tmp_path / "worker_control.db"
-    store = PostgresControlStore(mock_mode=True, runtime_owner=RuntimeOwner.HF05_SQLITE.value, lease_duration_sec=30)
-    store._backend.db_path = db_file
-
-    worker = CloudWorker(worker_id="cloud-worker-notebook", host_id="notebook", store=store)
-
-    cmd = IntakeCommand(
-        project_id="darkfac",
-        channel="test",
-        external_id="ext-dispatch-1",
-        mode="autonomous",
-        policy_ref="policy-1",
-        payload={
-            "ticket_id": "USR-44",
-            "title": "Title USR-44",
-            "problem": "Problem",
-            "journey": ["j"],
-            "non_goals": [],
-            "criteria": ["c"],
-        },
-    )
-    receipt = store.accept(cmd, now=datetime.now(UTC))
-    claim = store.claim(worker="cloud-worker-notebook:notebook", capabilities=list(worker.capabilities), now=datetime.now(UTC))
-    assert claim is not None
-
-    observed_lock_during_stage = False
-
-    class _MockHandler:
-        def handle(self, context: StageContext) -> StageResult:
-            nonlocal observed_lock_during_stage
-            # Check if line_lock file exists and is held by current process
-            observed_lock_during_stage = line_lock.lock_path().is_file()
-            return StageResult(outcome="success", output_refs=["ref://stage-output"])
-
-    from core.workflow.handlers import build_handlers
-
-    worker._registry = build_handlers(bindings={claim.job_key.stage: _MockHandler()})
-    worker._registry_caps = tuple(worker.capabilities)
-
-    res = worker.dispatch_claimed_job(claim)
-
-    assert res.success is True
-    assert observed_lock_during_stage is True
-    # Once dispatch finishes, local lock is released
-    assert not line_lock.lock_path().exists()
 
 
 def test_subagents_permitted_under_inherited_line_lock(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -20,16 +20,15 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import sys
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 from typing import Any
 
 from pydantic import BaseModel, Field
 
-from core.line.canary import REPORTS_DIR, green_streak, load_reports
+from core.line import fleet_canary
 from core.line.owner_intake import extract_run_delivery_evidence, open_line_store, run_state
 from core.paths import project_root, state_root
 from core.roadmap.models import DeliveryStatus
@@ -157,154 +156,36 @@ def _v1_pending_guidance() -> dict[str, str]:
     }
 
 
-class CanaryDay(BaseModel):
-    """One calendar day of the daily canary, aggregated from control-store runs."""
-
-    day: date
-    green: bool
-    run_id: str | None = None
-
-
-def _parse_run_day(value: Any) -> date | None:
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        parsed = value
-    else:
-        text = str(value).strip()
-        if not text:
-            return None
-        if text[-1] in "Zz":
-            text = text[:-1] + "+00:00"
-        try:
-            parsed = datetime.fromisoformat(text)
-        except ValueError:
-            return None
-    if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(UTC)
-    return parsed.date()
-
-
-def load_canary_days_from_store(store: Any, *, limit: int = 120) -> list[CanaryDay]:
-    """Canary days read (read-only) from the control store: the same source as the live board.
-
-    A day is green when at least one of its canary runs (project `darkfac-canary`) delivered
-    every required stage (`run_state == "succeeded"`).
-    """
-    from core.line.canary import CANARY_PROJECT_ID
-
-    lister = getattr(store, "list_project_runs", None)
-    if lister is not None:
-        rows = lister(CANARY_PROJECT_ID, limit)
-    else:
-        conn = getattr(store, "_connect", None)
-        if conn is None:
-            raise RuntimeError("control store sem acesso de leitura aos runs")
-        with conn() as c:
-            rows = c.execute(
-                f"SELECT run_id, created_at FROM runs WHERE project_id = '{CANARY_PROJECT_ID}' "
-                f"ORDER BY created_at DESC LIMIT {int(limit)}"
-            ).fetchall()
-    by_day: dict[date, CanaryDay] = {}
-    for row in rows:
-        run_id, created_at = row[0], row[1]
-        day = _parse_run_day(created_at)
-        if day is None or not run_id:
-            continue
-        ok = run_state(store, run_id) == "succeeded"
-        current = by_day.get(day)
-        if current is None or (ok and not current.green):
-            by_day[day] = CanaryDay(day=day, green=ok, run_id=run_id)
-    return sorted(by_day.values(), key=lambda d: d.day)
-
-
-def canary_streak_from_days(days: list[CanaryDay], now: datetime | None = None) -> int:
-    """Consecutive green days ending at the latest day; a gap before `now` (> 1 day) resets it."""
-    if not days:
-        return 0
-    today = (now or datetime.now(UTC)).astimezone(UTC).date()
-    ordered = sorted(days, key=lambda d: d.day)
-    if ordered[-1].day < today - timedelta(days=1):
-        return 0
-    streak = 0
-    expected: date | None = None
-    for day in reversed(ordered):
-        if expected is not None and day.day != expected:
-            break
-        if not day.green:
-            break
-        streak += 1
-        expected = day.day - timedelta(days=1)
-    return streak
-
-
-def _fmt_day(day: date) -> str:
-    return day.strftime("%d/%m")
-
-
-def _v2_guidance(days: list[CanaryDay], streak: int, min_streak: int, today: date) -> dict[str, str]:
-    remaining = max(min_streak - streak, 0)
-    if remaining == 0:
-        return {"missing": "", "next_step": ""}
-    plural = "dia verde" if remaining == 1 else "dias verdes"
-    latest = days[-1] if days else None
-    next_check = today + timedelta(days=1) if latest is not None and latest.day >= today else today
-    if latest is None:
-        missing = f"Faltam {remaining} {plural}: nenhum canario registrado ainda."
-    elif streak == 0:
-        missing = f"Faltam {remaining} {plural}: o ultimo canario ({_fmt_day(latest.day)}) nao fechou verde."
-    else:
-        missing = f"Faltam {remaining} {plural} seguidos (streak atual {streak}/{min_streak})."
-    return {
-        "missing": missing,
-        "next_step": (
-            f"Nada a fazer manualmente: o canario roda sozinho todo dia; proxima verificacao {_fmt_day(next_check)}. "
-            "Se falhar, a falha vira ticket e o streak recomeca."
-        ),
-    }
-
-
 def verify_v2(
-    reports_dir: Path | None = None,
     min_streak: int = 7,
     *,
-    store: Any | None = None,
-    now: datetime | None = None,
-    days: list[CanaryDay] | None = None,
+    state: dict[str, Any] | None = None,
 ) -> CriterionResult:
-    """V2: Canary streak meets the required threshold (default 7 consecutive days).
+    """V2: fleet canary streak meets the required threshold (default 7 consecutive days).
 
-    Source of the streak: the canary runs in the control store (`store`, or pre-loaded `days`),
-    the same source as the live board. Without either, the local canary report files are used.
+    Source: the fleet canary state (`core.line.fleet_canary`), the same ticket path as every real
+    demand (`run_ticket.py`). `state` overrides the persisted file (tests).
     """
-    title = f"Canario diario E2E com streak >= {min_streak} dias verdes"
+    title = f"Canario diario da frota com streak >= {min_streak} dias verdes"
     try:
-        if days is not None or store is not None:
-            loaded = days if days is not None else load_canary_days_from_store(store)
-            moment = (now or datetime.now(UTC)).astimezone(UTC)
-            streak = canary_streak_from_days(loaded, moment)
-            last_date = loaded[-1].day.isoformat() if loaded else None
-            source = "control_store"
-            guidance = _v2_guidance(loaded, streak, min_streak, moment.date())
-        else:
-            target_dir = reports_dir or REPORTS_DIR
-            reports = load_reports(target_dir, limit=min_streak + 2)
-            streak = green_streak(reports)
-            last_date = getattr(reports[-1], "date", None) if reports else None
-            source = "report_files"
-            guidance = (
-                {"missing": "", "next_step": ""}
-                if streak >= min_streak
-                else {
-                    "missing": f"Faltam {min_streak - streak} dias verdes.",
-                    "next_step": "Nada a fazer manualmente: o canario roda sozinho todo dia.",
-                }
-            )
+        data = state if state is not None else fleet_canary.current_state()
+        streak = fleet_canary.green_streak(data)
+        judged = sorted(day for day, row in data.get("days", {}).items() if row.get("result"))
+        last_date = judged[-1] if judged else None
         verified = streak >= min_streak
         evidence = (
             f"Streak de {streak} dias consecutivos verdes atinge a meta ({min_streak})"
             if verified
             else f"Streak atual: {streak}/{min_streak} dias verdes (ultimo: {last_date or 'nenhum'})"
+        )
+        remaining = max(min_streak - streak, 0)
+        guidance = (
+            {"missing": "", "next_step": ""}
+            if remaining == 0
+            else {
+                "missing": f"Faltam {remaining} dias verdes do canario da frota.",
+                "next_step": "Nada a fazer manualmente: o despachante cria o canario sozinho todo dia (core.line.fleet_canary).",
+            }
         )
         return CriterionResult(
             id="V2",
@@ -315,7 +196,7 @@ def verify_v2(
                 "streak": streak,
                 "min_streak": min_streak,
                 "last_date": last_date,
-                "source": source,
+                "source": "fleet_canary",
                 **guidance,
             },
         )
@@ -324,10 +205,10 @@ def verify_v2(
             id="V2",
             title=title,
             verified=False,
-            evidence=f"Falha ao inspecionar relatorios do canario: {exc}",
+            evidence=f"Falha ao inspecionar o estado do canario da frota: {exc}",
             details={
-                "missing": "Nao foi possivel ler o historico do canario.",
-                "next_step": "Verifique a conexao do Hub com o control store (Postgres) e recarregue.",
+                "missing": "Nao foi possivel ler o historico do canario da frota.",
+                "next_step": "Confira .factory/runs/fleet_canary_state.json e o despachante da frota.",
             },
         )
 
@@ -477,7 +358,6 @@ def verify_v4(roadmap_path: Path | None = None, store: Any | None = None) -> Cri
 def run_acceptance_verification(
     *,
     store: Any | None = None,
-    reports_dir: Path | None = None,
     roadmap_path: Path | None = None,
     min_streak: int = 7,
     v0_override: bool | None = None,
@@ -495,7 +375,7 @@ def run_acceptance_verification(
         c1.verified = v1_override
         c1.evidence = f"[override={v1_override}] {c1.evidence}"
 
-    c2 = verify_v2(reports_dir=reports_dir, min_streak=min_streak, store=store if reports_dir is None else None)
+    c2 = verify_v2(min_streak=min_streak)
     if v2_override is not None:
         c2.verified = v2_override
         c2.evidence = f"[override={v2_override}] {c2.evidence}"
@@ -643,7 +523,6 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     verify_p = sub.add_parser("verify", help="Run V1-V4 acceptance verification and update roadmap manifest")
-    verify_p.add_argument("--reports-dir", type=Path, default=REPORTS_DIR, help="Path to canary reports directory")
     verify_p.add_argument("--roadmap-path", type=Path, default=ROADMAP_PATH, help="Path to roadmap manifest")
     verify_p.add_argument("--min-streak", type=int, default=7, help="Minimum green streak for V2")
     verify_p.add_argument("--force-v0", action="store_true", help="Force V0 as verified for testing")
@@ -657,7 +536,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "verify":
         report = run_acceptance_verification(
-            reports_dir=args.reports_dir,
             roadmap_path=args.roadmap_path,
             min_streak=args.min_streak,
             v0_override=True if args.force_v0 else None,

@@ -20,7 +20,6 @@ source_modules =
 forbidden_modules =
     fastapi
     starlette
-# TODO(USR-377): mover a camada HTTP destes dois modulos para fora de core.
+# TODO(USR-377): mover a camada HTTP deste modulo para fora de core.
 ignore_imports =
     core.harness.remote_worker -> fastapi
-    core.orchestrator.cloud_coordinator -> fastapi

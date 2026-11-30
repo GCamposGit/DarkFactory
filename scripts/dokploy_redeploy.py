@@ -99,7 +99,10 @@ ALLOWED_PROJECTS = frozenset({"darkfac-core"})
 # Only these services have Dokploy deploy titles comparable with the deploy candidate.
 # Darkhub's raw compose instead proves its commit through /health.
 CODE_BEARING_SERVICES = frozenset({"darkfac-cloud"})
-RUNTIME_REQUIRED_CLOUD_SERVICES = frozenset({"darkfac-coordinator", "darkfac-worker"})
+RUNTIME_REQUIRED_CLOUD_SERVICES = frozenset({"darkfac-backup-cron"})
+# Required services that declare no Docker healthcheck: running on the exact image is the proof
+# (health "unknown"); an explicit unhealthy/starting still fails closed.
+CLOUD_SERVICES_WITHOUT_HEALTHCHECK = frozenset({"darkfac-backup-cron"})
 
 # USR-369: n8n was removed from the lean VPS stack. Dokploy may still list a leftover n8n
 # compose in the project; an "all services" redeploy must never bring it back. Restore
@@ -412,7 +415,7 @@ def _container_service_name(container: Dict[str, Any]) -> Optional[str]:
 
 
 def verify_cloud_runtime_containers(payload: Any, image_sha: str) -> Tuple[bool, List[Dict[str, str]], str]:
-    """Verifies live coordinator and worker containers use the exact candidate image and are healthy.
+    """Verifies the live required cloud containers (backup-cron) run the exact candidate image and are healthy.
 
     Dokploy's docker.getContainers returns Docker container rows; no deployment title is used as
     runtime evidence. Unknown or incomplete API shapes fail closed.
@@ -439,7 +442,12 @@ def verify_cloud_runtime_containers(payload: Any, image_sha: str) -> Tuple[bool,
         if isinstance(health_data, dict):
             health_data = health_data.get("Status") or health_data.get("status") or ""
         health = str(health_data).strip().lower()
-        if health != "healthy" and "(healthy)" in status_text:
+        if not health:
+            if "(unhealthy)" in status_text:
+                health = "unhealthy"
+            elif "(health: starting)" in status_text:
+                health = "starting"
+        if health != "healthy" and "(healthy)" in status_text and "(unhealthy)" not in status_text:
             health = "healthy"
         running = state == "running" or status_text.startswith("up ")
         if not running:
@@ -461,11 +469,16 @@ def verify_cloud_runtime_containers(payload: Any, image_sha: str) -> Tuple[bool,
             evidence.append({"service": service_name, "image": "missing", "state": "missing", "health": "unknown"})
             continue
         evidence.extend({"service": service_name, **row} for row in service_rows)
+    def _healthy(row: Dict[str, str]) -> bool:
+        if row["health"] == "healthy":
+            return True
+        return row["health"] == "unknown" and row.get("service") in CLOUD_SERVICES_WITHOUT_HEALTHCHECK and row["image"] != "missing"
+
     valid = all(
-        row["image"] == expected_image and row["state"] == "running" and row["health"] == "healthy"
+        row["image"] == expected_image and row["state"] == "running" and _healthy(row)
         for row in evidence
     )
-    reason = "verified" if valid else f"expected running healthy containers on {expected_image}"
+    reason = "verified" if valid else f"expected running containers (healthy when they declare a healthcheck) on {expected_image}"
     return valid, evidence, reason
 
 
@@ -1019,10 +1032,10 @@ def plan_darkhub_deploy(
 
 
 def default_ops_notifier(message: str) -> bool:
-    """Envia ao Telegram de ops pelo mesmo caminho do auth_bootstrap (ops, depois owner)."""
-    from core.line.auth_bootstrap import _notify_human
+    """Envia ao Telegram de ops pelo caminho de core.line.ops_notify (ops, depois owner)."""
+    from core.line.ops_notify import notify_human
 
-    return _notify_human(message)
+    return notify_human(message)
 
 
 def _publish_convergence_best_effort(env: Any, err: Any) -> None:

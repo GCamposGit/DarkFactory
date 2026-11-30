@@ -329,34 +329,6 @@ def test_grill_with_artifacts_is_still_idempotent(project, monkeypatch):
 # --------------------------------------------------------------------------
 
 
-def test_e2e_script_refuses_a_real_control_store_url(monkeypatch):
-    from scripts import cloud_e2e_task
-
-    def _never_connect(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError("must refuse before constructing (and so connecting to) the store")
-
-    import core.orchestrator.adapters.control_postgres as control_postgres
-
-    monkeypatch.setattr(control_postgres, "PostgresControlStore", _never_connect)
-    monkeypatch.setenv("DARKFAC_HF02_DATABASE_URL", "postgresql://worker:pw@db.invalid:5432/darkfac")
-    monkeypatch.delenv(cloud_e2e_task.ALLOW_REAL_STORE_ENV, raising=False)
-
-    with pytest.raises(cloud_e2e_task.RealStoreRefusedError):
-        cloud_e2e_task.run_e2e_autonomous_task()
-
-
-def test_e2e_script_refuses_an_injected_real_store(monkeypatch):
-    from scripts import cloud_e2e_task
-
-    monkeypatch.delenv(cloud_e2e_task.ALLOW_REAL_STORE_ENV, raising=False)
-
-    class _Real:
-        mock_mode = False
-
-    with pytest.raises(cloud_e2e_task.RealStoreRefusedError):
-        cloud_e2e_task.run_e2e_autonomous_task(store=_Real())
-
-
 def test_the_suite_never_inherits_a_production_store_url():
     import os
 

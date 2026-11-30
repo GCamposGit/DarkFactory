@@ -118,8 +118,7 @@ class QueueTransport:
                 if path == "/api/docker.getContainers":
                     sha = self.runtime_sha
                     return [
-                        {"Names": ["/darkfac-coordinator"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:{sha}", "State": "running", "Status": "Up 2 minutes (healthy)"},
-                        {"Names": ["/darkfac-worker-1"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:{sha}", "State": "running", "Status": "Up 2 minutes (healthy)"},
+                        {"Names": ["/darkfac-backup-cron"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:{sha}", "State": "running", "Status": "Up 2 minutes"},
                     ]
                 return {}
             if len(queue) > 1:
@@ -1173,7 +1172,7 @@ def test_cloud_service_generic_title_passes_with_runtime_image_evidence(monkeypa
     _program_status(transport, "/api/compose.one?composeId=compose_cloud", [[old], [new]])
     code, out, err = _run_main(["--only", "darkfac-cloud", "--skip-backup"], transport, monkeypatch, "feat: algo")
     assert code == mod.EXIT_OK, err
-    assert "service=darkfac-coordinator" in out and "service=darkfac-worker" in out
+    assert "service=darkfac-backup-cron" in out
     assert "running image SHA" in out
 
 
@@ -1192,8 +1191,7 @@ def test_cloud_service_generic_title_runs_backup_when_runtime_sha_is_proven(monk
     )
     assert code == mod.EXIT_OK, err.getvalue()
     assert backups == ["darkfac"]
-    assert "service=darkfac-coordinator" in out.getvalue()
-    assert "service=darkfac-worker" in out.getvalue()
+    assert "service=darkfac-backup-cron" in out.getvalue()
     assert "snapshot=snp_runtime" in out.getvalue()
 
 
@@ -1205,8 +1203,7 @@ def test_cloud_service_real_dokploy_container_dto_runs_backup(monkeypatch: pytes
     _program_status(transport, "/api/compose.one?composeId=compose_cloud", [[old], [new]])
     sha = "a" * 40
     transport.program_get("/api/docker.getContainers", [[
-        {"name": "darkfac-coordinator", "image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:{sha}", "state": "running", "status": "Up 2 minutes (healthy)"},
-        {"name": "darkfac-worker-1", "image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:{sha}", "state": "running", "status": "Up 2 minutes (healthy)"},
+        {"name": "darkfac-backup-cron", "image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:{sha}", "state": "running", "status": "Up 2 minutes"},
     ]])
     backups: list[str] = []
     out, err = io.StringIO(), io.StringIO()
@@ -1218,8 +1215,7 @@ def test_cloud_service_real_dokploy_container_dto_runs_backup(monkeypatch: pytes
     )
     assert code == mod.EXIT_OK, err.getvalue()
     assert backups == ["darkfac"]
-    assert "container=darkfac-coordinator" in out.getvalue()
-    assert "container=darkfac-worker-1" in out.getvalue()
+    assert "container=darkfac-backup-cron" in out.getvalue()
     assert "snapshot=snp_dto" in out.getvalue()
 
 
@@ -1231,8 +1227,8 @@ def test_matching_deploy_title_does_not_replace_invalid_runtime_proof(monkeypatc
     new = {"deploymentId": "new", "status": "done", "title": "feat: algo", "createdAt": "2026-09-12T09:10:00Z"}
     _program_status(transport, "/api/compose.one?composeId=compose_cloud", [[old], [new]])
     transport.program_get("/api/docker.getContainers", [[
-        {"name": "darkfac-coordinator", "image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "a" * 40,
-         "state": "running", "status": "Up 2 minutes (healthy)"},
+        {"name": "darkfac-backup-cron", "image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "b" * 40,
+         "state": "running", "status": "Up 2 minutes"},
     ]])
     backups: list[str] = []
     out, err = io.StringIO(), io.StringIO()
@@ -1244,7 +1240,6 @@ def test_matching_deploy_title_does_not_replace_invalid_runtime_proof(monkeypatc
     )
     assert code == mod.EXIT_DEPLOY_FAILED
     assert "runtime image not verified" in err.getvalue()
-    assert "service=darkfac-worker container=darkfac-worker image=missing state=missing" in err.getvalue()
     assert backups == []
 
 
@@ -1264,8 +1259,7 @@ def test_cloud_runtime_invalid_payload_fails_closed_with_sanitized_missing_evide
     )
     report = out.getvalue() + err.getvalue()
     assert code == mod.EXIT_DEPLOY_FAILED
-    assert "service=darkfac-coordinator container=darkfac-coordinator image=missing state=missing" in report
-    assert "service=darkfac-worker container=darkfac-worker image=missing state=missing" in report
+    assert "service=darkfac-backup-cron container=darkfac-backup-cron image=missing state=missing" in report
     assert "private raw response" not in report
     assert backups == []
 
@@ -1288,8 +1282,7 @@ def test_cloud_runtime_request_exception_fails_closed_with_sanitized_missing_evi
     )
     report = out.getvalue() + err.getvalue()
     assert code == mod.EXIT_DEPLOY_FAILED
-    assert "service=darkfac-coordinator container=darkfac-coordinator image=missing state=missing" in report
-    assert "service=darkfac-worker container=darkfac-worker image=missing state=missing" in report
+    assert "service=darkfac-backup-cron container=darkfac-backup-cron image=missing state=missing" in report
     assert "secret response detail" not in report
     assert backups == []
 
@@ -1298,19 +1291,15 @@ def test_cloud_runtime_request_exception_fails_closed_with_sanitized_missing_evi
     "rows",
     [
         [],
-        [{"Names": ["/darkfac-coordinator"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "b" * 40, "State": "running", "Status": "Up (healthy)"}],
+        [{"Names": ["/darkfac-backup-cron"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "b" * 40, "State": "running", "Status": "Up 2 minutes"}],
+        [{"Names": ["/darkfac-backup-cron"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "a" * 40, "State": "running", "Status": "Up (unhealthy)"}],
         [
-            {"Names": ["/darkfac-coordinator"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "a" * 40, "State": "running", "Status": "Up (healthy)"},
-            {"Names": ["/darkfac-worker-1"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "a" * 40, "State": "running", "Status": "Up (unhealthy)"},
-        ],
-        [
-            {"Names": ["/darkfac-coordinator"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "a" * 40, "State": "running", "Status": "Up (healthy)"},
-            {"Names": ["/darkfac-cloud-darkfac-coordinator-2"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "b" * 40, "State": "running", "Status": "Up (healthy)"},
-            {"Names": ["/darkfac-worker-1"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "a" * 40, "State": "running", "Status": "Up (healthy)"},
+            {"Names": ["/darkfac-backup-cron"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "a" * 40, "State": "running", "Status": "Up 2 minutes"},
+            {"Names": ["/darkfac-cloud-darkfac-backup-cron-2"], "Image": f"ghcr.io/{mod.CLOUD_IMAGE_REPOSITORY}:" + "b" * 40, "State": "running", "Status": "Up 2 minutes"},
         ],
     ],
 )
-def test_cloud_service_runtime_evidence_fails_closed_without_exact_healthy_containers(
+def test_cloud_service_runtime_evidence_fails_closed_without_exact_running_containers(
     monkeypatch: pytest.MonkeyPatch, rows: list[dict[str, Any]]
 ) -> None:
     monkeypatch.setattr(mod, "get_commit_subject", lambda _sha: "feat: algo")
