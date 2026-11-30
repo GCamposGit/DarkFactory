@@ -4,9 +4,9 @@ Turns a reviewed run branch (`df/<run_id>`) into a merge on the target
 repo's `default_branch`, idempotently, using the `gh` CLI (assumed already
 authenticated on the host — see section 7 item 5 of
 `docs/PRODUCTION_LINE_PLAN_2026-09-22.md`). `core.integrations.github`
-(`GitHubClient`) and `core.orchestrator.delivery_executor` remain the
-reader/reconciler for the older HF-11 hybrid workflow; this module is the
-`gh`-CLI lane for the HF-27 production line and does not touch them.
+(`GitHubClient`) remains the reader for the older HF-11 hybrid workflow;
+this module is the
+`gh`-CLI lane for the HF-27 production line and does not touch it.
 
 Flow (`IntegrationStageHandler.handle`), per
 `docs/handoffs/production-line/HF-27-06.md`:

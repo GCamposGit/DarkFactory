@@ -10,13 +10,11 @@ from .models import (
     StackDescriptor,
 )
 from .registry import ArchetypeRegistry, get_registry
-from .scaffolder import ArchetypeScaffolder
 
 __all__ = [
     "ArchetypeKind",
     "ArchetypeManifest",
     "ArchetypeRegistry",
-    "ArchetypeScaffolder",
     "ContentSchemaDescriptor",
     "ContentSchemaField",
     "ScaffoldRequest",

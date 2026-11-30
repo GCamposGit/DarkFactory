@@ -2,16 +2,10 @@
 
 from __future__ import annotations
 
-import io
-import json
-from contextlib import redirect_stdout
-from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from core.paths import project_root
-from core.roadmap.cli import main as roadmap_cli_main
 from core.roadmap.models import DeliveryStatus, LifecycleStage, PlanningHorizon, RoadmapItemType
 from core.roadmap.service import build_repository_roadmap_service
 from core.roadmap.sources import HybridWorkflowPlanSource, InfraRoadmapJsonSource
@@ -156,16 +150,3 @@ def test_darkhub_http_endpoints_serve_hf_infra_and_prevent_404() -> None:
         assert "queue" in payload
         assert "queued_count" in payload
         assert "sources" in payload
-
-
-def test_roadmap_cli_snapshot_with_all_flag() -> None:
-    output = io.StringIO()
-    with redirect_stdout(output):
-        exit_code = roadmap_cli_main(["snapshot", "--project", "darkfac", "--all"])
-    assert exit_code == 0
-    payload = json.loads(output.getvalue())
-    item_ids = {item["id"] for item in payload["items"]}
-    assert "HF-13" in item_ids
-    assert "INFRA-01" in item_ids
-    assert "RM-01" in item_ids
-    assert "DF-21" in item_ids
