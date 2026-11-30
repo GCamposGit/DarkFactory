@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import io
 import json
-from contextlib import redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from core.roadmap.cli import main as roadmap_cli_main
 from core.roadmap.models import (
     ConfidenceLevel,
     DeliveryStatus,
@@ -135,7 +132,7 @@ def test_json_source_marks_rm_report_as_completion_evidence(tmp_path: Path) -> N
     assert result.records[0].evidence_refs[0].locator.endswith("rm-09-history-report.md")
 
 
-def test_repository_history_api_and_cli_are_read_only(tmp_path: Path) -> None:
+def test_repository_history_api_is_read_only(tmp_path: Path) -> None:
     manifest = _write_repository(tmp_path)
     service = HubService(data_dir=tmp_path / "data", roadmap_root=tmp_path)
     app.dependency_overrides[get_hub_service] = lambda: service
@@ -164,12 +161,6 @@ def test_repository_history_api_and_cli_are_read_only(tmp_path: Path) -> None:
     finally:
         app.dependency_overrides.clear()
 
-    output = io.StringIO()
-    with redirect_stdout(output):
-        assert roadmap_cli_main(["history", "--project", "darkfac"]) == 0
-    payload = json.loads(output.getvalue())
-    assert payload["project_id"] == "darkfac"
-    assert payload["snapshots"]
 
 
 def test_repository_status_uses_rm_evidence_and_keeps_rm09_planned(tmp_path: Path) -> None:

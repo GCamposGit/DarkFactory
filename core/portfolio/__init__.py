@@ -12,7 +12,6 @@ from .models import (
     SlotAllocation,
     SlotCapacityConfig,
 )
-from .router_optimizer import PortfolioModelRouter
 from .scheduler import PortfolioScheduler, SlotSaturationError
 
 __all__ = [
@@ -21,7 +20,6 @@ __all__ = [
     "ModelTier",
     "PortfolioBudgetManager",
     "PortfolioEfficiencyReport",
-    "PortfolioModelRouter",
     "PortfolioScheduler",
     "ProjectBudgetConfig",
     "ProjectWeightConfig",

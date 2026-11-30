@@ -392,11 +392,6 @@ ALLOWLIST: tuple[AllowlistEntry, ...] = (
         reason="sentinela de token do GitHub para provar a redacao na integracao Telegram/n8n",
     ),
     AllowlistEntry(
-        path="tests/test_integration_handler.py",
-        patterns=(_ANTHROPIC, _GITHUB),
-        reason="sentinelas de redacao do handler de integracao (chave Anthropic e tokens GitHub)",
-    ),
-    AllowlistEntry(
         path="tests/test_postgres_hybrid_persistence.py",
         patterns=(_POSTGRES,),
         reason="URLs 'mock_url'/'superuser_url' do teste de persistencia hibrida; senhas fake, host .internal",

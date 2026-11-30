@@ -56,7 +56,7 @@ Autorizacoes assinadas pelo owner para alterar paths protegidos. Le: `core/gover
 | `.factory/experiments/**/*.json` (~22) | Resultados do laboratorio HF-02 (`lab-acceptance-20260911`, configs `run_R*`) e do roteamento `jev-routing-20260919`. | historico | execucoes do laboratorio | `schema_version`, `results`, `capability_matrix`, `eligibility`, `operational_metrics` |
 | `.factory/reviews/**/*.json` (11) | Pacotes de revisao `hf-critical-20260909` e `hf-wave1-luna` (validacao, dispositions, delta). | historico; `scripts/run_deepseek_review.py` grava em `.factory/reviews` | revisores e `scripts/run_deepseek_review.py` | `schema_version`, `scope`, `files`, `harness`, `count_delta`, `head` |
 | `.factory/reports/**/*.json` (2) | Relatorio de aceite da linha e evidencias de revisao de projeto. | `core/line/acceptance.py` | `core/line/acceptance.py` | `review_date`, `base_commit`, `validation`, `probes`, `inventory` |
-| `.factory/planning/**/*.json` (12) | Pacote de planejamento `continuous-autonomy` (plan, bindings, handoff, integridade, validacao, recibos) e `hf01-hf02-handoffs.json`. | `core/demands/specifier.py`, `core/roadmap/sources.py`, `core/workflow/*_handler.py`, `core/learning/research_dispatch.py` | planejador (modelo `opus`) | `schema_version`, `ticket_id`, `baseline_sha`, `environment_profile`, `depends_on`, `artifacts` |
+| `.factory/planning/**/*.json` (12) | Pacote de planejamento `continuous-autonomy` (plan, bindings, handoff, integridade, validacao, recibos) e `hf01-hf02-handoffs.json`. | `core/demands/specifier.py`, `core/roadmap/sources.py` | planejador (modelo `opus`) | `schema_version`, `ticket_id`, `baseline_sha`, `environment_profile`, `depends_on`, `artifacts` |
 
 ## Outbox do Telegram (runtime, nao versionado)
 

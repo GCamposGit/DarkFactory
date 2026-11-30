@@ -3,17 +3,13 @@
 from __future__ import annotations
 
 import json
-import io
-from contextlib import redirect_stdout
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from core.roadmap.compiler import RoadmapCompiler
-from core.roadmap.cli import main as roadmap_cli_main
 from core.roadmap.models import (
     ConfidenceLevel,
     DeliveryStatus,
@@ -403,13 +399,10 @@ def test_roadmap_frontend_is_read_only_and_keyboard_accessible() -> None:
     assert "aria-sort" in script
 
 
-def test_cli_and_library_expose_the_same_snapshot_hash() -> None:
+def test_library_snapshot_hash_is_stable_and_covers_all_ids() -> None:
     service = build_repository_roadmap_service(Path(__file__).parents[1])
     expected = service.get_snapshot("darkfac").snapshot_hash
-    output = io.StringIO()
-    with redirect_stdout(output):
-        assert roadmap_cli_main(["snapshot", "--project", "darkfac"]) == 0
-    payload = json.loads(output.getvalue())
+    payload = service.get_snapshot("darkfac").model_dump(mode="json")
     assert payload["snapshot_hash"] == expected
 
     expected_ids = {
