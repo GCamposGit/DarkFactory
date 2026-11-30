@@ -1,7 +1,23 @@
 # Handoff operacional
 
-Versao: 20
-Atualizado em: 2026-11-29 manhã (Claude Code, produto fictício e canário da frota)
+Versao: 21
+Atualizado em: 2026-11-30 (Claude Code, enxugamento do núcleo)
+
+## Estado em 30/11 (ler primeiro)
+
+Enxugamento (Frente 6 do Plano V0): `core/` foi de 142.151 para 114.089 linhas em quatro PRs, todos com portão
+`[HARNESS_PASS]`, CI verde e deploy convergido (backup com restauração verificada).
+
+| PR | O que mudou |
+|---|---|
+| `#990` | 17 módulos sem importador em produção (handlers antigos de `core/workflow`, `delivery_executor`, `qualification`, CLIs do ensaio HF-15 etc.). |
+| `#991` | Esteira da nuvem aposentada: coordenador, worker e canário saíram do VPS (ficam Hub, `darkfac-backup-cron`, Postgres e o forwarder da tailnet). Hub e Telegram só registram demandas na fila canônica; o streak do canário no Hub e na V2 vem do canário da frota, lido da fila. |
+| `#992` | Camada de handlers que só o worker da nuvem executava (`bindings`, `stage_integration`, `successors`, `handlers`), `/cancelar` e os endpoints de cancelamento de runs da nuvem. |
+| `#993` | Metade "job board" do control store (claim/finish/outbox/reconcile), `WorkflowRuntime`, `integrated_service` e funções sem uso. Nenhuma tabela removida. |
+
+- Canário da frota verde em 29/11 (PH-02) e 30/11 (PH-08); o Hub mostra streak 2 com fonte `fleet_canary`.
+- `USR-587` na fila: o despachante não tem trava de instância única (o auto-exec por HEAD novo seguido de reinício da tarefa deixou dois processos em 30/11). Até a correção, depois de mudar o `main` não reinicie a tarefa `DarkFac-Fleet-Dispatcher`: ela se troca sozinha.
+- Falta ~1,1 mil linhas para a meta de −10%; as maiores fontes restantes são funcionalidades em uso pelo Hub (conteúdo, visual, benchmarks), que dependem de decisão do owner.
 
 ## Estado em 29/11 manhã (ler primeiro)
 

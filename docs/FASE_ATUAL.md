@@ -71,7 +71,9 @@ Placar em 29/11/2026: `5/5`, `criterion_met=True` (PH-04, PH-03 e PH-05 pelo cha
 ## Metas técnicas da fase (da fábrica, não dos produtos)
 - Suíte com até 4.000 testes e até 120 s no Linux com `-n auto`.
 - PR típico em menos de 5 minutos no CI.
-- Núcleo (`core/`) com pelo menos 10% menos linhas que em 24/10/2026.
+- Núcleo (`core/`) com pelo menos 10% menos linhas que em 24/10/2026 (meta ~113 mil). Placar em 30/11/2026:
+  114.089 linhas, contra 125.986 em 24/10 (−9,4%) e 142.151 no início do enxugamento de 30/11 (#990 a #993:
+  módulos mortos, esteira da nuvem aposentada, camada de handlers e job board do control store). Faltam ~1,1 mil.
 - Menos de 3 ações do owner por semana fora de decisão, segredo novo e aceite.
 - Tickets com todos os artefatos de estágio (plano, pesquisa, veredito, deploy, learning pack): 100%.
 
