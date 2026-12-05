@@ -105,7 +105,7 @@ def test_restart_finishes_persisted_delivery_before_admitting_next_ticket(
         admission_store=store,
     )
     second_session._resumptions = lambda: []  # session A vanished after the child completion record
-    second_session._reconcile_stale_active = lambda: []
+    second_session._reconcile_stale_active = lambda **_kwargs: []
     second_session._read_canonical_reservations = lambda _at: {}
     second_session._publish_cycle_policy = lambda _occupied: ([{"host_id": "notebook", "eligible": True}], {})
     cycle = second_session.run_cycle()

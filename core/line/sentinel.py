@@ -1252,12 +1252,13 @@ def check_factory_status(
     committer_time_loader: Optional[Callable[[str], Optional[float]]] = None,
 ) -> SentinelReport:
     """Executa analise completa do estado da linha, rotas, cotas e achados USR-501."""
-    from core.line.fleet_dispatcher import default_demands_loader, running_fleet_runs
+    from core.line.fleet_dispatcher import DemandsSnapshot, default_demands_loader, running_fleet_runs
 
     # 1. Carrega demandas
     loader = demands_loader or default_demands_loader
     try:
-        demands = loader()
+        loaded = loader()
+        demands = loaded.rows if isinstance(loaded, DemandsSnapshot) else loaded
     except Exception as exc:  # noqa: BLE001
         logger.warning("Falha ao carregar demandas para o sentinela: %s", exc)
         demands = []

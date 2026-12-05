@@ -374,7 +374,17 @@ def order_fleet_queue(
     return blocks + recovery_rest + regular, {}
 
 
-def default_demands_loader() -> list[dict[str, Any]]:
+@dataclass(frozen=True)
+class DemandsSnapshot:
+    """Fila carregada e indicação de que a fonte canônica respondeu."""
+
+    rows: list[dict[str, Any]]
+    canonical_available: bool
+    source: str = "control_store"
+    cause: str = ""
+
+
+def default_demands_loader() -> DemandsSnapshot:
     subprocess.run(["git", "fetch", "origin", "main", "-q"], cwd=PROJECT_ROOT, check=False,
                    creationflags=CREATE_NO_WINDOW, timeout=120)
     out = subprocess.run(["git", "show", "origin/main:.factory/demands/demands.json"], cwd=PROJECT_ROOT,
@@ -382,7 +392,7 @@ def default_demands_loader() -> list[dict[str, Any]]:
                          creationflags=CREATE_NO_WINDOW, timeout=60).stdout
     data = json.loads(out)
     rows = data if isinstance(data, list) else list(data.get("demands", []))
-    return merge_control_queue(rows)
+    return merge_control_queue_snapshot(rows)
 
 
 _TERMINAL_STATUSES = frozenset({"completed", "cancelled", "canceled"})
@@ -394,6 +404,13 @@ def merge_control_queue(
     """Ledger rows plus the control-store queue (USR-343 S4a), where `--create --queue-only` and the
     Telegram intake register new tickets. A terminal status in the ledger wins; an unreachable store
     leaves the ledger as is."""
+    return merge_control_queue_snapshot(rows, queue_loader=queue_loader).rows
+
+
+def merge_control_queue_snapshot(
+    rows: list[dict[str, Any]], queue_loader: Optional[Callable[[], list[Any]]] = None
+) -> DemandsSnapshot:
+    """Combina o ledger com a fila e preserva se a fonte canônica respondeu."""
     try:
         if queue_loader is None:
             from core.demands import queue_store
@@ -402,14 +419,19 @@ def merge_control_queue(
         control = [t.model_dump(mode="json") if hasattr(t, "model_dump") else dict(t) for t in queue_loader()]
     except Exception as exc:  # noqa: BLE001 - the ledger alone still drives the fleet
         logger.warning("fila do control store indisponivel (%s); usando so demands.json", exc)
-        return rows
+        return DemandsSnapshot(
+            rows,
+            canonical_available=False,
+            source="demands_json_fallback",
+            cause="canonical_queue_unavailable",
+        )
     by_id = {str(r.get("id")): r for r in rows}
     for row in control:
         current = by_id.get(str(row.get("id")))
         if current is not None and str(current.get("status")) in _TERMINAL_STATUSES:
             continue
         by_id[str(row.get("id"))] = row
-    return list(by_id.values())
+    return DemandsSnapshot(list(by_id.values()), canonical_available=True)
 
 
 # --- probes e lancamento --------------------------------------------------------------------------
@@ -1029,7 +1051,7 @@ class FleetDispatcher:
         self,
         config: Optional[DispatcherConfig] = None,
         *,
-        demands_loader: Callable[[], list[dict[str, Any]]] = default_demands_loader,
+        demands_loader: Callable[[], "list[dict[str, Any]] | DemandsSnapshot"] = default_demands_loader,
         probe: Optional[Callable[[HostSpec], HostProbe]] = None,
         launch: Optional[Callable[[str, HostSpec], InFlight]] = None,
         deploy: Callable[[], int] = default_deploy,
@@ -2267,7 +2289,7 @@ class FleetDispatcher:
             return _UnwiredDemands()
         return self.demands_store_factory()
 
-    def _reconcile_stale_active(self) -> list[dict[str, Any]]:
+    def _reconcile_stale_active(self, *, canonical_queue_available: bool = True) -> list[dict[str, Any]]:
         """Devolve status ativo sem vida a planned antes da fila deste ciclo.
 
         ``resume_only`` nao le o ledger. ``dry_run`` so lista. Ticket em
@@ -2280,12 +2302,32 @@ class FleetDispatcher:
         try:
             from dataclasses import asdict
 
-            from core.line.stale_active import collect_liveness, reconcile_stale_active
+            from core.line.stale_active import collect_liveness, find_stale_active, reconcile_stale_active
 
             def is_alive(ticket_id: str) -> bool:
                 if ticket_id in in_flight:
                     return True
                 return collect_liveness(ticket_id)
+
+            if not canonical_queue_available:
+                # A fallback ledger can contain a stale active status for a ticket
+                # that is already terminal in the canonical queue. Detect and log,
+                # but never turn that uncertain snapshot into planned work.
+                stale = find_stale_active(
+                    self._demands_store().list_tickets(),
+                    now=datetime.fromtimestamp(self.clock(), timezone.utc),
+                    is_alive=is_alive,
+                )
+                return [
+                    {
+                        "ticket_id": item.ticket_id,
+                        "previous_status": item.status,
+                        "cause": "canonical_queue_unavailable",
+                        "idle_seconds": int(item.idle.total_seconds()),
+                        "action": "deferred",
+                    }
+                    for item in stale
+                ]
 
             actions = reconcile_stale_active(
                 self._demands_store(),
@@ -2436,7 +2478,6 @@ class FleetDispatcher:
             return self._finish_cycle({"ts": datetime.now(timezone.utc).isoformat(), "mode": "resume_only",
                                        "resumptions": resumptions, "dispatched": [],
                                        "deployed": deployed_resume})
-        reconciled = self._reconcile_stale_active()
         self.recovery = self.admission_store.recovery_state() if self.admission_store is not None and hasattr(self.admission_store, "recovery_state") else {
             "active": True, "cause": "admission_store_unavailable", "fingerprint": ""}
         if self.recovery.get("active"):
@@ -2445,12 +2486,21 @@ class FleetDispatcher:
                     logger.error("reserva global de recovery perdeu fencing para %s", job.ticket_id)
         now = self.clock()
         try:
-            demands = self.demands_loader()
+            loaded_demands = self.demands_loader()
+            if isinstance(loaded_demands, DemandsSnapshot):
+                demands = loaded_demands.rows
+                canonical_queue_available = loaded_demands.canonical_available
+            else:
+                # Injected loaders provide an already-resolved queue snapshot.
+                demands = loaded_demands
+                canonical_queue_available = True
         except Exception as exc:  # noqa: BLE001
             demands = []
             load_error = str(exc)
+            canonical_queue_available = False
         else:
             load_error = ""
+        reconciled = self._reconcile_stale_active(canonical_queue_available=canonical_queue_available)
         self._apply_reconciled_queue(demands, reconciled)
         busy = ({j.ticket_id for j in self.in_flight.values()} | set(self.busy_ids_loader())
                 | {r["ticket"] for r in resumptions if "ticket" in r})

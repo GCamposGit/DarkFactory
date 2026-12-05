@@ -316,7 +316,7 @@ class _BlippingWorker:
     LOG = "alpha\nbeta\n"
 
     def __init__(self) -> None:
-        self.started = time.monotonic()
+        self.first_poll: float | None = None
         self.health_hits = 0
         self.poll_offsets: list[int] = []
         owner = self
@@ -344,8 +344,12 @@ class _BlippingWorker:
                     return
                 offset = int(self.path.split("offset=")[1]) if "offset=" in self.path else 0
                 owner.poll_offsets.append(offset)
-                elapsed = time.monotonic() - owner.started
-                if elapsed < 0.2:
+                # The blip window starts at the first poll, so a loaded host cannot skip the first chunk.
+                first = owner.first_poll is None
+                if first:
+                    owner.first_poll = time.monotonic()
+                elapsed = time.monotonic() - owner.first_poll
+                if first:
                     self._send(200, {"status": "running", "log_chunk": owner.LOG[offset:6], "next_offset": 6})
                 elif elapsed < 1.0:
                     self._send(503, {"detail": "saturated"})
