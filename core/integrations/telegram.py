@@ -2170,6 +2170,12 @@ class TelegramGateway:
         while True:
             try:
                 fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except PermissionError:
+                # On Windows, creating a lock that another holder is deleting raises PermissionError.
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
+                continue
             except FileExistsError:
                 if time.monotonic() >= deadline:
                     if self._lock_is_stale(path):

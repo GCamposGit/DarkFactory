@@ -1051,7 +1051,7 @@ class FleetDispatcher:
         self,
         config: Optional[DispatcherConfig] = None,
         *,
-        demands_loader: Callable[[], list[dict[str, Any]]] = default_demands_loader,
+        demands_loader: Callable[[], "list[dict[str, Any]] | DemandsSnapshot"] = default_demands_loader,
         probe: Optional[Callable[[HostSpec], HostProbe]] = None,
         launch: Optional[Callable[[str, HostSpec], InFlight]] = None,
         deploy: Callable[[], int] = default_deploy,
