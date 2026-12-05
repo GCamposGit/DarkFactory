@@ -176,6 +176,7 @@ def test_repository_sources_compile_with_stable_hash() -> None:
     assert {state.source_id for state in first.sources_consulted} == {
         "approved-roadmap",
         "development-plan",
+        "continuous-quality-20261101",
     }
     assert not any(issue.code == "orphan_dependency" for issue in first.issues)
     assert not first.sources_unavailable
@@ -197,6 +198,10 @@ def test_repository_sources_compile_with_stable_hash() -> None:
         if issue.code in {"missing_evidence", "missing_completion_criteria", "conflicting_state"}
     ]
     assert by_id['HF-23-02'].horizon == PlanningHorizon.LATER
+    quality_ids = {f"Q{number:02d}" for number in range(1, 21)} | {"CQ-20261101"}
+    assert quality_ids.issubset(actual_ids)
+    assert all(by_id[item_id].delivery_status == DeliveryStatus.PLANNED for item_id in quality_ids)
+    assert all(by_id[f"Q{number:02d}"].parent_id == "CQ-20261101" for number in range(1, 21))
 
 
 def test_development_plan_source_parses_ticket_dependencies() -> None:
