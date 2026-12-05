@@ -4554,12 +4554,13 @@ def _stage_plan(
         # INTAKE/GRILL can be persisted before PLAN starts. If that attempt stopped before
         # writing either PLAN artifact, and the candidate is provably untouched, those files
         # carry no implementation evidence and can be reset for a fresh planning pass.
-        early_artifacts = {entry.name for entry in context_dir.iterdir() if entry.is_file()}
-        if (
-            not plan_present
-            and early_artifacts
-            and early_artifacts.issubset({ticket_engine.DEMAND_FILE, ticket_engine.GRILL_FILE})
-        ):
+        # Failed-attempt telemetry (`agent-attempts-<stage>.json`) is not implementation evidence:
+        # a planner that timed out before PLAN must not pin the ticket in build_evidence_mismatch.
+        early_artifacts = {
+            entry.name for entry in context_dir.iterdir()
+            if entry.is_file() and not (entry.name.startswith("agent-attempts-") and entry.name.endswith(".json"))
+        }
+        if not plan_present and early_artifacts.issubset({ticket_engine.DEMAND_FILE, ticket_engine.GRILL_FILE}):
             dirty_reason = _clean_worktree_failure_reason(workspace)
             if dirty_reason:
                 return _stage_build_evidence_mismatch(args, ticket, workspace, progress, dirty_reason)
