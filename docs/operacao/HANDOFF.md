@@ -16,7 +16,8 @@ Atualizado em: 2026-12-05 (Claude Code, retomada após o Notebook desligado)
   owner limpar, não reinicie a tarefa do despachante, que voltaria ao modo só-retomada sem canário.
 - Enxugamento: com liberação do owner, saíram as funções sem chamador em portão, sandbox, cancelamento e infra
   (e os testes dedicados a elas) e os imports sem uso do `core/`. `core/` com 114.184 linhas (−9,4%); o USR-476
-  somou 814 linhas (`core/line/codex_auto_review.py`). Sem ele, 113.370 (−10,0%).
+  somou 814 linhas (`core/line/codex_auto_review.py`). Sem ele, 113.370 (−10,0%). O owner decidiu deixar esse instalador fora da
+  conta (05/12): a meta de −10% da Frente 6 está cumprida.
 
 ## Estado em 30/11 (ler primeiro)
 

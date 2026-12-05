@@ -77,7 +77,8 @@ Placar em 29/11/2026: `5/5`, `criterion_met=True` (PH-04, PH-03 e PH-05 pelo cha
   módulos mortos, esteira da nuvem aposentada, camada de handlers e job board do control store; em 05/12 os
   adaptadores HF-04 sem chamador e, com liberação do owner, as funções sem chamador em portão, sandbox,
   cancelamento e infra, mais imports sem uso). Sem o instalador novo do USR-476 (`core/line/codex_auto_review.py`,
-  814 linhas, funcionalidade pedida) o núcleo fica em 113.370 (−10,0%); contando tudo, faltam ~800 linhas.
+  814 linhas, funcionalidade pedida) o núcleo fica em 113.370 (−10,0%). **Meta cumprida em 05/12/2026:** o owner decidiu que o instalador do USR-476 fica
+  fora da conta (regra de saldo de código: funcionalidade nova pedida não conta).
 - Menos de 3 ações do owner por semana fora de decisão, segredo novo e aceite.
 - Tickets com todos os artefatos de estágio (plano, pesquisa, veredito, deploy, learning pack): 100%.
 
