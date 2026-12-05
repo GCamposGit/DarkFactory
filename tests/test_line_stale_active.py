@@ -713,7 +713,7 @@ def test_run_cycle_reconciles_before_select_and_dispatches_same_cycle(
 
     cycle = dispatcher.run_cycle()
 
-    assert order.index("reconcile") < order.index("requeue") < order.index("load") < order.index("select")
+    assert order.index("load") < order.index("reconcile") < order.index("requeue") < order.index("select")
     assert launched == [("USR-830", "grokbox")]
     assert cycle["dispatched"] == [{"ticket": "USR-830", "host": "grokbox"}]
     assert demand["status"] == "planned"
@@ -787,6 +787,48 @@ def test_dry_run_lists_reconciliation_without_writing_or_dispatching_the_stale_t
     assert cycle["reconciled"][0]["ticket_id"] == "USR-831"
     assert cycle["reconciled"][0]["previous_status"] == "validating"
     assert _saved_cycle(tmp_path)["reconciled"] == cycle["reconciled"]
+
+
+def test_unavailable_canonical_queue_defers_stale_active_but_dispatches_planned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core.line import fleet_dispatcher as fleet
+
+    monkeypatch.setattr("core.line.stale_active.collect_liveness", lambda _ticket_id, **_kwargs: False)
+    stale = _queue_row("USR-449", "implementing")
+    planned = _queue_row("USR-835", "planned")
+    store = _Ledger([_stale_row("USR-449")])
+    dispatcher, launched = _open_dispatcher(tmp_path, [stale, planned], store)
+    dispatcher.demands_loader = lambda: fleet.DemandsSnapshot(
+        [stale, planned], canonical_available=False, cause="canonical_queue_unavailable"
+    )
+
+    cycle = dispatcher.run_cycle()
+
+    assert store.requeued == []
+    assert stale["status"] == "implementing"
+    assert launched == [("USR-835", "grokbox")]
+    assert cycle["dispatched"] == [{"ticket": "USR-835", "host": "grokbox"}]
+    [deferred] = cycle["reconciled"]
+    assert deferred["ticket_id"] == "USR-449"
+    assert deferred["previous_status"] == "implementing"
+    assert deferred["cause"] == "canonical_queue_unavailable"
+    assert deferred["idle_seconds"] > 24 * 3600
+    assert deferred["action"] == "deferred"
+
+
+def test_queue_snapshot_reports_control_store_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.line import fleet_dispatcher as fleet
+
+    def unavailable() -> list[Any]:
+        raise TimeoutError("control store timeout")
+
+    snapshot = fleet.merge_control_queue_snapshot([_queue_row("USR-449", "implementing")], unavailable)
+
+    assert snapshot.canonical_available is False
+    assert snapshot.source == "demands_json_fallback"
+    assert snapshot.cause == "canonical_queue_unavailable"
+    assert snapshot.rows[0]["status"] == "implementing"
 
 
 def test_resume_only_does_not_reconcile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
