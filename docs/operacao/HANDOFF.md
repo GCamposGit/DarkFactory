@@ -1,7 +1,20 @@
 # Handoff operacional
 
-Versao: 21
-Atualizado em: 2026-11-30 (Claude Code, enxugamento do núcleo)
+Versao: 22
+Atualizado em: 2026-12-05 (Claude Code, retomada após o Notebook desligado)
+
+## Estado em 05/12 (ler primeiro)
+
+- O Notebook ficou desligado de 30/11 à tarde até 05/12 0h: o canário não rodou de 01/12 a 04/12 e a fila ficou
+  parada. Não é defeito da linha; o Postgres deu timeout nos primeiros minutos após o boot e voltou sozinho.
+- `USR-476` entrou em loop de `build_evidence_mismatch`: a tentativa de planejamento de 09/11 deixou só
+  `DEMAND.md`, `GRILL.md` e `agent-attempts-planning.json`, e a telemetria de tentativa não contava como artefato
+  inicial descartável. Corrigido em `run_ticket._stage_plan`; cada recusa alertava o owner como crítico.
+- Teto mensal do OpenRouter voltou a US$ 10,00 (`run_caps.openrouter_monthly_cap_usd`).
+- `DARKFAC_FLEET_RESUME_ONLY=1` continua no ambiente do usuário (o agente foi negado ao limpar): OA-104. Até o
+  owner limpar, não reinicie a tarefa do despachante, que voltaria ao modo só-retomada sem canário.
+- Enxugamento: `core/` com 113.963 linhas (−9,5%); faltam ~580. As funções mortas restantes estão em portão,
+  sandbox e cancelamento; o classificador negou removê-las e a decisão é do owner.
 
 ## Estado em 30/11 (ler primeiro)
 
