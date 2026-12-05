@@ -100,31 +100,6 @@ def failed_test_ids(output: Optional[str]) -> list[str]:
     return list(seen)
 
 
-def validation_failure_refs(
-    output: Optional[str],
-    *,
-    exit_code: Optional[int] = None,
-    log_name: Optional[str] = None,
-    limit: int = MAX_FAILURE_TEST_REFS,
-) -> list[str]:
-    """Short, redacted `evidence_refs` that say WHAT a failed validate run broke.
-
-    A stage that ends `failed`/`retry` only exposes its cause code on the live board
-    (`validate_exhausted`, `retry:development` + `clean_validate_failed:<sha>`), which says neither which
-    tests failed nor where to read the log. These refs carry the failing test ids (capped, with a
-    "+N more" marker), the exit code and the name of the attempt log committed to the run branch.
-    """
-    ids = failed_test_ids(output)
-    refs = [f"validate_failed:{node_id}" for node_id in ids[:limit]]
-    if len(ids) > limit:
-        refs.append(f"validate_failed:+{len(ids) - limit} more")
-    if exit_code is not None:
-        refs.append(f"validate_exit:{exit_code}")
-    if log_name:
-        refs.append(f"validate_log:{log_name}")
-    return refs
-
-
 def worker_snippet(text: Optional[str], limit: int = SNIPPET_CHARS) -> str:
     """Single-line, redacted, length-capped text for a worker log line."""
     one_line = " ".join(redact_secrets(text or "").split())

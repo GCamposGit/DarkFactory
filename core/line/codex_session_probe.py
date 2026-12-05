@@ -125,11 +125,6 @@ def probe_session(jsonl_path: Path | str) -> ProbeResult:
     )
 
 
-def find_unanswered_tool_calls(jsonl_path: Path | str) -> list[UnansweredToolCall]:
-    """Lista chamadas de ferramenta sem ``*_output`` correspondente (ordem do arquivo)."""
-    return list(probe_session(jsonl_path).unanswered)
-
-
 def format_report(result: ProbeResult) -> str:
     """Relatorio curto em portugues com a recuperacao sugerida."""
     if not result.interrupted:

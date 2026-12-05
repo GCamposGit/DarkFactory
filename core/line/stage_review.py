@@ -438,11 +438,6 @@ def _parse_verdict_with_reason(text: str) -> tuple[Optional[ReviewVerdict], str]
         return None, "schema_validation_error"
 
 
-def _parse_verdict(text: str) -> Optional[ReviewVerdict]:
-    """Parse exactly one JSON verdict object; prose, fences and duplicate keys fail closed."""
-    return _parse_verdict_with_reason(text)[0]
-
-
 def _review_ticket_id(run_id: str) -> Optional[str]:
     """``run_id`` when it is a ticket, otherwise ``DARKFAC_TICKET_ID``. No id stays null."""
     text = run_id.strip()

@@ -66,7 +66,7 @@
 7. Confira: `python C:\dev\DarkFac\scripts\bootstrap_secrets.py --check` (codigo 0 = tudo cadastrado).
 8. Em outra maquina: instale as ferramentas, confirme que `sops`, `age` e `age-keygen` resolvem pelo `PATH`, gere a chave dela, adicione a chave publica ao `.sops.yaml` e rode `sops updatekeys C:\dev\DarkFac\secrets\factory.enc.yaml` numa maquina que ja le o cofre.
 
-Nunca copie `keys.txt` para o repositorio. Agentes de codigo nao recebem `SOPS_*` nem `AGE_*`; so os processos da fabrica (broker, Hub, despachante) leem o cofre via `core.infra.secrets_vault.load_into_env()`.
+Nunca copie `keys.txt` para o repositorio. Agentes de codigo nao recebem `SOPS_*` nem `AGE_*`; so os processos da fabrica leem o cofre via `core.infra.secrets_vault.decrypt()` (prontidao de piloto e publicacao), sem exportar para o ambiente.
 
 ## Ambiente dos agentes (allowlist, USR-343 S6)
 

@@ -6,8 +6,7 @@ into high-bandwidth multi-tier learning packs with active recall cards.
 
 import uuid
 from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
-from pathlib import Path
+from typing import List, Optional
 
 from core.learning_pack.models import (
     ConceptCategory,

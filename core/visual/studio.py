@@ -6,7 +6,7 @@ Orchestrates prompt synthesis, semantic text illustration, procedural and cloud 
 import json
 from pathlib import Path
 
-from core.paths import project_root, state_root
+from core.paths import state_root
 from typing import List, Dict, Any, Optional
 
 from core.visual.models import (

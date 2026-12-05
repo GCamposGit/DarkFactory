@@ -13,7 +13,6 @@ import sys
 import argparse
 import webbrowser
 from pathlib import Path
-from typing import Optional
 
 from core.paths import project_root
 
@@ -28,7 +27,6 @@ _ROOT = project_root()
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from core.learning_pack.models import SessionLearningPack
 from core.learning_pack.analyzer import CodebaseAnalyzer
 from core.learning_pack.generator import LearningPackGenerator
 from core.learning_pack.renderer import LearningPackRenderer

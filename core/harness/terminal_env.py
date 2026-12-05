@@ -7,14 +7,12 @@ PowerShell profiles, and relative path lookup failures across all agent harnesse
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import List, Sequence
 
 from pydantic import BaseModel, Field
 
@@ -180,60 +178,6 @@ def validate_terminal_environment(root_dir: Path | str | None = None) -> Termina
         detected_profile_issues=profile_issues,
         python_utf8_configured=bool(python_utf8),
         recommendations=recommendations,
-    )
-
-
-def wrap_powershell_command(
-    command_str: str,
-    *,
-    use_pwsh: bool = False,
-    extra_flags: Sequence[str] | None = None,
-) -> list[str]:
-    """Wrap a command string into a hardened PowerShell invocation that bypasses profile directory overrides."""
-    executable = "pwsh.exe" if use_pwsh else "powershell.exe"
-    base_args = [
-        executable,
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-    ]
-    if extra_flags:
-        base_args.extend(extra_flags)
-
-    base_args.extend(["-Command", command_str])
-    return base_args
-
-
-def run_guarded_command(
-    cmd: list[str] | str,
-    *,
-    cwd: Path | str | None = None,
-    env: dict[str, str] | None = None,
-    timeout: float = 60.0,
-    check: bool = False,
-) -> subprocess.CompletedProcess[str]:
-    """Execute a command guaranteed to run from the project root with UTF-8 encoding and sanitized environment."""
-    root = ensure_clean_working_directory(cwd)
-    work_dir = Path(cwd).resolve() if cwd else root
-
-    merged_env = os.environ.copy()
-    merged_env["DARKFAC_ROOT"] = str(root)
-    merged_env["PYTHONIOENCODING"] = "utf-8"
-    merged_env["PYTHONUTF8"] = "1"
-    if env:
-        merged_env.update(env)
-
-    return subprocess.run(
-        cmd,
-        cwd=str(work_dir),
-        env=merged_env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        check=check,
     )
 
 

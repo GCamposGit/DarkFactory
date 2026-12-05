@@ -12,7 +12,6 @@ import argparse
 import datetime
 import json
 import logging
-import os
 import re
 import subprocess
 import sys
@@ -25,7 +24,6 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
-from core.models.registry import cli_id, resolve
 
 logger = logging.getLogger("core.harness.test_subagent")
 
@@ -81,89 +79,6 @@ class HarnessRunnerSpec(BaseModel):
     config_snippet: str = Field(default="", description="Configuration or invocation snippet for the harness")
 
 
-def get_harness_test_runner_spec(
-    harness: HarnessType | str,
-    prefer_local: bool = False,
-    deep_rca: bool = False,
-) -> HarnessRunnerSpec:
-    """Determine the optimal model and reasoning effort for a specific harness."""
-    norm_harness = HarnessType(str(harness).lower())
-
-    if prefer_local and not deep_rca:
-        return HarnessRunnerSpec(
-            harness=norm_harness,
-            model_id="ollama/qwen-code-fast:latest",
-            reasoning_effort="none",
-            execution_tier=ExecutionTier.LOCAL_ZERO_COST,
-            rationale="Zero-cost local worker ($0) for rapid TDD loops and syntax/unit test verification.",
-            config_snippet="ollama run qwen-code-fast:latest (endpoint: http://localhost:11434)",
-        )
-
-    if norm_harness == HarnessType.ANTIGRAVITY:
-        model = "flash_lite" if not deep_rca else "pro"
-        return HarnessRunnerSpec(
-            harness=norm_harness,
-            model_id=model,
-            reasoning_effort="low" if not deep_rca else "high",
-            execution_tier=ExecutionTier.LIGHT_HARNESS if not deep_rca else ExecutionTier.DEEP_DIAGNOSTIC,
-            rationale="Antigravity native subagent using flash_lite for high-throughput zero-clutter execution.",
-            config_snippet='invoke_subagent(TypeName="self", Role="Test Runner", Model="flash_lite")',
-        )
-
-    elif norm_harness == HarnessType.CODEX:
-        if deep_rca:
-            return HarnessRunnerSpec(
-                harness=norm_harness,
-                model_id=cli_id("luna"),
-                reasoning_effort="max",
-                execution_tier=ExecutionTier.DEEP_DIAGNOSTIC,
-                rationale="Luna max: High-depth reasoning for complex test failure diagnosis, concurrency bugs, and architectural edge cases.",
-                config_snippet=json.dumps({"model": cli_id("luna"), "reasoning_effort": "max"}),
-            )
-        else:
-            return HarnessRunnerSpec(
-                harness=norm_harness,
-                model_id=cli_id("luna"),
-                reasoning_effort="low",
-                execution_tier=ExecutionTier.LIGHT_HARNESS,
-                rationale="Luna low: Ultra-fast execution and syntactic failure parsing without excessive reasoning overhead (40% lower cost, ~0.45s latency).",
-                config_snippet=json.dumps({"model": cli_id("luna"), "reasoning_effort": "low"}),
-            )
-
-    elif norm_harness == HarnessType.GROK:
-        effort = "low" if not deep_rca else "high"
-        return HarnessRunnerSpec(
-            harness=norm_harness,
-            model_id=cli_id(resolve("review.grok")),
-            reasoning_effort=effort,
-            execution_tier=ExecutionTier.LIGHT_HARNESS if not deep_rca else ExecutionTier.DEEP_DIAGNOSTIC,
-            rationale="Grok 4.6 with reasoning_effort='low' for rapid local terminal verification and parallel Arena subagent execution.",
-            config_snippet='grok build --reasoning-effort low --exec "python core/harness/test_subagent.py"',
-        )
-
-    elif norm_harness == HarnessType.CLAUDE_CODE:
-        if deep_rca:
-            return HarnessRunnerSpec(
-                harness=norm_harness,
-                model_id=cli_id("legacy-sonnet"),
-                reasoning_effort="medium",
-                execution_tier=ExecutionTier.DEEP_DIAGNOSTIC,
-                rationale="Claude 3.7 Sonnet with controlled thinking for architectural debugging and complex test regressions.",
-                config_snippet=f"claude --model {cli_id('legacy-sonnet')} --agent test-runner",
-            )
-        else:
-            return HarnessRunnerSpec(
-                harness=norm_harness,
-                model_id=cli_id("haiku"),
-                reasoning_effort="none",
-                execution_tier=ExecutionTier.LIGHT_HARNESS,
-                rationale="Claude Haiku 5.5: Subagent standard for lightweight, ultra-low latency command execution and output distillation.",
-                config_snippet=f"claude --model {cli_id('haiku')} (subagent in .claude/agents/test-runner.md)",
-            )
-
-    raise ValueError(f"Unknown harness: {harness}")
-
-
 class TestExecutionInstruction(BaseModel):
     """Specification of tests to run, timeouts, and options for the subagent."""
     __test__ = False
@@ -208,29 +123,6 @@ class DistilledTestReport(BaseModel):
     raw_log_path: Optional[str] = Field(default=None, description="Path to isolated raw log on disk")
     worker_id: str = Field(default="local", description="Identifier of worker node executing tests")
     execution_mode: str = Field(default="local", description="Actual execution mode: local, remote, or local_fallback")
-
-
-def generate_subagent_prompt(
-    instruction: TestExecutionInstruction,
-    harness: HarnessType | str = HarnessType.ANTIGRAVITY,
-    prefer_local: bool = False,
-    deep_rca: bool = False,
-) -> str:
-    """Generate instructions for a specialized subagent runner."""
-    spec = get_harness_test_runner_spec(harness, prefer_local=prefer_local, deep_rca=deep_rca)
-    fail_fast_text = "-x (fail_fast enabled: stop immediately on first failure)" if instruction.fail_fast else "run full suite"
-    return (
-        f"You are a Specialized Test Runner subagent for DarkFactory.\n"
-        f"Harness Environment: {spec.harness.value.upper()} (Model: {spec.model_id}, Effort: {spec.reasoning_effort}).\n"
-        f"Goal: Execute test target '{instruction.target or 'suite'}' under scope '{instruction.scope}'.\n"
-        f"Timeout: {instruction.timeout_seconds} seconds.\n"
-        f"Options: {fail_fast_text}.\n\n"
-        f"Instructions:\n"
-        f"1. Run tests deterministically using headless pytest execution.\n"
-        f"2. Isolate raw logs to .factory/test_logs/ and parse output into DistilledTestReport.\n"
-        f"3. Return ONLY the DistilledTestReport structure. Never dump hundreds of verbose log lines.\n"
-        f"4. Configuration hint: {spec.config_snippet}"
-    )
 
 
 class TestSubagentEngine:
@@ -315,7 +207,7 @@ class TestSubagentEngine:
                 extracted_error_type = "AssertionError"
                 extracted_error_msg = ""
                 for line in body.splitlines():
-                    stripped = line.strip()
+                    line.strip()
                     if line.startswith(">") or line.startswith("E "):
                         snippet_lines.append(line)
                     if line.startswith("E "):

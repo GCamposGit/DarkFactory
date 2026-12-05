@@ -25,7 +25,6 @@ from core.evolution.models import (
     EvolutionTrigger,
     HoldoutEvaluationResult,
     RollbackSnapshot,
-    SecurityViolationError,
 )
 from core.evolution.sandbox import EvolutionHoldoutSandbox
 

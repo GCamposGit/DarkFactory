@@ -44,7 +44,7 @@ from typing import Any, Callable, Collection, Dict, List, Mapping, Optional
 
 from pydantic import BaseModel, Field
 
-from core.paths import project_root, state_root
+from core.paths import project_root
 
 logger = logging.getLogger("darkfac.line.sentinel")
 

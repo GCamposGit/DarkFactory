@@ -15,7 +15,6 @@ from core.infra.models import (
     InfraNode,
     NodeRole,
     NodeStatus,
-    ServiceItem,
 )
 
 logger = logging.getLogger(__name__)

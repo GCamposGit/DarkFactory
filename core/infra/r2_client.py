@@ -15,7 +15,6 @@ import os
 import urllib.parse
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field

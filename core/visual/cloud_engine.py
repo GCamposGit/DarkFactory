@@ -21,7 +21,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from core.paths import project_root, state_root
+from core.paths import state_root
 from typing import Optional
 
 from PIL import Image

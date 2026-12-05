@@ -160,8 +160,6 @@ def verify_turn(
     if not lp_ok and auto_generate_learning and ticket:
         try:
             from core.learning_pack.delivery import build_for_delivery
-            from core.line.ticket_extras import publish_learning
-            from core.line.workspace import RunWorkspace
 
             art = build_for_delivery(repo_root, base, head, ticket)
             pack_dir = repo_root / PACK_DIR

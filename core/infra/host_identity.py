@@ -85,16 +85,6 @@ def logical_host(identifier: str | None) -> str | None:
     return _ALIAS_TO_LOGICAL_HOST.get(identifier.strip().casefold())
 
 
-def canonical_node_id(identifier: str | None) -> str | None:
-    """Return a known host's canonical inventory node id; preserve unknown ids."""
-    if identifier is None or not identifier.strip():
-        return None
-    host = logical_host(identifier)
-    if host is not None:
-        return CANONICAL_NODE_IDS[host]
-    return identifier.strip()
-
-
 def resolve_node_identity(
     configured_node_id: str | None = None,
     *,
@@ -216,4 +206,3 @@ def resolve_host_id_detail(
     current_platform = sys.platform if platform_name is None else platform_name
     fallback_host = "grokbox" if current_platform.startswith("linux") else "notebook"
     return HostIdDetail(fallback_host, fallback_host, "fallback")
-

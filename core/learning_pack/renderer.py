@@ -6,8 +6,7 @@ and Anki / Spaced Repetition TSV decks.
 
 import html
 import json
-from typing import Optional
-from core.learning_pack.models import SessionLearningPack, LearningConcept, ActiveRecallCard
+from core.learning_pack.models import SessionLearningPack
 
 
 class LearningPackRenderer:

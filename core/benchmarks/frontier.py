@@ -12,7 +12,6 @@ from core.benchmarks.models import (
     BenchmarkDomain,
     BenchmarkDomainMetadata,
     ModelTier,
-    TaskComplexity,
 )
 
 DEFAULT_STANDARD_INPUT_TOKENS = 25000

@@ -5,8 +5,6 @@ Allows agents and developers to audit, trigger, and inspect learning checkpoints
 
 import sys
 import argparse
-import json
-from pathlib import Path
 
 from core.paths import project_root
 

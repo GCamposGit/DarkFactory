@@ -12,14 +12,12 @@ import math
 import time
 from pathlib import Path
 
-from core.paths import project_root, state_root
+from core.paths import state_root
 from typing import Tuple, List, Optional
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 from core.visual.models import (
     AssetType,
-    VisualTheme,
-    AspectRatio,
     VisualPromptSpec,
     VisualAssetResult,
     ASPECT_DIMENSIONS,

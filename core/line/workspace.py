@@ -414,11 +414,6 @@ def mark_cancelled(path: Path, reason: str = cancellation.CANCELLED_CAUSE) -> bo
         return False
 
 
-def mark_run_cancelled(project_id: str, run_id: str, reason: str = cancellation.CANCELLED_CAUSE) -> bool:
-    """`mark_cancelled` for `<workspace_root>/<project_id>/runs/<run_id>`."""
-    return mark_cancelled(_run_dir(workspace_root(), project_id, run_id), reason)
-
-
 def is_cancelled(ws: RunWorkspace) -> bool:
     """True when the worktree carries the cancelled marker."""
     try:
@@ -574,8 +569,6 @@ def find_commit_by_job(ws: RunWorkspace, job_key: str, ref: Optional[str] = None
         if value.strip() == needle:
             return sha.strip()
     return None
-
-
 
 
 def cleanup(ws: RunWorkspace, keep_days: int = 7) -> list[str]:

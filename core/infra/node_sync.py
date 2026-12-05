@@ -287,31 +287,6 @@ def is_generated_ledger(path_str: str) -> bool:
     return path_str.replace("\\", "/").strip().strip('"') in GENERATED_LEDGER_FILES
 
 
-def reset_generated_ledgers(root: Path, git: GitRunner = run_git, backup_dir: Path | None = None) -> list[str]:
-    """Back up and ``checkout`` locally modified generated ledgers so the next pull cannot abort. Never raises."""
-    import shutil
-
-    reset: list[str] = []
-    for rel in GENERATED_LEDGER_FILES:
-        try:
-            if not git(root, ["status", "--porcelain", "--", rel]):
-                continue
-            target = root / rel
-            if target.exists():
-                if backup_dir is None:
-                    from core.paths import state_root
-
-                    backup_dir = state_root() / "ledger_backups"
-                backup_dir.mkdir(parents=True, exist_ok=True)
-                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                shutil.copy2(target, backup_dir / f"{target.name}.{stamp}.bak")
-            git(root, ["checkout", "--", rel])
-            reset.append(rel)
-        except Exception:  # noqa: BLE001 - best effort; the pull reports whatever remains
-            continue
-    return reset
-
-
 def stash_runtime_state(root: Path, git: GitRunner = run_git) -> dict[str, tuple[bytes, str]]:
     """USR-394: set aside local edits of runtime-state files so a pull cannot abort; never raises.
 
@@ -364,11 +339,6 @@ def restore_runtime_state(
     for note in notes:
         logging.getLogger(__name__).warning(note)
     return notes
-
-
-def is_ephemeral_dirty_file(path_str: str) -> bool:
-    norm = path_str.replace("\\", "/")
-    return any(pattern in norm for pattern in KNOWN_EPHEMERAL_PATTERNS)
 
 
 def _porcelain_path(entry: str) -> str:

@@ -31,7 +31,7 @@ import uuid
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Set
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -205,15 +205,6 @@ def _read_env_fallback(root: Optional[Path] = None) -> dict[str, str]:
         except Exception:
             pass
     return env_vars
-
-
-def _token_fp(tok: str | None) -> str:
-    if not tok:
-        return "none"
-    clean = tok.strip()
-    if len(clean) > 8:
-        return f"{clean[:4]}...{clean[-4:]}"
-    return "***"
 
 
 # Closed set written to logs. Anything else collapses to ``permanent`` so a
@@ -669,7 +660,6 @@ def _demand_failure_response(exc: Exception) -> str:
     if "git não foi encontrado" in detail.lower():
         return f"❌ Falha ao registrar demanda: {detail}"
     return f"❌ Falha ao registrar demanda: {exc}"
-
 
 
 class TelegramDispatchResult(BaseModel):
@@ -1544,7 +1534,7 @@ class TelegramGateway:
                     )
                 else:
                     result.response_text = "ℹ️ Nenhum ticket registrado no momento."
-            except Exception as exc:
+            except Exception:
                 result.response_text = "ℹ️ Envie /status ou /help para ver os comandos disponíveis."
         elif not raw_text:
             result.response_text = (
@@ -1569,7 +1559,6 @@ class TelegramGateway:
         cb = update.callback_query
         assert cb is not None
         user_id = cb.from_user.id
-        chat_id = cb.message.chat.id if cb.message else None
         data_str = cb.data or ""
 
         if self.config.role == "owner" and cb.id not in self.processed_callback_ids:

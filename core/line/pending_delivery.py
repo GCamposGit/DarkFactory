@@ -879,7 +879,6 @@ def _launch_resume_child(path: Path, row: PendingDelivery, repo_root: Path, work
 
 def _tick_row(path: Path, repo_root: Path, now: float) -> dict:
     from core.demands.queue_store import control_store
-    from core.git.ticket_workspace import list_worktrees
     from core.line.line_lock import is_locked
 
     row = PendingDelivery.model_validate_json(path.read_text(encoding="utf-8"))

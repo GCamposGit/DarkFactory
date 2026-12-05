@@ -6,7 +6,6 @@ scrubbing buzzwords, and listing templates.
 """
 
 import sys
-import os
 import json
 import argparse
 from pathlib import Path
@@ -24,7 +23,7 @@ _ROOT = project_root()
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from core.content.models import ContentType, ContentRequest, ToneProfile
+from core.content.models import ContentType, ContentRequest
 from core.content.anti_slop_linter import AntiSlopLinter
 from core.content.presets import CONTENT_PRESETS
 from core.content.engine import ContentEngine

@@ -668,12 +668,6 @@ def get_registry() -> ExecutionRegistry:
     return _default
 
 
-def set_registry(registry: ExecutionRegistry | None) -> None:
-    """Replace the process-wide registry (tests, embedding)."""
-    global _default
-    _default = registry
-
-
 def start(
     source: str,
     harness: str | None,

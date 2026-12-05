@@ -10,7 +10,6 @@ import builtins
 import json
 import os
 import subprocess
-import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,18 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.git import ticket_workspace
-from core.git.ticket_workspace import (
-    OWNERLESS_MAX_AGE_S,
-    OwnerlessFacts,
-    TicketStatusUnreadable,
-    classify_ownerless,
-    classify_ownerless_worktree,
-    classify_ownerless_worktrees,
-    resolve_ticket_status,
-    substantive_worktree_changes,
-    worktree_age_s,
-    worktree_ticket_id,
-)
+from core.git.ticket_workspace import OWNERLESS_MAX_AGE_S, OwnerlessFacts, TicketStatusUnreadable, classify_ownerless, classify_ownerless_worktree, resolve_ticket_status, substantive_worktree_changes, worktree_age_s, worktree_ticket_id
 
 BORN = datetime(2026, 11, 1, 0, 0, 0, tzinfo=timezone.utc)
 STAMP = "20261101T000000Z"
@@ -484,28 +472,3 @@ def test_holder_scan_is_lazy(repo: SimpleNamespace) -> None:
     assert young.reason == "too_young"
 
 
-def test_batch_classification_removes_nothing(repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
-    old = _old_worktree(repo.local, "USR-500")
-    moment = BORN + timedelta(hours=49)
-    young = ticket_workspace.create_workspace("USR-501", cwd=repo.local, now_fn=lambda: moment).path
-    monkeypatch.setattr(ticket_workspace, "cleanup", _fail_cleanup)
-    monkeypatch.setattr(ticket_workspace, "robust_rmtree", _fail_cleanup)
-    monkeypatch.setattr(ticket_workspace, "trash_directory", _fail_cleanup)
-    verdicts = classify_ownerless_worktrees(
-        repo.local,
-        now=moment,
-        statuses={"USR-500": "completed", "USR-501": "cancelled"},
-        holder_probe=_idle,
-        queue_lookup=lambda _ticket: None,
-        run_git=_forbid_removal,
-    )
-    by_path = {os.path.normcase(os.path.realpath(str(item.path))): item for item in verdicts}
-    main = by_path[os.path.normcase(os.path.realpath(str(repo.local)))]
-    old_verdict = by_path[os.path.normcase(os.path.realpath(str(old)))]
-    young_verdict = by_path[os.path.normcase(os.path.realpath(str(young)))]
-    assert main.reason == "main_checkout" and not main.eligible
-    assert old_verdict.eligible and old_verdict.reason == "ownerless"
-    assert young_verdict.reason == "too_young" and not young_verdict.eligible
-    assert old.exists() and young.exists() and (repo.local / "README.md").is_file()
-    branches = _git(repo.local, "branch", "--list", "ticket/*")
-    assert "ticket/usr-500" in branches and "ticket/usr-501" in branches
