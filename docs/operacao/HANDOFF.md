@@ -6,7 +6,8 @@ Atualizado em: 2026-12-05 (Claude Code, retomada após o Notebook desligado)
 ## Estado em 05/12 (ler primeiro)
 
 - O Notebook ficou desligado de 30/11 à tarde até 05/12 0h: o canário não rodou de 01/12 a 04/12 e a fila ficou
-  parada. Não é defeito da linha; o Postgres deu timeout nos primeiros minutos após o boot e voltou sozinho.
+  parada. Não é defeito da linha. Já os timeouts do Postgres eram defeito: com ping de ~420 ms na tailnet, conectar
+  leva 3,3-5,5 s e o prazo era 5 s; subiu para 15 s (`DEFAULT_CONTROL_CONNECT_TIMEOUT_S` em `core/orchestrator/cloud_db.py`).
 - `USR-476` entrou em loop de `build_evidence_mismatch`: a tentativa de planejamento de 09/11 deixou só
   `DEMAND.md`, `GRILL.md` e `agent-attempts-planning.json`, e a telemetria de tentativa não contava como artefato
   inicial descartável. Corrigido em `run_ticket._stage_plan`; cada recusa alertava o owner como crítico.

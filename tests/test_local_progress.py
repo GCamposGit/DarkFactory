@@ -430,7 +430,7 @@ def test_postgres_sink_uses_the_control_store_connection_options(monkeypatch: py
 
     assert fake.last_kwargs == {
         "autocommit": True,
-        "connect_timeout": 5,
+        "connect_timeout": 15,
         "options": "-c statement_timeout=5000",
     }
 
@@ -1220,7 +1220,7 @@ def test_control_store_and_progress_sink_keep_separate_targets_and_timeouts_safe
     assert progress.publish_status()["published"] is True
     assert progress.publish_status()["warning"] is None
     assert fake.calls[0][0] == control_url
-    assert fake.calls[0][1]["connect_timeout"] == 5
+    assert fake.calls[0][1]["connect_timeout"] == 15
     assert fake.calls[1] == (control_url, {"connect_timeout": 3})
     assert fake.calls[2][0] == sink_url
     assert fake.calls[2][1]["connect_timeout"] == 10
