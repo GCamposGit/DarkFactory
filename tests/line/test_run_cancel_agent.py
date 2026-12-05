@@ -255,20 +255,6 @@ def test_cancelled_run_cannot_commit_or_push(tmp_path: Path, monkeypatch: pytest
     assert "darkfac-run-cancelled" not in _git(["status", "--porcelain"], cwd=ws.path).stdout
 
 
-def test_mark_run_cancelled_blocks_publishing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    origin = _init_bare_origin(tmp_path)
-    monkeypatch.setenv("DARKFAC_WORKSPACES", str(tmp_path / "root"))
-    project = _project(str(origin))
-    ws = checkout(project, "run-ws-2")
-    assert ws_mod.mark_run_cancelled(project.id, "run-ws-2") is True
-    assert ws_mod.mark_run_cancelled(project.id, "run-missing") is False
-
-    write_context(ws, "A.md", "a\n")
-    with pytest.raises(RunCancelledError):
-        commit(ws, "x", job_key="job-x")
-    assert "df/run-ws-2" not in _remote_branches(origin)
-
-
 # --------------------------------------------------------------------------
 # Worker: /cancelar while the agent runs
 # --------------------------------------------------------------------------

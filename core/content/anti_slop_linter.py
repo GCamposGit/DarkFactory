@@ -5,7 +5,6 @@ Produces deterministic quality scores and automated scrubbing suggestions.
 """
 
 import re
-import math
 from typing import List, Dict, Tuple, Optional, Any
 from core.content.models import (
     SlopCategory,

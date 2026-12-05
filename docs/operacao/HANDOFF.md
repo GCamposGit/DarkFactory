@@ -14,8 +14,9 @@ Atualizado em: 2026-12-05 (Claude Code, retomada após o Notebook desligado)
 - Teto mensal do OpenRouter voltou a US$ 10,00 (`run_caps.openrouter_monthly_cap_usd`).
 - `DARKFAC_FLEET_RESUME_ONLY=1` continua no ambiente do usuário (o agente foi negado ao limpar): OA-104. Até o
   owner limpar, não reinicie a tarefa do despachante, que voltaria ao modo só-retomada sem canário.
-- Enxugamento: `core/` com 113.963 linhas (−9,5%); faltam ~580. As funções mortas restantes estão em portão,
-  sandbox e cancelamento; o classificador negou removê-las e a decisão é do owner.
+- Enxugamento: com liberação do owner, saíram as funções sem chamador em portão, sandbox, cancelamento e infra
+  (e os testes dedicados a elas) e os imports sem uso do `core/`. `core/` com 114.184 linhas (−9,4%); o USR-476
+  somou 814 linhas (`core/line/codex_auto_review.py`). Sem ele, 113.370 (−10,0%).
 
 ## Estado em 30/11 (ler primeiro)
 

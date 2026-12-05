@@ -18,18 +18,11 @@ from core.execution.agent_executor import (
 from core.execution.budget import ExecutionBudgetManager
 from core.execution.contracts import (
     AttemptOutcome,
-    Budget,
     ReservationStatus,
     UnknownCostPolicy,
 )
 from core.execution.providers import MockModelProvider
-from core.execution.sandbox import (
-    NetworkContainment,
-    PathContainment,
-    ProcessSandbox,
-    SandboxSecurityError,
-    kill_process_tree,
-)
+from core.execution.sandbox import PathContainment, ProcessSandbox, SandboxSecurityError
 
 
 @pytest.fixture
@@ -69,36 +62,6 @@ def test_path_containment_allowed_and_escapes(temp_workspace: Path) -> None:
     assert not containment.is_path_allowed("MISSION.md", for_write=True)
     with pytest.raises(SandboxSecurityError):
         containment.assert_path_allowed("MISSION.md", for_write=True)
-
-
-def test_network_containment_rules() -> None:
-    containment = NetworkContainment(
-        allow_network=False,
-        allow_loopback=True,
-        allowed_hosts=["api.openrouter.ai"],
-    )
-
-    # Loopback allowed
-    assert containment.is_destination_allowed("localhost")
-    assert containment.is_destination_allowed("127.0.0.1")
-    assert containment.is_destination_allowed("::1")
-    containment.assert_destination_allowed("127.0.0.1")
-
-    # Untrusted external hosts blocked
-    assert not containment.is_destination_allowed("evil.com")
-    with pytest.raises(SandboxSecurityError):
-        containment.assert_destination_allowed("evil.com")
-
-    # Strict mode without network blocks even listed hosts if allow_network=False
-    assert not containment.is_destination_allowed("api.openrouter.ai")
-
-    # With allow_network=True, allowed_hosts succeed
-    enabled = NetworkContainment(
-        allow_network=True,
-        allowed_hosts=["api.openrouter.ai"],
-    )
-    assert enabled.is_destination_allowed("api.openrouter.ai")
-    assert not enabled.is_destination_allowed("malicious.site")
 
 
 def test_process_sandbox_timeout_and_tree_kill(temp_workspace: Path) -> None:

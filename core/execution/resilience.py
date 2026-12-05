@@ -21,7 +21,7 @@ import threading
 import time
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Callable
+from typing import Callable
 
 from pydantic import BaseModel, ConfigDict, Field
 

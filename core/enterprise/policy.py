@@ -14,7 +14,6 @@ from typing import Dict, List, Optional
 
 from core.paths import project_root, state_root
 from core.enterprise.models import (
-    DataResidencyMode,
     EnterpriseDeployDecision,
     EnterpriseProjectConfig,
     EnterpriseRole,

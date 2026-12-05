@@ -12,9 +12,8 @@ import os
 import signal
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +26,6 @@ PROTECTED_FACTORY_FILES = {
 
 class SandboxSecurityError(PermissionError):
     """Raised when an operation attempts to breach sandbox boundaries."""
-
-
-class ProcessTimeoutError(TimeoutError):
-    """Raised when an executed process exceeds its allotted deadline."""
 
 
 @dataclass(frozen=True)
@@ -95,39 +90,6 @@ class PathContainment:
                 f"Path '{target_path}' (resolved: '{resolved}') violates sandbox containment rules."
             )
         return resolved
-
-
-class NetworkContainment:
-    """Enforces network egress restrictions during sandboxed execution."""
-
-    def __init__(
-        self,
-        allow_network: bool = False,
-        allow_loopback: bool = True,
-        allowed_hosts: list[str] | None = None,
-    ) -> None:
-        self.allow_network = allow_network
-        self.allow_loopback = allow_loopback
-        self.allowed_hosts = set(allowed_hosts or [])
-
-    def is_destination_allowed(self, host: str) -> bool:
-        host_lower = host.strip().lower()
-        if host_lower in {"localhost", "127.0.0.1", "::1"}:
-            return self.allow_loopback
-
-        if not self.allow_network:
-            return False
-
-        if host_lower in self.allowed_hosts:
-            return True
-
-        return False
-
-    def assert_destination_allowed(self, host: str) -> None:
-        if not self.is_destination_allowed(host):
-            raise SandboxSecurityError(
-                f"Network destination '{host}' is forbidden under sandbox egress policy."
-            )
 
 
 def kill_process_tree(pid: int, *, process_group_id: int | None = None) -> None:

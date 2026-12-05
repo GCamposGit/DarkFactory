@@ -17,7 +17,6 @@ Hardware telemetry sent by the node itself (heartbeat) is out of scope.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -172,8 +171,3 @@ def list_worker_liveness(prober: Optional[Prober] = None) -> List[NodeLiveness]:
     """Liveness of every inventory worker node, in :data:`WORKER_NODE_IDS` order."""
     nodes = worker_nodes()
     return [get_node_liveness(nid, prober=prober) for nid in WORKER_NODE_IDS if nid in nodes]
-
-
-def count_online(items: List[NodeLiveness]) -> int:
-    """Single definition of the "workers online" counter (busy counts as online)."""
-    return sum(1 for item in items if item.is_live)

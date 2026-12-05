@@ -16,7 +16,6 @@ from core.research.transport import (
     TransportError,
     TransportErrorKind,
     TransportFailure,
-    get_ssl_context,
 )
 
 ARXIV_API_URL = "https://export.arxiv.org/api/query"

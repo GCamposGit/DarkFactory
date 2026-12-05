@@ -5,21 +5,19 @@ Guarantees 100% fail-safe operation: never crashes callers, falls back to cached
 """
 
 import os
-import sys
 import json
 import logging
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional
 
 from core.paths import state_root
 from core.benchmarks.models import (
     ModelBenchmarkEntry,
     DailyBenchmarkLedger,
     ModelTier,
-    ModelProvider,
     FieldProvenance,
     MetricAcquisitionMode,
     MetricQuality,
@@ -30,7 +28,6 @@ from core.benchmarks.frontier import (
     DEFAULT_STANDARD_OUTPUT_TOKENS,
     calculate_task_cost,
     calculate_efficiency_score,
-    compute_pareto_frontier,
     compute_domain_pareto_frontiers,
     build_frontier_summary,
     select_best_model_for_task,

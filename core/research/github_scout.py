@@ -17,7 +17,6 @@ from core.research.transport import (
     TransportError,
     TransportErrorKind,
     TransportFailure,
-    get_ssl_context,
 )
 
 GITHUB_API_URL = "https://api.github.com"

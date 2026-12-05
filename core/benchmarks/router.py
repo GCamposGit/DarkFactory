@@ -6,20 +6,16 @@ retrieves the domain-specific Pareto efficiency frontier, and selects Top-3 spec
 
 import re
 import logging
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 from core.benchmarks.models import (
     BenchmarkDomain,
-    BenchmarkDomainMetadata,
     BenchmarkRoutingDecision,
-    ModelBenchmarkEntry,
-    SpeculativeCandidate,
     ModelTier,
 )
 from core.benchmarks.frontier import (
     DOMAIN_METADATA,
     compute_pareto_frontier,
-    compute_domain_pareto_frontiers,
     get_domain_top3_candidates,
     is_production_interactive_model,
 )

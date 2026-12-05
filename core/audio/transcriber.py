@@ -8,10 +8,9 @@ from __future__ import annotations
 
 import logging
 import os
-import sys
 import time
 from pathlib import Path
-from typing import List, Optional, Tuple, Literal, Union
+from typing import List, Optional, Union
 
 # No Windows, inicializa o runtime do PyTorch para disponibilizar cublas64_12.dll e cudnn para o CTranslate2
 try:

@@ -6,8 +6,6 @@ Supports headless execution, script pipelines, and agent tools.
 import sys
 import json
 import argparse
-from pathlib import Path
-from typing import Optional
 
 from core.paths import project_root
 

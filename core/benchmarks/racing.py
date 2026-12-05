@@ -4,7 +4,6 @@ Executes A/B speculative cascading across Top-3 models per tier,
 enforces deterministic test gates, and maintains empirical real-world stats.
 """
 
-import os
 import json
 import time
 import uuid
@@ -15,14 +14,11 @@ from typing import List, Dict, Any, Optional, Callable, Tuple
 
 from core.benchmarks.models import (
     LiveModelExecution,
-    ModelBenchmarkEntry,
     RaceExecutionMode,
     SpeculativeCandidate,
     SpeculativeAttempt,
     SpeculativeRaceResult,
     EmpiricalModelStats,
-    ModelTier,
-    TaskComplexity,
 )
 from core.paths import state_root
 from core.benchmarks.frontier import get_top_candidates_for_tier

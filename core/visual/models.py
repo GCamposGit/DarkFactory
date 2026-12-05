@@ -4,7 +4,7 @@ Strictly typed for compatibility with Universal Engineering Standards (AGENTS.md
 Defines asset types, themes, aspect ratios, prompt specs, and generation results.
 """
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import List, Dict, Any, Optional, Tuple
 from datetime import datetime, timezone

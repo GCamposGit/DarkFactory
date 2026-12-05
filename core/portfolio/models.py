@@ -7,9 +7,8 @@ project budget ceilings, and paid-account-first model routing.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 from core.common.time import utc_now_iso
 

@@ -84,16 +84,6 @@ def runtime_paths(paths: Iterable[str]) -> list[str]:
     return [p for p in cleaned if touches_hub_image([p], patterns)]
 
 
-def needs_rebuild(changed_paths: Iterable[str] | None) -> bool:
-    """True when the image must be rebuilt. ``None``/empty list => True (fail closed)."""
-    if changed_paths is None:
-        return True
-    cleaned = [p for p in (_norm(x) for x in changed_paths) if p]
-    if not cleaned:
-        return True
-    return bool(runtime_paths(cleaned))
-
-
 def classify(deployed_sha: str | None, target_sha: str, changed_paths: Iterable[str] | None) -> tuple[bool, str]:
     """Return (rebuild, reason) for moving the Hub from ``deployed_sha`` to ``target_sha``."""
     if deployed_sha and deployed_sha.lower() == target_sha.lower():

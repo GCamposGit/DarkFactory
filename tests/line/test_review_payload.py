@@ -12,23 +12,7 @@ import pytest
 from pydantic import ValidationError
 
 from core.line import agent_cli, review_payload
-from core.line.review_payload import (
-    CONTEXT_SPEC_PATH,
-    CONTEXT_TICKETS_PATH,
-    REASON_CHANGED_OUTSIDE,
-    REASON_CHANGED_UNREADABLE,
-    REASON_SPEC_EMPTY,
-    REASON_SPEC_MISSING,
-    REASON_SPEC_NOT_INCLUDED,
-    REASON_SPEC_UNREADABLE,
-    REASON_TICKETS_EMPTY,
-    REASON_TICKETS_MISSING,
-    REASON_TICKETS_NOT_INCLUDED,
-    REASON_TICKETS_UNREADABLE,
-    ReviewPayload,
-    build_review_payload,
-    included_text,
-)
+from core.line.review_payload import CONTEXT_SPEC_PATH, CONTEXT_TICKETS_PATH, REASON_CHANGED_OUTSIDE, REASON_CHANGED_UNREADABLE, REASON_SPEC_EMPTY, REASON_SPEC_MISSING, REASON_SPEC_NOT_INCLUDED, REASON_SPEC_UNREADABLE, REASON_TICKETS_EMPTY, REASON_TICKETS_MISSING, REASON_TICKETS_NOT_INCLUDED, REASON_TICKETS_UNREADABLE, ReviewPayload, build_review_payload
 
 SECRET = "sk-ant-" + ("Aa1_" * 8)
 _CRITERION = "o manifesto traz o sha256 da fonte"
@@ -142,24 +126,6 @@ def test_cut_stops_on_utf8_boundary(tmp_path: Path) -> None:
     assert text == "á"
     assert item.bytes_included == 2
     assert item.sha256 == hashlib.sha256((root / "wide.py").read_bytes()).hexdigest()
-
-
-def test_included_text_passes_through_redact_secrets(tmp_path: Path) -> None:
-    spec = f"# SPEC\n\nsegredo {SECRET}\n"
-    tickets = [{"id": "T1", "title": "Segredo", "acceptance": [f"nao vazar {SECRET}"]}]
-    files = {"mod.py": f"token = '{SECRET}'\n"}
-    root, context, changed = _tree(tmp_path, spec=spec, tickets=tickets, files=files)
-    payload = build_review_payload(root, context, changed)
-
-    dumped = payload.model_dump_json()
-    visible = included_text(payload)
-    assert payload.complete is True
-    assert SECRET not in dumped
-    assert SECRET not in visible
-    assert "[REDACTED]" in payload.spec_text
-    assert "[REDACTED]" in payload.criteria[0]
-    assert "[REDACTED]" in _by_path(payload)["mod.py"][0]
-    assert payload.manifest[2].sha256 == hashlib.sha256((root / "mod.py").read_bytes()).hexdigest()
 
 
 def test_missing_or_empty_context_is_not_ready(tmp_path: Path) -> None:

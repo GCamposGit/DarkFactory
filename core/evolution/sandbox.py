@@ -8,12 +8,9 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
-from typing import Sequence
 import uuid
 
 from core.paths import project_root

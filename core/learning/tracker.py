@@ -6,7 +6,6 @@ contrastive trajectory analysis, Code Judge verification, and policy debt prunin
 
 import os
 from contextlib import contextmanager
-import sys
 import json
 import uuid
 import subprocess

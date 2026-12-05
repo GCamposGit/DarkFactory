@@ -6,8 +6,6 @@ and app icons with $0 local procedural rendering or cloud frontier generation.
 """
 
 import sys
-import os
-import json
 import argparse
 from pathlib import Path
 

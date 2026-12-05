@@ -44,7 +44,6 @@ def _no_network_for_cloud_ghcr_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mod, "_shared_wait_for_ghcr_image", fake)
 
 
-
 @pytest.fixture(autouse=True)
 def _no_ambient_registry_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(_cr, "_windows_user_env", lambda _name: "")
@@ -2410,7 +2409,6 @@ def test_hub_image_paths_come_from_workflow_and_gate_root_only_diffs() -> None:
     assert deploy_classifier.touches_hub_image(["AGENTS.md", "core/a.py"], patterns)
     assert deploy_classifier.touches_hub_image(["requirements.txt"], patterns)
     assert deploy_classifier.touches_hub_image(["docs/x.md"], patterns)
-    assert deploy_classifier.needs_rebuild(["docs/x.md"])
 
 
 def test_darkhub_root_only_merge_with_unprovable_history_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2482,7 +2480,7 @@ def test_no_dokploy_write_when_ghcr_wait_refuses(monkeypatch: pytest.MonkeyPatch
 
 
 def test_bluegreen_ghcr_wait_failure_never_posts_to_dokploy() -> None:
-    from core.orchestrator.bluegreen import BlueGreenError, run_bluegreen_via_dokploy
+    from core.orchestrator.bluegreen import run_bluegreen_via_dokploy
     from core.orchestrator.compose_render import GhcrImageUnavailableError
 
     requests: list[tuple[str, str]] = []
