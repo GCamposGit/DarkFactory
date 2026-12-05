@@ -10,24 +10,16 @@ Provides a unified facade coordinating:
 
 from __future__ import annotations
 
-import hashlib
-import os
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, Optional
 
 from core.learning.models import (
-    LearningLedger,
     PolicyOrigin,
-    PolicyStatus,
-    UserPreference,
-    MistakeRCA,
-    PreferenceCategory,
 )
 from core.learning.promotion import (
     LearningCandidate,
     LearningPromotionEngine,
-    PromotionDeniedError,
 )
 from core.learning.tracker import ContinuousLearningTracker
 from core.learning_pack.generator import LearningPackGenerator
@@ -36,13 +28,11 @@ from core.learning_pack.storage import LearningPackStore
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from core.orchestrator.context import ContextSelector, TaskContext
+    from core.orchestrator.context import TaskContext
 from core.execution.agent_executor import TaskSpec
-from core.paths import project_root, state_root
+from core.paths import state_root
 from core.research.ledger import KnowledgeLedgerManager
 from core.research.models import (
-    AuthorityTier,
-    LicenseType,
     ResearchLedger,
     ResearchSource,
     ResearchTopicType,

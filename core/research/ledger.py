@@ -4,14 +4,13 @@ Persists and retrieves auditable research records, source citations,
 and actionable insights into the repository (.factory/research/<ledger-id>/).
 """
 
-import os
 import re
 import json
 import logging
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone
-from core.research.models import ResearchLedger, ResearchTopicType, ResearchSource, SourceInsight
+from core.research.models import ResearchLedger, ResearchTopicType
 from core.research.compat import normalize_ledger
 from core.paths import project_root
 

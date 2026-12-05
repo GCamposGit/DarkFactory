@@ -27,7 +27,6 @@ from core.execution.contracts import (
     UnknownCostPolicy,
 )
 from core.execution.providers import ModelProvider, ProviderResponse
-from core.execution.sandbox import PathContainment, ProcessSandbox
 
 
 class ExecutionStatus(str, Enum):

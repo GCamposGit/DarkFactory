@@ -4,7 +4,6 @@ Pydantic v2 typed models and contracts for AI model telemetry.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
 from uuid import uuid4

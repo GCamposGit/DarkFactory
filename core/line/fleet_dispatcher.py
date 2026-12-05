@@ -72,7 +72,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from core.demands.models import TAG_LINE_BLOCK
 from core.harness.pytest_runtime import console_python
@@ -1870,7 +1870,7 @@ class FleetDispatcher:
         token = None
         run_id = ""
         try:
-            from core.line.admission_store import normalize_error, safe_digest
+            from core.line.admission_store import safe_digest
 
             candidate_key = safe_digest(candidate)
             context_key = safe_digest(context)

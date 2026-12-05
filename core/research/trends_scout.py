@@ -7,10 +7,10 @@ Used strictly for expanding scope and feature ideation, with technical details v
 import json
 import urllib.request
 import urllib.parse
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 
 from core.research.models import ResearchSource, SourceInsight, AuthorityTier, LicenseType
-from core.research.github_scout import get_ssl_context
+from core.research.transport import get_ssl_context
 
 HN_SEARCH_URL = "https://hn.algolia.com/api/v1/search"
 

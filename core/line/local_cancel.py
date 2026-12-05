@@ -82,15 +82,6 @@ def cancel_requested(ticket_id: str, root: Optional[Path] = None) -> bool:
         return False
 
 
-def read_request(ticket_id: str, root: Optional[Path] = None) -> dict[str, Any]:
-    """Content of the request (empty when absent or unreadable; the file's existence is what counts)."""
-    try:
-        data = json.loads(control_file(ticket_id, root).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def request_age_reference(ticket_id: str, root: Optional[Path] = None) -> Optional[float]:
     """Modification time of the request file, or None when absent."""
     try:

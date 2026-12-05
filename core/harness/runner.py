@@ -90,7 +90,6 @@ def _notify_hub_on_pass() -> None:
             pass  # Hub unreachable or offline — that's fine, fail-closed isolation preserved
 
 
-
 @dataclass(frozen=True)
 class StepExecution:
     name: str
@@ -142,10 +141,6 @@ _XDIST_FLAG_TOKENS = ("-n", "--dist", "--numprocesses")
 
 def _xdist_available() -> bool:
     return importlib.util.find_spec("xdist") is not None
-
-
-def _pytest_timeout_available() -> bool:
-    return importlib.util.find_spec("pytest_timeout") is not None
 
 
 def strip_xdist_args_if_unavailable(command: list[str]) -> list[str]:
@@ -656,7 +651,6 @@ def execute(
     if success:
         _notify_hub_on_pass()
     return success
-
 
 
 def _emit_cache_hit(record: dict, *, config_path: Path) -> bool:

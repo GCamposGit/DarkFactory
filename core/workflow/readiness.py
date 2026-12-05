@@ -16,8 +16,6 @@ from core.workflow.contracts import (
     WorkflowState,
 )
 from core.workflow.verification import (
-    EvidenceReceipt,
-    GatePolicy,
     ValidationMode,
     VerificationContext,
     _aware_utc,

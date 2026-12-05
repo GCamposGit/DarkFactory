@@ -7,10 +7,6 @@ from typing import Any, Iterable
 
 from core.roadmap.compiler import RoadmapCompiler
 from core.roadmap.models import (
-    ConfidenceLevel,
-    DeliveryStatus,
-    LifecycleStage,
-    PlanningHorizon,
     RoadmapHealth,
     RoadmapSnapshotComparison,
     RoadmapSnapshotHistory,

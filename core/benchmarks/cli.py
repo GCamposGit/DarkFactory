@@ -21,9 +21,8 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from core.benchmarks.models import ModelBenchmarkEntry, DailyBenchmarkLedger, ModelTier
+from core.benchmarks.models import ModelBenchmarkEntry, ModelTier
 from core.benchmarks.fetcher import (
-    DailyBenchmarkService,
     get_daily_benchmark_service,
     ensure_daily_benchmark,
 )
@@ -33,7 +32,6 @@ from core.benchmarks.frontier import (
     compute_domain_pareto_frontiers,
     compute_frontier_proximity_indices,
     get_top_candidates_for_tier,
-    get_domain_top3_candidates,
     build_frontier_summary,
     select_best_model_for_task,
 )

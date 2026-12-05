@@ -4,7 +4,6 @@ Inspects recent repository modifications, file contents, and AST patterns
 to identify technical themes, design patterns, and code anchors.
 """
 
-import os
 import re
 import subprocess
 from pathlib import Path

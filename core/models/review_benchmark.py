@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
-import os
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -40,69 +38,6 @@ def observation_label(harness: str, model: Optional[str], expected_model: Option
     return harness.strip().lower() or "unknown"
 
 
-def historical_intake_observations() -> list[ReviewObservation]:
-    """Intake claims from 06/11/2026, stored as observations.
-
-    The Grok figure is about 10 minutes without a valid schema. The Sonnet figure is the
-    reported 9–13 second band after reasoning was corrected. Neither number is a threshold.
-    """
-    sonnet = dict(
-        label="sonnet",
-        harness="openrouter",
-        model="sonnet",
-        schema_valid=True,
-        real_delivery=True,
-        delivery_nonempty=True,
-        reviewer_family="anthropic",
-        implementer_family="openai",
-        source="intake-2026-11-06",
-    )
-    return [
-        ReviewObservation(
-            label="grok",
-            harness="grok",
-            model="review.grok",
-            latency_ms=600_000,
-            schema_valid=False,
-            real_delivery=False,
-            delivery_nonempty=False,
-            source="intake-2026-11-06",
-            note="reported review of about 10 minutes without a valid schema",
-        ),
-        ReviewObservation(
-            latency_ms=9_000,
-            note="lower edge of the reported 9-13 second band",
-            **sonnet,
-        ),
-        ReviewObservation(
-            latency_ms=13_000,
-            note="upper edge of the reported 9-13 second band",
-            **sonnet,
-        ),
-    ]
-
-
-def observation_succeeded(item: ReviewObservation) -> bool:
-    """A review delivery is real only with a valid schema, independent family and non-empty output.
-
-    Latency is intentionally unused: a slow valid review and a fast invalid one are judged
-    on those facts, not on a historical band.
-    """
-    if not item.schema_valid or not item.real_delivery or not item.delivery_nonempty:
-        return False
-    if not item.reviewer_family or not item.implementer_family:
-        return False
-    return item.reviewer_family != item.implementer_family
-
-
-def benchmark_has_successful_delivery(payload: dict) -> bool:
-    """True only when at least one stored observation is a real successful delivery."""
-    rows = payload.get("observations") if isinstance(payload, dict) else None
-    if not isinstance(rows, list) or not rows:
-        return False
-    return any(observation_succeeded(ReviewObservation.model_validate(row)) for row in rows)
-
-
 def benchmark_log_path(root: Optional[Path] = None) -> Path:
     """Append-only log of measured review calls under the state root."""
     base = root if root is not None else state_root()
@@ -119,24 +54,6 @@ def append_review_observation(
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("a", encoding="utf-8") as handle:
         handle.write(observation.model_dump_json() + "\n")
-
-
-def record_review_benchmark(
-    observations: Iterable[ReviewObservation],
-    path: Path,
-) -> dict:
-    """Persist observations. ``latency_gates`` stays empty on purpose."""
-    payload = {
-        "schema_version": 1,
-        "observations": [item.model_dump(mode="json") for item in observations],
-        "latency_gates": [],
-    }
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(".tmp")
-    temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    os.replace(temporary, destination)
-    return payload
 
 
 def observe_measured_review(

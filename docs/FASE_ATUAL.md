@@ -73,10 +73,11 @@ Placar em 29/11/2026: `5/5`, `criterion_met=True` (PH-04, PH-03 e PH-05 pelo cha
 - Suíte com até 4.000 testes e até 120 s no Linux com `-n auto`.
 - PR típico em menos de 5 minutos no CI.
 - Núcleo (`core/`) com pelo menos 10% menos linhas que em 24/10/2026 (meta 113.387). Placar em 05/12/2026:
-  113.963 linhas, contra 125.986 em 24/10 (−9,5%) e 142.151 no início do enxugamento de 30/11 (#990 a #993:
+  114.184 linhas, contra 125.986 em 24/10 (−9,4%) e 142.151 no início do enxugamento de 30/11 (#990 a #993:
   módulos mortos, esteira da nuvem aposentada, camada de handlers e job board do control store; em 05/12 os
-  adaptadores HF-04 sem chamador). Faltam ~580 linhas; as funções mortas restantes ficam em portão, sandbox e
-  cancelamento, e a remoção delas espera decisão do owner.
+  adaptadores HF-04 sem chamador e, com liberação do owner, as funções sem chamador em portão, sandbox,
+  cancelamento e infra, mais imports sem uso). Sem o instalador novo do USR-476 (`core/line/codex_auto_review.py`,
+  814 linhas, funcionalidade pedida) o núcleo fica em 113.370 (−10,0%); contando tudo, faltam ~800 linhas.
 - Menos de 3 ações do owner por semana fora de decisão, segredo novo e aceite.
 - Tickets com todos os artefatos de estágio (plano, pesquisa, veredito, deploy, learning pack): 100%.
 

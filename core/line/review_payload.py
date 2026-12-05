@@ -439,13 +439,6 @@ def build_review_payload(
     )
 
 
-def included_text(payload: ReviewPayload) -> str:
-    """Slice text in manifest order, then the redacted criteria."""
-    parts = [item.text for item in payload.slices]
-    parts.extend(payload.criteria)
-    return "\n".join(parts)
-
-
 def context_blocks_review(payload: ReviewPayload) -> bool:
     """True when SPEC or tickets are missing, empty or unreadable.
 

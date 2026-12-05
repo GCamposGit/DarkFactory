@@ -10,7 +10,7 @@ Implements automated stress tests across 4 key learning dynamics:
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Dict, Any, List
+from typing import Dict, Any
 
 from core.learning.tracker import ContinuousLearningTracker
 from core.learning.models import MetricProvenance, PolicyStatus, PreferenceCategory, MistakeCategory

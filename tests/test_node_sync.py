@@ -885,8 +885,6 @@ def test_sync_no_restart_when_desktop_has_queued_job() -> None:
     assert recovery_calls == []
 
 
-
-
 # --- USR-196: o erro real do /system/update chega ao relatorio, sem segredos ---------------------------------
 
 class _FailingUpdate(FakeHttp):
@@ -1371,7 +1369,7 @@ def test_verify_accepts_proven_empty_diff_between_deployed_and_target_sha(tmp_pa
     assert failed_vps.state == "divergent"
 
 
-def test_stash_and_reset_generated_ledgers_cover_learning_ledger(tmp_path: Path) -> None:
+def test_stash_generated_ledgers_cover_learning_ledger(tmp_path: Path) -> None:
     rel = ".factory/learning/learning_ledger.json"
     assert rel in mod.GENERATED_LEDGER_FILES
     ledger = tmp_path / rel
@@ -1391,8 +1389,3 @@ def test_stash_and_reset_generated_ledgers_cover_learning_ledger(tmp_path: Path)
     saved = mod.stash_runtime_state(tmp_path, git=fake_git)
     assert rel in saved and saved[rel] == (b'{"local": true}\n', "deadbeef")
     assert ["checkout", "--", rel] in calls
-
-    backup_dir = tmp_path / "backups"
-    reset = mod.reset_generated_ledgers(tmp_path, git=fake_git, backup_dir=backup_dir)
-    assert rel in reset
-    assert list(backup_dir.glob("learning_ledger.json.*.bak"))

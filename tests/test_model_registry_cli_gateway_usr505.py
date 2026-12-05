@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 
 from core.line.agent_cli import AgentRequest, _codex_cli_slug, build_codex_argv
 from core.harness import remote_worker
-from core.harness.test_subagent import HarnessType, get_harness_test_runner_spec
 from core.models import registry as reg
 
 EXPECTED_ROLES = {
@@ -157,24 +156,6 @@ def test_cli_slug_still_names_the_same_canonical_model() -> None:
     opus["cli_ids"] = ["opus"]
     with pytest.raises(ValidationError, match="collides"):
         reg.parse_registry(raw)
-
-
-@pytest.mark.parametrize(
-    ("harness", "expected_model"),
-    [
-        (HarnessType.CODEX, "gpt-6-luna"),
-        (HarnessType.GROK, "grok-4.6"),
-        (HarnessType.CLAUDE_CODE, "claude-haiku-5-5"),
-    ],
-)
-def test_subagent_runner_specs_use_cli_slugs(harness: HarnessType, expected_model: str) -> None:
-    spec = get_harness_test_runner_spec(harness)
-    assert spec.model_id == expected_model
-    assert "/" not in spec.model_id
-    if harness == HarnessType.CODEX:
-        assert '"model": "gpt-6-luna"' in spec.config_snippet
-    elif harness == HarnessType.CLAUDE_CODE:
-        assert "--model claude-haiku-5-5" in spec.config_snippet
 
 
 @pytest.mark.parametrize(

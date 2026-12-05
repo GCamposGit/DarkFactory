@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from enum import Enum
-from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
@@ -163,9 +162,3 @@ class TaskPreparation(BaseModel):
     allowed_paths: tuple[str, ...]
     validate_commands: tuple[str, ...]
     manifest_path: str
-
-
-def portable_path(path: Path, root: Path) -> str:
-    """Return a stable POSIX path relative to ``root``."""
-
-    return path.relative_to(root).as_posix()

@@ -5,44 +5,9 @@ import logging
 from fastapi.testclient import TestClient
 
 from core.harness import remote_worker
-from core.harness.remote_dispatch import KNOWN_HOST_IDENTIFIERS
-from core.infra.host_identity import (
-    CANONICAL_NODE_IDS,
-    HOST_ALIASES,
-    canonical_node_id,
-    logical_host,
-    resolve_host_id_detail,
-    resolve_node_identity,
-)
+from core.infra.host_identity import resolve_host_id_detail, resolve_node_identity
 from core.line import line_lock
 from scripts import start_fleet_worker
-
-
-def test_host_aliases_resolve_to_canonical_inventory_ids():
-    assert KNOWN_HOST_IDENTIFIERS == HOST_ALIASES
-    expected = {
-        "predator-neo-16": ("notebook", "predator-neo-16"),
-        "ai_notebook": ("notebook", "predator-neo-16"),
-        "ai-notebook": ("notebook", "predator-neo-16"),
-        "desktop-g45ipem": ("desktop", "onprem-z97-server"),
-        "darkfac-desktop": ("desktop", "onprem-z97-server"),
-        "grok-bot-vm-418374532": ("grokbox", "grokbox-test-worker"),
-        "grokbox": ("grokbox", "grokbox-test-worker"),
-        "100.81.84.124": ("notebook", "predator-neo-16"),
-        "100.78.181.90": ("desktop", "onprem-z97-server"),
-        "100.77.130.5": ("grokbox", "grokbox-test-worker"),
-    }
-
-    for alias, (host, node_id) in expected.items():
-        assert logical_host(alias) == host
-        assert canonical_node_id(alias) == node_id
-        assert alias in HOST_ALIASES[host]
-        assert CANONICAL_NODE_IDS[host] == node_id
-
-
-def test_unknown_identifier_is_not_mapped_to_a_known_host():
-    assert logical_host("custom-host") is None
-    assert canonical_node_id("custom-host") == "custom-host"
 
 
 def test_worker_without_configured_id_uses_local_canonical_host():

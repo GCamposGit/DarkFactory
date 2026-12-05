@@ -30,7 +30,6 @@ import os
 import re
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Literal, Optional, Protocol, Sequence
 
@@ -380,19 +379,6 @@ BASE_RED_MAX_RETRIES = 6
 _BASE_RED_CAUSE_PATTERN = re.compile(rf"^{BASE_RED_CAUSE}(?:\s|$)")
 
 
-def base_red_cause_code(not_before: datetime) -> str:
-    """``base_red not_before=<iso>`` (45 characters, well under the 64 persisted)."""
-    if not_before.tzinfo is None:
-        not_before = not_before.replace(tzinfo=timezone.utc)
-    stamp = not_before.astimezone(timezone.utc).replace(microsecond=0).isoformat()
-    return f"{BASE_RED_CAUSE} not_before={stamp}"
-
-
-def is_base_red_cause(cause_code: Optional[str]) -> bool:
-    """True for a `retry` cause code produced by :func:`base_red_cause_code`."""
-    return bool(cause_code) and _BASE_RED_CAUSE_PATTERN.match(cause_code or "") is not None
-
-
 # ----------------------------------------------------------------------
 # The gate
 # ----------------------------------------------------------------------
@@ -592,14 +578,6 @@ def is_ledger_only(paths: Iterable[str]) -> bool:
         ".." not in p.split("/") and any(p.startswith(prefix) for prefix in LEDGER_PREFIXES)
         for p in normalized
     )
-
-
-def classify_delivery(paths: Iterable[str]) -> str:
-    """Classify a change set: ``empty``, ``ledger_only`` (queue/owner_actions) or ``implementation``."""
-    items = [p for p in paths if p and p.strip()]
-    if not items:
-        return "empty"
-    return "ledger_only" if is_ledger_only(items) else "implementation"
 
 
 # ----------------------------------------------------------------------

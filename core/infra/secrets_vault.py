@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -49,13 +48,3 @@ def decrypt(vault: Path = VAULT_FILE) -> dict[str, str]:
     if not isinstance(data, dict):
         return {}
     return {str(k): str(v) for k, v in data.items() if v is not None}
-
-
-def load_into_env(vault: Path = VAULT_FILE, *, override: bool = False) -> list[str]:
-    """Exporta o cofre para os.environ; retorna os nomes carregados."""
-    loaded: list[str] = []
-    for key, value in decrypt(vault).items():
-        if override or key not in os.environ:
-            os.environ[key] = value
-            loaded.append(key)
-    return loaded

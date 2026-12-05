@@ -11,9 +11,9 @@ import logging
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Any, Dict, Generator, List, Optional
+from typing import Any, Generator, Optional
 
-from core.paths import project_root, state_root
+from core.paths import state_root
 from core.telemetry.hardware import get_hardware_context
 from core.telemetry.models import (
     BreakdownItem,

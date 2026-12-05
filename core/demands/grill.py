@@ -16,10 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import re
 from pathlib import Path
-from typing import Any
 
 from core.demands.contracts_adapter import (
     GrillAlternative,
@@ -29,7 +26,6 @@ from core.demands.contracts_adapter import (
     build_grill_record,
 )
 from core.demands.models import (
-    GrillAnswersPayload,
     GrillQuestion,
     GrillQuestionOption,
     GrillRefinementResult,
