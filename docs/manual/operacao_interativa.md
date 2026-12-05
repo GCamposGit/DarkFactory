@@ -306,3 +306,23 @@ ignorados para que artefatos de stage nao alterem `candidate_digest`. Na etapa `
 `run_ticket.py --create` recusa `--project` desconhecido com exit 2 e `--queue-only` nao sonda cota (USR-560).
 
 Retomada de ticket (USR-547): worktree preservada so com DEMAND/GRILL e sem alteracoes e resetada e replanejada; ticket com todas as fatias concluidas cujo commit ja esta em `origin/main` segue para entrega. Detalhes em [motor.md](motor.md). EC-02: a retentativa de projeto externo tambem reaproveita a worktree preservada, e `[STEP_TIMEOUT]` no portao sai com 75 sem reinvocar o agente de correcao. Merge externo sem aceite comercial marca o ticket `completed` na fila canonica com o sha e o PR; conflito no merge externo passa pelo resolvedor de rebase e tenta a entrega mais uma vez.
+
+## Política adicional do Codex Auto-review (USR-476)
+
+A autorização permanente do owner evita repetir o mesmo aceite operacional apenas no projeto `darkfac` e no checkout `C:\dev\DarkFac` ou worktree dessa mesma origem. Ela se aplica somente como texto adicional em `auto_review.extra_policy`; não substitui a política padrão, não altera sandbox, cotas, tetos de gasto ou destinos aprovados e não dispensa revisão independente, gates, deploy checks ou governança assinada. Negativa real da política externa ou padrão deve ser respeitada sem repetir a operação por outra rota. Continue somente trabalho independente que permaneça autorizado.
+
+Antes de operações sujeitas ao Auto-review, faça cópia de segurança do arquivo e instale a política pelo módulo versionado. O instalador só grava `auto_review.extra_policy`, preserva as demais configurações e executa um probe isolado do Codex com `--strict-config` e `config/read`; em falha, restaura a configuração anterior.
+
+```powershell
+Copy-Item "$HOME\.codex\config.toml" "$HOME\.codex\config.toml.usr-476-backup"
+python -c "from pathlib import Path; from core.line.codex_auto_review import install; print(install(Path.home()/'.codex'/'config.toml', Path.cwd()))"
+python -c "from pathlib import Path; from core.line.codex_auto_review import inspect_installation; print(inspect_installation(Path.home()/'.codex'/'config.toml', Path.cwd()))"
+```
+
+Considere ativo somente o resultado com `eligible_root=True`, `installed=True`, `loaded=True` no recibo de instalação e `present=True` no check. Não publique o conteúdo da configuração, que pode conter outros dados locais. Para rollback, encerre os processos Codex que possam estar usando o arquivo e restaure a cópia feita antes da instalação:
+
+```powershell
+Copy-Item -Force "$HOME\.codex\config.toml.usr-476-backup" "$HOME\.codex\config.toml"
+```
+
+Codex carrega configuração ao iniciar o processo. Sessões já abertas não recebem a nova política automaticamente; inicie um novo processo Codex. Se a operação exigir continuar na sessão atual, só a trate como ativa após uma leitura comprovada da configuração efetiva nessa sessão. Consulte também [política versionada](../../core/line/codex_auto_review_policy.md).
