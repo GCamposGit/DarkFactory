@@ -16,6 +16,7 @@ from core.roadmap.models import (
     RoadmapSourceDocument,
     RoadmapStats,
 )
+from core.roadmap.quality_plan import COVERAGE_NAME, ContinuousQualityPlanSource, plan_dir
 from core.roadmap.sources import (
     ContinuousAutonomyPlanSource,
     HybridWorkflowPlanSource,
@@ -278,6 +279,18 @@ def build_repository_roadmap_service(
             if development_plan_path.exists() else ""
         ),
         content_type="text/markdown",
+    )
+
+    quality_directory = plan_dir(repository_root)
+    quality_source = ContinuousQualityPlanSource(quality_directory)
+    sources.append(quality_source)
+    coverage_file = quality_directory / COVERAGE_NAME
+    documents[quality_source.source_id] = RoadmapSourceDocument(
+        source_id=quality_source.source_id,
+        label=quality_source.label,
+        locator=f".factory/research/{quality_directory.name}/{COVERAGE_NAME}",
+        content=coverage_file.read_text(encoding="utf-8") if coverage_file.is_file() else "",
+        content_type="application/json",
     )
 
     if include_infra or infra_roadmap_path is not None:

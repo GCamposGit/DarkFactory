@@ -201,6 +201,8 @@ A admissao nao exige mais rota de revisao nem de portao. Revisao e retomada usam
 (`core/line/review_cascade.py`). A revisao e sempre uma chamada de agente nova,
 somente leitura, sobre diff e contexto da tarefa, sem a sessao do implementador.
 
+A publicacao documental autorizada do PR 821 e uma excecao de destino, nao da cascata geral: `core.line.documentary_publication` consulta `pick` so com `harness:claude` e implementador `codex`. OpenRouter nao entra. Abaixo do piso a espera continua retomavel. O detalhe operacional esta em `docs/manual/motor.md`.
+
 Evidencia: cada rodada de `review_state.json` traz `route` (nivel, harness, modelo,
 persona, temperatura, motivo); `review_route.json` e `review_execution.json`
 guardam a mesma rota e, nos niveis 3 e 4, o bloco `contingency`. O recibo de

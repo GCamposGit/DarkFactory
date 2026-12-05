@@ -1,4 +1,4 @@
-<!-- covers: run_ticket.py, core/line/stages.py, core/line/ticket_engine.py, core/line/ticket_stages.py, core/line/ticket_extras.py, core/line/route_wait.py, core/line/admission.py, core/line/review_payload.py, core/line/stage_review.py, core/line/rebase_recovery.py -->
+<!-- covers: run_ticket.py, core/line/stages.py, core/line/ticket_engine.py, core/line/ticket_stages.py, core/line/ticket_extras.py, core/line/route_wait.py, core/line/admission.py, core/line/review_payload.py, core/line/stage_review.py, core/line/rebase_recovery.py, core/line/documentary_publication.py -->
 # Motor da esteira
 
 Tickets validam pelo perfil `pr`: local por padrão (`--local`) ou via worker remoto da frota com `--remote-required` quando `DARKFAC_FLEET_GATE_REMOTE=1` (sem bloquear na RAM do Notebook antes do envio remoto). O comando do portão sempre usa o `python.exe` de console, mesmo quando o `run_ticket.py` roda sob `pythonw.exe` (ver `docs/manual/frota.md`). O perfil executa afetados contra o merge-base de
@@ -354,6 +354,10 @@ O revisor com filesystem continua recebendo o diff integral no prompt e os mesmo
 ### Negação ao alterar o motor (USR-494 T2)
 
 Self-Modification, ou `permission denied` em `core/line`, `core/harness`, `run_ticket.py` ou `scripts/line_validate.py`, grava a causa `self_modification` e a tag `line-block` no control store. A mesma gravação não duplica tag nem causa. O launcher imprime `[ERRO NA ENTREGA] causa: self_modification` e o run não relança essa edição. `protected_path` e `permission denied` de banco ou ACL seguem nas causas deles. O classificador lê a causa na linha oficial, não na cauda do log. A parada abre uma ação do owner com um único comando, `python -m core.line.express_lane run --ticket <ID>` (`core/line/express_lane.py`). Registrar de novo devolve a ação aberta. O comando lista todas as falhas do host, inclusive o piso de cota, e não lança o ticket enquanto faltar alguma. Com o host válido, lança `run_ticket.py <ID> --fleet --host-id <host>`. Ticket já em voo ou terminal termina sem outro processo.
+
+## Publicacao documental do PR 821 (USR-453)
+
+`core.line.documentary_publication.resume_documentary_publication` retoma o PR 821 ja autorizado. A consulta de revisao e `pick("review", ["harness:claude"], implementing_harness="codex", mode="read")`, com OpenRouter e os outros harnesses excluidos. Sem rota Claude acima do piso, o resultado e `retry` com `no_route_available`, nao `waiting_human`. O diff so segue para um `AgentRequest` em modo `read` com o schema `ReviewVerdict` quando o sha256 confere com o diff autorizado. O portao completo reutiliza PASS em cache da mesma arvore, com checagem e descoberta positivas; host ocupado nao repete a suite; sem capacidade local o plano pede `--remote-required` e nao usa `--quick`. Merge squash, sem bypass, so depois de veredito `approve` e CI verde. PR ja integrado devolve o SHA e nao repete efeito. USR-449, USR-450 e USR-451 nao mudam de estado. A composicao `CQ-20261101` e os requisitos Q01-Q20 entram no roadmap pela matriz `.factory/research/20261101_continuous_quality_loops/COBERTURA_PLANO.json` (`core.roadmap.quality_plan`). Cobertura de planejamento permanece `planned`.
 
 ## Planejamento
 

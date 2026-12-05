@@ -1,5 +1,5 @@
 <!-- covers: docs/manual/dicionario_dados.md -->
-<!-- paths: .factory/config/*.json, .factory/projects.json, .factory/demands/*.json, .factory/owner_actions/*.json, .factory/roadmap/*.json, .factory/infra/*.json, .factory/learning/*.json, .factory/telegram/*.json, .factory/n8n/workflows/*.json, .factory/governance/authorizations/*.json, .factory/worktrees/*.json, .factory/planning/*.json, .factory/research/*/ledger.json, .factory/baselines/*.json, .factory/experiments/*.json, .factory/reviews/*.json, .factory/reports/*.json, .factory/runs/*.json -->
+<!-- paths: .factory/config/*.json, .factory/projects.json, .factory/demands/*.json, .factory/owner_actions/*.json, .factory/roadmap/*.json, .factory/infra/*.json, .factory/learning/*.json, .factory/telegram/*.json, .factory/n8n/workflows/*.json, .factory/governance/authorizations/*.json, .factory/worktrees/*.json, .factory/planning/*.json, .factory/research/*/ledger.json, .factory/research/*/COBERTURA_PLANO.json, .factory/research/*/REGISTRO_IMPLANTACAO.json, .factory/research/*/TICKETS_IMPLANTACAO.json, .factory/research/*/LOCAL_AUDIT.json, .factory/baselines/*.json, .factory/experiments/*.json, .factory/reviews/*.json, .factory/reports/*.json, .factory/runs/*.json -->
 # Dicionario de dados dos `.factory/**/*.json`
 
 Todo JSON versionado em `.factory/` aparece aqui. A checagem fora do portao `python C:\dev\DarkFac\core\harness\docs_sync.py --dictionary` sai com 1 se algum `.json` versionado nao casar com um padrao da linha `paths:` acima. Ao criar um JSON novo em `.factory/`, acrescente o padrao e a entrada.
@@ -50,7 +50,11 @@ Autorizacoes assinadas pelo owner para alterar paths protegidos. Le: `core/gover
 
 | Padrao | Proposito | Le | Escreve | Campos principais |
 |---|---|---|---|---|
-| `.factory/research/*/ledger.json` (17) | Knowledge Ledger por pesquisa (skill 10). | `core/research/ledger.py`, `hub/backend/service_integrations.py` | `core/research/cli.py` | `ledger_id`, `query`, `topic_type`, `summary_executive`, `sources`, `insights` |
+| `.factory/research/*/ledger.json` (18) | Knowledge Ledger por pesquisa (skill 10). | `core/research/ledger.py`, `hub/backend/service_integrations.py` | `core/research/cli.py` | `ledger_id`, `query`, `topic_type`, `summary_executive`, `sources`, `insights` |
+| `.factory/research/*/COBERTURA_PLANO.json` | Matriz Q01-Q20 do plano CQ-20261101. Cobertura de planejamento, nao conclusao. | `core/roadmap/quality_plan.py` | versionada por PR | `schema_version`, `initiative`, `epic_id`, `requirements[]` (`id`, `tickets`, `acceptance_refs`, `evidence`) |
+| `.factory/research/*/REGISTRO_IMPLANTACAO.json` | Recibo dos tres contratos da composicao e hashes de payload. | `core/roadmap/quality_plan.py` | versionada por PR | `initiative`, `tickets[]` (`key`, `id`, `status`, `payload_sha256`) |
+| `.factory/research/*/TICKETS_IMPLANTACAO.json` | Contratos autocontidos citados pelo plano. Nao substitui a fila. | leitura humana e revisao documental | versionada por PR | contratos dos tickets da composicao |
+| `.factory/research/*/LOCAL_AUDIT.json` | Auditoria local que acompanhou o plano. Nao e veredito de portao. | leitura humana | versionada por PR | achados e escopo documental |
 | `.factory/baselines/**/*.json` (2) | Snapshot e fontes do baseline HF-01. | historico | motor de baseline HF-01 (encerrado) | `base_sha`, `claims`, `items`, `issues`, `hf02_readiness` |
 | `.factory/runs/**/evidence.json` (1) | Evidencia da run HF-01. | historico | motor HF-01 (encerrado) | `ticket_id`, `run_id`, `base_sha`, `snapshot_ref`, `item_count` |
 | `.factory/experiments/**/*.json` (~22) | Resultados do laboratorio HF-02 (`lab-acceptance-20260911`, configs `run_R*`) e do roteamento `jev-routing-20260919`. | historico | execucoes do laboratorio | `schema_version`, `results`, `capability_matrix`, `eligibility`, `operational_metrics` |
