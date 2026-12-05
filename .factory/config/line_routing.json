@@ -142,7 +142,7 @@
     "review_required": false,
     "wall_clock_hours": 6,
     "openrouter_usd": 2.0,
-    "openrouter_monthly_cap_usd": 28.13,
+    "openrouter_monthly_cap_usd": 10.0,
     "openrouter_alert_threshold": 0.8
   }
 }

@@ -18,7 +18,8 @@ Sessões de coordenação podem iniciar pelo pedido **“assuma a fábrica”** 
 - O registro executável exige pelo menos um comando não vazio em `commands.validate` para novos projetos; registros legados continuam legíveis e a elegibilidade de despacho aponta os incompletos ao Project Adoption Gateway. O bootstrap valida antes dos efeitos remotos e repara registros legados em branco durante a retomada, para que a frota não descubra a lacuna depois de admitir o projeto.
 
 ## Ambiente e máquinas
-- Recuperação em vigor: testes remotos vão para o Desktop saudável (`100.78.181.90:8080`); Grokbox indisponível fica excluído. `DARKFAC_FLEET_RESUME_ONLY=1` mantém retomadas sem novos BUILDs até a saída estabilizar. A exclusão do Desktop descrita abaixo, por outra carga, não é esta recuperação.
+- A recuperação de novembro terminou: o despachante roda no modo normal (BUILDs novos, canário e resumo diário). `DARKFAC_FLEET_RESUME_ONLY` deve ficar vazia; com `1`, o próximo boot da tarefa volta ao modo só-retomada e desliga o canário (OA-104).
+- Notebook desligado não é falha da linha: de 30/11 à tarde a 05/12 0h o host ficou fora e o canário não rodou nesses dias; ele volta sozinho no primeiro 06:00 com o host ligado.
 - Windows é o ambiente principal; Linux roda no CI e na VM do Grok.
 - Hosts da frota, por prioridade de uso (`.factory/config/line_fleet.json`): **Notebook** (prioridade 1, máquina do owner, dedicado à fábrica; RAM limitada decide quantos workers cabem), **Grokbox** (prioridade 2, VM do Grok tentada quando está no ar; queda é evento normal, o ticket volta para a fila e retoma em outro host) e **Desktop** (prioridade 3, por último).
 - A varredura diária de worktrees do despachante executa em processo separado, permitindo publicar ciclos e recarregar o código durante a manutenção. O [manual da frota](manual/frota.md#varredura-de-worktrees-sem-owner-usr-500) descreve a trava, o log e a retomada.
@@ -31,7 +32,7 @@ Sessões de coordenação podem iniciar pelo pedido **“assuma a fábrica”** 
 ## Orçamento
 - Contingência OpenRouter confirmada pelo owner quando não há assinatura elegível, com recarga de US$10. Os tetos vigentes permanecem; crédito disponível não aumenta o teto mensal. Esperas de rota ficam persistidas e o dispatcher as retoma em `--resume-only`, sem heartbeat de LLM. A retomada não fica só em comando ou log manual.
 - Assinaturas básicas: Claude Pro, ChatGPT Plus (Codex), SuperGrok e Gemini Pro, consideradas 20 USD/mês cada no custo por ticket (`.factory/config/subscription_prices.json`).
-- OpenRouter: teto mensal de US$ 28,13 neste mês por verba adicional autorizada pelo owner (OA-090); volta a US$ 10,00 em 01/12/2026. O código bloqueia a rota quando o gasto do mês alcança `run_caps.openrouter_monthly_cap_usd` e aplica o teto por execução de US$ 2 (`run_caps.openrouter_usd`), lendo o gasto do ticket no ledger de uso (`.factory/config/line_routing.json`).
+- OpenRouter: teto mensal de US$ 10,00 desde 01/12/2026 (a verba adicional da OA-090 valeu só em novembro). O código bloqueia a rota quando o gasto do mês alcança `run_caps.openrouter_monthly_cap_usd` e aplica o teto por execução de US$ 2 (`run_caps.openrouter_usd`), lendo o gasto do ticket no ledger de uso (`.factory/config/line_routing.json`).
 - Dentro desses tetos a fábrica decide sozinha; acima deles, pergunta ao owner (MISSION, princípio 2).
 - Piso de cota: nenhuma assinatura é usada para escrever código com 15% ou menos de cota restante (`core/line/routing.py`). Antes da worktree e do PLAN, a admissão (USR-468 T1, `core/line/admission.py`) confirma rota de planning, development e revisão de outra família, e um worker de gate com `workers` > 0, `busy` false e leitura fresca. Coleção vazia, health só `status=ok`, capacidade zero, worker ocupado ou leitura com 90 segundos ou mais esperam (código 75, JSON `route_wait`, ticket `planned`) sem criar worktree. Um allow não substitui o `pick` de cada estágio. Depois do PLAN, cada fatia de development pede um `pick` fresco antes do agente; a leitura pode eleger outro harness write que a fatia anterior. A rota do preflight e o `--force` não iniciam harness nesse piso nem com cota desconhecida. Um `--harness` que permanece acima do piso usa o modelo declarado para esse harness. Com `--fleet` esse pick é headless e não elege Antigravity. Sem rota a fatia espera (código 75, JSON `route_wait` / `BUILD` / caminho da worktree), o ticket volta a `planned`, a entrega não começa e a worktree fica, inclusive o arquivo gravado no PLAN e o que as fatias anteriores já gravaram (USR-428).
 - Contingência OpenRouter para alta inteligência: quando nenhum harness local de alta inteligência estiver disponível para estágios que exigem alta capacidade (ex.: planejamento/high-tier com Claude e Codex abaixo do piso crítico de 15%), é permitido e correto utilizar o OpenRouter com modelo de alta inteligência dentro do teto por execução (`run_caps.openrouter_usd`), garantindo que a fábrica nunca trave por falta de rota viável.
@@ -71,9 +72,11 @@ Placar em 29/11/2026: `5/5`, `criterion_met=True` (PH-04, PH-03 e PH-05 pelo cha
 ## Metas técnicas da fase (da fábrica, não dos produtos)
 - Suíte com até 4.000 testes e até 120 s no Linux com `-n auto`.
 - PR típico em menos de 5 minutos no CI.
-- Núcleo (`core/`) com pelo menos 10% menos linhas que em 24/10/2026 (meta ~113 mil). Placar em 30/11/2026:
-  114.089 linhas, contra 125.986 em 24/10 (−9,4%) e 142.151 no início do enxugamento de 30/11 (#990 a #993:
-  módulos mortos, esteira da nuvem aposentada, camada de handlers e job board do control store). Faltam ~1,1 mil.
+- Núcleo (`core/`) com pelo menos 10% menos linhas que em 24/10/2026 (meta 113.387). Placar em 05/12/2026:
+  113.963 linhas, contra 125.986 em 24/10 (−9,5%) e 142.151 no início do enxugamento de 30/11 (#990 a #993:
+  módulos mortos, esteira da nuvem aposentada, camada de handlers e job board do control store; em 05/12 os
+  adaptadores HF-04 sem chamador). Faltam ~580 linhas; as funções mortas restantes ficam em portão, sandbox e
+  cancelamento, e a remoção delas espera decisão do owner.
 - Menos de 3 ações do owner por semana fora de decisão, segredo novo e aceite.
 - Tickets com todos os artefatos de estágio (plano, pesquisa, veredito, deploy, learning pack): 100%.
 

@@ -813,8 +813,9 @@ def test_relaunch_with_valid_plan_does_not_call_the_planner(
     assert [i.id for i in run_ticket.ticket_engine.plan_tickets(rws)] == ["USR-447-S1", "USR-447-S2"]
 
 
+@pytest.mark.parametrize("failed_planner_attempt", [False, True])
 def test_intake_and_grill_without_plan_are_reset_and_replanned_when_worktree_is_clean(
-    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, failed_planner_attempt: bool,
 ) -> None:
     from core.line import workspace as line_workspace
 
@@ -822,7 +823,9 @@ def test_intake_and_grill_without_plan_are_reset_and_replanned_when_worktree_is_
     run_ticket.ticket_engine.reset(rws)
     run_ticket.ticket_engine.write_demand(rws, ticket)
     run_ticket.ticket_engine.write_grill(rws, ticket)
-    context = line_workspace.context_dir(rws)
+    if failed_planner_attempt:
+        # USR-476: a planner that failed before PLAN leaves only attempt telemetry behind.
+        line_workspace.write_context(rws, "agent-attempts-planning.json", "[]")
     monkeypatch.setattr(run_ticket, "_refuse_plan_outside_host_contract", lambda *a, **k: None)
     planned: list[str] = []
 

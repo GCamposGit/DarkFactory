@@ -21,6 +21,9 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"password=([^\s;]+)", re.I),
 )
 DEFAULT_CONTROL_WRITE_TIMEOUT_S = 20.0
+# The control store sits on the VPS across the tailnet. With ~400 ms RTT (Notebook -> VPS on 05/12/2026)
+# TCP + TLS + SCRAM take 3.3-5.5 s, so 5 s timed out on roughly a third of the dispatcher cycles.
+DEFAULT_CONTROL_CONNECT_TIMEOUT_S = 15.0
 
 
 @dataclass(frozen=True)
@@ -28,7 +31,7 @@ class ResolvedControlDatabase:
     """A PostgreSQL target with bounded settings; control and progress stores may use different URLs."""
 
     url: str
-    connect_timeout_s: float = 5.0
+    connect_timeout_s: float = DEFAULT_CONTROL_CONNECT_TIMEOUT_S
     statement_timeout_ms: int = 5000
     write_timeout_s: float = DEFAULT_CONTROL_WRITE_TIMEOUT_S
 
