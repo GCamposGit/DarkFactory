@@ -76,6 +76,9 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+# USR-589: replace pytest-timeout's thread-method os._exit before xdist workers inherit it.
+pytest_plugins = ("tests._worker_safe_timeout",)
+
 IMPORT_ROOT = Path(__file__).resolve().parent.parent
 if str(IMPORT_ROOT) not in sys.path:
     sys.path.insert(0, str(IMPORT_ROOT))
