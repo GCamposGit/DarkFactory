@@ -162,6 +162,11 @@ Tratamento atual:
 O `CloudWorker` (varreduras de workspaces, de artefatos de workflows e das refs de contexto de recuperacao,
 USR-148/USR-169) foi aposentado com a esteira da nuvem: nao ha mais `/workspaces` nem execucao de run na VPS.
 O volume `darkfac-artifacts` so guarda o estado do disk guard (`disk_guard_state.json`) e o `build_ledger.json`;
-o volume `darkfac-workspaces` pode ser removido no host (`docker volume rm darkfac-workspaces
-darkfac-codex-auth darkfac-canary-reports-v2`, so depois do redeploy sem os servicos antigos).
+Em 07/12/2026 a imagem `darkfac-cloud` deixou de declarar os volumes `/workspaces` e `~/.codex` e de
+instalar Node, Claude Code, Codex, `gh` e `lftp` (so o backup-cron a usa). Depois do redeploy, os volumes
+orfaos da esteira (`darkfac-workspaces`, `darkfac-codex-auth`, `darkfac-canary-reports`,
+`darkfac-canary-reports-v2` e os anonimos sem container) e a imagem do canario foram copiados para
+`/root/darkfac-backups/retired-20261207/` no host da VPS (`tar.gz` por volume, `SHA256SUMS`, permissao 700) e
+removidos. Restaurar um deles: `docker volume create <nome>` e
+`docker run --rm -v <nome>:/v -v /root/darkfac-backups/retired-20261207:/b alpine tar xzf /b/<nome>.tar.gz -C /v`.
 O disk guard continua reportando `/app/.factory/artifacts` e `/app/.factory/test_logs`.
