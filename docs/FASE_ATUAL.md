@@ -20,6 +20,7 @@ Sessões de coordenação podem iniciar pelo pedido **“assuma a fábrica”** 
 ## Ambiente e máquinas
 - A recuperação de novembro terminou: o despachante roda no modo normal (BUILDs novos, canário e resumo diário). `DARKFAC_FLEET_RESUME_ONLY` deve ficar vazia; com `1`, o próximo boot da tarefa volta ao modo só-retomada e desliga o canário (OA-104).
 - Notebook desligado não é falha da linha: de 30/11 à tarde a 05/12 0h o host ficou fora e o canário não rodou nesses dias; ele volta sozinho no primeiro 06:00 com o host ligado.
+- Nó de trabalho atrasado não segura a frota: deploy com saída 3 (VPS convergida, Desktop ou Notebook fora do SHA) fecha a entrega e a convergência segue em segundo plano. De 05 a 07/12 a frota ficou parada por isso; corrigido em `#1003`-`#1005`, com canários e uma demanda simulada entregues no mesmo dia.
 - Windows é o ambiente principal; Linux roda no CI e na VM do Grok.
 - Hosts da frota, por prioridade de uso (`.factory/config/line_fleet.json`): **Notebook** (prioridade 1, máquina do owner, dedicado à fábrica; RAM limitada decide quantos workers cabem), **Grokbox** (prioridade 2, VM do Grok tentada quando está no ar; queda é evento normal, o ticket volta para a fila e retoma em outro host) e **Desktop** (prioridade 3, por último).
 - A varredura diária de worktrees do despachante executa em processo separado, permitindo publicar ciclos e recarregar o código durante a manutenção. O [manual da frota](manual/frota.md#varredura-de-worktrees-sem-owner-usr-500) descreve a trava, o log e a retomada.
