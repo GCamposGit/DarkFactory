@@ -1121,7 +1121,7 @@ def test_main_invokes_node_verification_and_fails_on_divergence(monkeypatch: pyt
         transport_factory=lambda url, key: transport,
         stdout=out,
         stderr=err,
-    ) == mod.EXIT_DEPLOY_FAILED
+    ) == mod.EXIT_NODE_DIRTY
     assert calls == ["verify"]
     assert "Desktop: divergent" in err.getvalue()
 
@@ -1379,7 +1379,7 @@ def test_notebook_outside_main_fails_once_without_loop(monkeypatch: pytest.Monke
     calls: List[int] = []
     monkeypatch.setattr(node_sync, "sync", lambda **kw: (calls.append(1), _report("divergent", "converged"))[1])
     code, _out, err = _run_main(["--only", "darkfac-cloud", "--skip-backup"], _cloud_transport(), monkeypatch, None)
-    assert code == mod.EXIT_DEPLOY_FAILED
+    assert code == mod.EXIT_NODE_DIRTY
     assert "Notebook: divergent" in err
     assert calls == [1]
 
@@ -1845,7 +1845,7 @@ def _run_with_sync_report(monkeypatch: pytest.MonkeyPatch, report: Any) -> Tuple
 def test_desktop_divergence_does_not_skip_vps_backup_and_is_reported_as_pending(monkeypatch: pytest.MonkeyPatch) -> None:
     """USR-196: VPS convergiu, Desktop nao -> backup roda; pendencia explicita; saida continua != 0.
 
-    Decisao do codigo de saida: enquanto qualquer no divergir o deploy NAO e "limpo", entao EXIT_DEPLOY_FAILED (1)
+    Decisao do codigo de saida: enquanto qualquer no divergir o deploy NAO e "limpo", entao sai != 0: EXIT_NODE_DIRTY (3) quando so um no de trabalho atrasou (07/12)
     permanece (nada de mascarar divergencia como sucesso); so o backup, que nao depende do Desktop, deixa de ser pulado.
     """
     from core.infra import node_sync
@@ -1858,7 +1858,7 @@ def test_desktop_divergence_does_not_skip_vps_backup_and_is_reported_as_pending(
     assert backups == ["darkfac"]
     assert "[BACKUP] ran: snapshot=snp_usr196" in out
     assert "[BACKUP] skipped" not in out
-    assert code == mod.EXIT_DEPLOY_FAILED
+    assert code == mod.EXIT_NODE_DIRTY
     assert "[PENDING] Desktop divergent" in err
     assert "would be overwritten by merge" in err  # o erro real do worker aparece no relatorio do deploy
     assert "backup attempted" in err
@@ -1902,7 +1902,7 @@ def test_notebook_other_branch_does_not_skip_backup_and_is_reported_as_pending(m
     assert backups == ["darkfac"]
     assert "[BACKUP] ran: snapshot=snp_usr196" in out
     assert "[BACKUP] skipped" not in out
-    assert code == mod.EXIT_DEPLOY_FAILED
+    assert code == mod.EXIT_NODE_DIRTY
     assert "[PENDING] Notebook divergent" in err
     assert "parallel session" in err
     assert "backup attempted" in err

@@ -2475,11 +2475,8 @@ class FleetDispatcher:
         awaiting_deploy = any(r["status"] == "merged_awaiting_deploy" for r in resumptions)
         if awaiting_deploy and not self.pending_deploy:
             self.pending_deploy, self.last_merge_at = True, self.clock()
-        # A new dispatcher must close a previously journaled delivery before it
-        # admits regular work. This also keeps --resume-only from becoming a build
-        # mode: it may complete this continuation, then returns below.
-        # A delivery whose deploy reached the VPS (exit 3: only a worker node lags) is closed by
-        # _maybe_deploy and never holds admission while that node converges.
+        # A journaled delivery is closed before regular work is admitted; exit 3 (VPS deployed, a worker
+        # node lags) closes it in _maybe_deploy, so a lagging node never holds admission.
         deployed_resume = self._maybe_deploy() if self.pending_deploy else False
         if deployed_resume and awaiting_deploy:
             acknowledge_deploy(PROJECT_ROOT, resumptions)
