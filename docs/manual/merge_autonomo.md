@@ -75,7 +75,7 @@ da classificação de órfãos e não são retentados pela varredura diária.
 6. A conclusão exige um recibo de merge com SHA e, quando aplicável, a verificação em produção. O registro canônico recebe `completed` e `<SHA>:merged`, com a evidência de produção quando disponível. Uma nova tentativa preserva uma conclusão já comprovada.
 
 Bloqueio pela politica da branch (USR-475): com a branch atras do `origin/main` a entrega roda `gh pr update-branch`, reespera o CI e tenta o merge mais uma vez; se continuar bloqueado devolve a acao `merge_blocked`.
-`check-main --open-ticket` mantém no máximo um ticket aberto com título `CI vermelho no ...`: se já existe (outro sha ou mesmo sha), ele é atualizado com o sha e os jobs atuais em vez de abrir outro; só tickets `completed` ou `cancelled` liberam um novo.
+`check-main --open-ticket` mantém no máximo um ticket aberto com título `CI vermelho no ...`: se já existe (outro sha ou mesmo sha), ele é atualizado com o sha e os jobs atuais em vez de abrir outro; só tickets `completed` ou `cancelled` liberam um novo. Com o main verde de novo (flake que passou ao re-rodar), o ticket aberto é cancelado e o run em voo recebe pedido de cancelamento, a menos que a correção dele (commit `[ID]`) já esteja em `origin/main`; antes disso a frota gastava um run num main verde (USR-590, 07/12).
 
 ### Recuperacao de conflitos de rebase pequenos (USR-548)
 

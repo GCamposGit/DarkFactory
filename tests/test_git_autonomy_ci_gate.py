@@ -1165,7 +1165,13 @@ def test_check_main_does_not_open_a_ticket_when_main_is_green_or_flag_is_off() -
         raise AssertionError("must not create a ticket")
 
     green = GhScript(base_runs=[{"databaseId": 1, "conclusion": "success", "headSha": "a" * 40}])
-    assert autonomy.run_check_main(runner=green, open_ticket=True, ticket_creator=creator)[0] == 0
+    closed: list[tuple[str, str]] = []
+    # A red-main ticket still open when main is green (flake fixed by a re-run) is cancelled, not run.
+    code, payload = autonomy.run_check_main(
+        runner=green, open_ticket=True, ticket_creator=creator, open_ticket_finder=lambda: "USR-590",
+        ticket_closer=lambda tid, sha: closed.append((tid, sha)) is None,
+    )
+    assert code == 0 and closed == [("USR-590", "a" * 7)] and payload["ticket"] == {"id": "USR-590", "cancelled": True}
     code, payload = autonomy.run_check_main(runner=red_main_script(), ticket_creator=creator)
     assert code == 1 and "ticket" not in payload
 
