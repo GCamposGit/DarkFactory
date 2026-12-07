@@ -141,16 +141,15 @@ Uma saida assim, terminando sem nenhuma linha `FAILED to trigger deploy` ou
 
 ```
 Deploy candidate subject: fix(hub): ...
-Triggering redeploy for 4 service(s) in darkfac-core/production...
-[darkfac-n8n] deploy triggered (compose, id=...)
+Triggering redeploy for 2 service(s) in darkfac-core/production...
 [darkfac-cloud] deploy triggered (compose, id=...)
 [Darkhub] deploy triggered (compose, id=...)
-[darkfac-canary] deploy triggered (application, id=...)
-[darkfac-n8n] status=done title='...' elapsed=32.1s
 [darkfac-cloud] status=done title='...' elapsed=45.7s [matches deploy candidate]
 [Darkhub] status=done title='...' elapsed=28.4s
-[darkfac-canary] status=done title='...' elapsed=51.2s
 ```
+
+O app `darkfac-canary` (canario da nuvem, aposentado no `#991`) foi removido do Dokploy em 07/12/2026: o deploy
+o disparava a cada execucao sem efeito.
 
 ### Alvo imutavel (USR-420)
 

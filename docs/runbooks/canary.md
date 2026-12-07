@@ -1,7 +1,7 @@
 # Runbook - Canario diario da frota
 
 O canario da nuvem (HF-27-10: repositorio `darkfac-canary`, servico `darkfac-canary`, `core/line/canary.py`,
-`core/line/dogfood.py`) foi aposentado junto com a esteira da nuvem: ele ficou verde enquanto a frota estava
+`core/line/dogfood.py`) foi aposentado junto com a esteira da nuvem (o app do Dokploy foi removido em 07/12/2026): ele ficou verde enquanto a frota estava
 parada. A prova de entrega e o canario da frota (`core/line/fleet_canary.py`).
 
 ## Como funciona
