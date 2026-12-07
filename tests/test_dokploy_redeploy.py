@@ -1862,6 +1862,8 @@ def test_desktop_divergence_does_not_skip_vps_backup_and_is_reported_as_pending(
     assert "[PENDING] Desktop divergent" in err
     assert "would be overwritten by merge" in err  # o erro real do worker aparece no relatorio do deploy
     assert "backup attempted" in err
+    pending = node_sync.load_pending_convergence() or {}
+    assert pending.get("node") == "Desktop" and "divergent" in pending.get("reason", "")  # nunca "unknown"
 
 
 def test_vps_divergence_still_skips_backup(monkeypatch: pytest.MonkeyPatch) -> None:

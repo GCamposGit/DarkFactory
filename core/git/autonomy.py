@@ -2123,6 +2123,30 @@ def refresh_main_red_ticket(ticket_id: str, title: str, problem: str, root: Path
         return False
 
 
+def close_main_red_ticket(ticket_id: str, short_sha: str, root: Path = PROJECT_ROOT) -> bool:
+    """Cancel a red-main ticket once main is green with no fix of its own, stopping any run in flight.
+
+    A ticket whose fix already landed on ``origin/main`` (commit tagged ``[ID]``) is left to its
+    delivery. Without this, a flake that went green on re-run still cost the fleet a run (USR-590, 07/12).
+    """
+    landed = _run_git(["log", "origin/main", "-F", f"--grep=[{ticket_id}]", "--format=%h", "-n", "1"], cwd=root)
+    if landed.returncode != 0 or landed.stdout.strip():
+        return False
+    try:
+        store = DemandsStore(root / ".factory" / "demands" / "demands.json")
+        ticket = store.get_ticket(ticket_id)
+        if ticket is None or ticket.status.value in _CLOSED_TICKET_STATUSES:
+            return False
+        store.update_status(ticket_id, DeliveryStatus.CANCELLED, notes=f"main voltou a ficar verde em {short_sha}")
+    except Exception as exc:  # noqa: BLE001 - closing is best-effort; the next green probe retries
+        logger.warning("Could not cancel %s: %s", ticket_id, sanitize(str(exc)))
+        return False
+    from core.line import local_cancel
+
+    local_cancel.request_cancel(ticket_id, reason="main_green")
+    return True
+
+
 def create_defect_ticket(
     title: str, problem: str, criteria: Sequence[str], root: Path = PROJECT_ROOT
 ) -> Optional[str]:
@@ -2215,6 +2239,7 @@ def run_check_main(
     ticket_creator: Optional[TicketCreator] = None,
     open_ticket_finder: Optional[OpenTicketFinder] = None,
     ticket_updater: Optional[TicketUpdater] = None,
+    ticket_closer: Optional[Callable[[str, str], bool]] = None,
     notifier: Optional[Notifier] = None,
     owner_action_store: Optional[OwnerActionStore] = None,
     owner_action_notifier: Optional[main_ci_alert.Notifier] = None,
@@ -2234,6 +2259,10 @@ def run_check_main(
     status = check_main(runner or _run_gh, root, branch=branch, workflow=workflow)
     payload: dict[str, Any] = status.to_dict()
     if status.state == "green":
+        stale = (open_ticket_finder or (lambda: find_open_main_red_ticket(root)))() if open_ticket else None
+        if stale:
+            closer = ticket_closer or (lambda tid, sha: close_main_red_ticket(tid, sha, root))
+            payload["ticket"] = {"id": stale, "cancelled": bool(closer(stale, status.short_sha))}
         if alert_owner:
             resolved = main_ci_alert.sync_main_ci_status(
                 status, store=owner_action_store, cwd=root, gh_runner=runner or _run_gh,
