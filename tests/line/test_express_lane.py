@@ -44,6 +44,7 @@ from core.line.express_lane import (
     register_express_owner_action,
     run_express,
     transcript_denial,
+    _read_admission_receipt,
 )
 from core.notifications.models import AlertCategory, AlertSeverity, NotificationChannel
 from core.owner_actions.store import OwnerActionStore
@@ -621,6 +622,25 @@ def _spawn_recorder(*, receipt_dir: Path | None = None, ticket_id: str = _TICKET
         return process
 
     return spawned, spawn
+
+
+def test_recent_admission_receipt_allows_coarse_windows_timestamp(tmp_path: Path) -> None:
+    receipt = tmp_path / "launch-123.json"
+    receipt.write_text(json.dumps({
+        "ticket": _TICKET,
+        "pid": 734,
+        "worktree": str(tmp_path / "worktree"),
+        "launch_id": receipt.stem,
+    }), encoding="utf-8")
+    process = SimpleNamespace(pid=734)
+    file_timestamp = receipt.stat().st_mtime
+
+    # NTFS can round a file's timestamp behind time.time() at launch. Such a
+    # receipt is still fresh; one clearly older than the tolerance is not.
+    assert _read_admission_receipt(receipt, _TICKET, process, file_timestamp + 0.01) == {
+        "worktree": str(tmp_path / "worktree"),
+    }
+    assert _read_admission_receipt(receipt, _TICKET, process, file_timestamp + 2.01) is None
 
 
 def test_owner_action_has_one_command_and_repeat_returns_the_same(tmp_path: Path) -> None:
