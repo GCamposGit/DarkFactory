@@ -2178,5 +2178,25 @@ def main(
         return EXIT_DEPLOY_FAILED
 
 
+EXIT_DEPLOY_BUSY = 75
+
+
+def main_serialized() -> int:
+    """One deploy at a time per host: the fleet dispatcher and a manual run share this lock.
+
+    Two concurrent runs raced the blue-green colour probes on 07/12 and one of them exited 1.
+    """
+    from core.demands.store import DemandsLockTimeout, _PathMutex
+    from core.paths import state_root
+
+    try:
+        with _PathMutex(state_root() / "runs" / "deploy", timeout=0.1):
+            return main()
+    except DemandsLockTimeout:
+        print("[DEPLOY] outro deploy em andamento neste host; rode de novo quando ele terminar",
+              file=sys.stderr, flush=True)
+        return EXIT_DEPLOY_BUSY
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main_serialized())

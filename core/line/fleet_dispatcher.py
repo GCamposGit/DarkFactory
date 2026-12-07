@@ -700,6 +700,10 @@ def deploy_timeout_sec() -> float:
     return value if value > 0 else DEFAULT_DEPLOY_TIMEOUT_SEC
 
 
+DEPLOY_LOG_NAME = "canonical-deploy.log"
+DEPLOY_LOG_MARKERS = ("[PENDING]", "[NODE SYNC]", "failed", "FAILED", "Error", "[RUNTIME IMAGE]", "blue-green")
+
+
 def default_deploy(timeout: Optional[float] = None) -> int:
     """Runs ``scripts/dokploy_redeploy.py`` and waits, bounded by ``timeout`` seconds.
 
@@ -708,20 +712,29 @@ def default_deploy(timeout: Optional[float] = None) -> int:
     :data:`DEPLOY_TIMEOUT_EXIT_CODE` instead of hanging the dispatcher's deploy slot.
     """
     bound = deploy_timeout_sec() if timeout is None else timeout
-    proc = subprocess.Popen(
-        [console_python(), str(PROJECT_ROOT / "scripts" / "dokploy_redeploy.py")],
-        cwd=PROJECT_ROOT, creationflags=CREATE_NO_WINDOW,
-    )
-    try:
-        return proc.wait(timeout=bound)
-    except subprocess.TimeoutExpired:
-        logger.error("default_deploy excedeu %.0fs; encerrando a subarvore do processo", bound)
-        from core.execution.sandbox import kill_process_tree
+    # Under pythonw the child's output had nowhere to go: a failed deploy left no trace (07/12).
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log_path = LOG_DIR / DEPLOY_LOG_NAME
+    with log_path.open("w", encoding="utf-8", errors="replace") as log:
+        proc = subprocess.Popen(
+            [console_python(), str(PROJECT_ROOT / "scripts" / "dokploy_redeploy.py")],
+            cwd=PROJECT_ROOT, creationflags=CREATE_NO_WINDOW, stdout=log, stderr=subprocess.STDOUT,
+        )
+        try:
+            rc = proc.wait(timeout=bound)
+        except subprocess.TimeoutExpired:
+            logger.error("default_deploy excedeu %.0fs; encerrando a subarvore do processo", bound)
+            from core.execution.sandbox import kill_process_tree
 
-        kill_process_tree(proc.pid)
-        with contextlib.suppress(Exception):
-            proc.wait(timeout=10)
-        return DEPLOY_TIMEOUT_EXIT_CODE
+            kill_process_tree(proc.pid)
+            with contextlib.suppress(Exception):
+                proc.wait(timeout=10)
+            rc = DEPLOY_TIMEOUT_EXIT_CODE
+    if rc != 0:
+        tail = [line for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                if any(marker in line for marker in DEPLOY_LOG_MARKERS)][-8:]
+        logger.error("deploy canonico saiu %s; log %s; trechos: %s", rc, log_path, " | ".join(tail) or "-")
+    return rc
 
 
 def default_converge(timeout: Optional[float] = None, expected_sha: str | None = None) -> int:
@@ -1698,16 +1711,11 @@ class FleetDispatcher:
                 return False
             self.pending_deploy = False
             return True
-        from core.demands.store import _PathMutex, DemandsLockTimeout
         recovered = self._recover_convergence() if self._deferred_sha is not None else None
         if recovered is False:
             return False
         if recovered is None:
-            try:
-                with _PathMutex(state_root() / "runs" / "deploy", timeout=0.1):
-                    rc = self.deploy()
-            except DemandsLockTimeout:
-                rc = 75
+            rc = self.deploy()  # the script serializes deploys per host (exit 75 while another runs)
             if rc != 0:
                 reason = f"canonical_deploy_exit:{rc}"
                 if rc == DEPLOY_PENDING_CONVERGENCE_EXIT_CODE:

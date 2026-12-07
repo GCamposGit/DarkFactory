@@ -159,6 +159,8 @@ Exit 3 significa que a entrega ja esta em producao (VPS convergida e backup feit
 
 O estado do despachante expoe `deploy_deferral` (`state: awaiting_node_convergence`, `target_sha`, `pending_node`, `recovery_attempts`, `recovery_next_at`, `recovery_exhausted`), para o Hub e o briefing separarem "aguardando no" de "deploy falhou" (`canonical_deploy_exit:<codigo>` em `recent_failures`). Equivalente manual: `Set-Location C:\dev\DarkFac; python -m core.infra.node_sync retry; python -m core.infra.backup_cron --once`.
 
+A saida de cada deploy canonico do despachante fica em `runs/fleet_dispatcher_logs/canonical-deploy.log` (sobrescrito a cada deploy). Quando o deploy sai diferente de 0, o log do despachante cita esse arquivo e as linhas `[PENDING]`, `[NODE SYNC]` e de falha. So um deploy roda por host: `scripts/dokploy_redeploy.py` toma a trava `runs/deploy`, e uma segunda execucao (manual ou do despachante) sai 75 sem tocar a VPS.
+
 ### Conclusao sem merge verificavel (USR-538)
 
 Uma conclusão legada em REVIEW sem recibos de merge/deploy só volta a `planned` quando

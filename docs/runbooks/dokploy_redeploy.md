@@ -227,6 +227,9 @@ pendencia persistir depois que a outra sessao terminar, rode
 secao "Checkout compartilhado do Notebook e disciplina de worktree (USR-222)"
 em `docs/HARNESS_INTEROP.md`.
 
+**Saida com codigo 75 (`[DEPLOY] outro deploy em andamento`)**
+Outro deploy (manual ou do despachante) esta rodando neste host. Espere ele terminar e rode de novo; nada foi enviado a VPS.
+
 **Saida com codigo 3 (`[PENDING] ... divergent`, USR-541)**
 O deploy da VPS foi concluido, mas Desktop ou Notebook seguem fora do SHA, ocupados ou desligados (desde 07/12/2026 um no de trabalho offline tambem sai 3, nao 1). O despachante da frota considera a entrega em producao e segue admitindo trabalho. Nao repete o deploy completo para o mesmo SHA: grava o adiamento em `runs/deploy_deferrals.json` (no, motivo redigido, tentativas), expoe `deploy_deferral` no estado (`awaiting_node_convergence`) e tenta so a convergencia, com backoff. Passadas 6 tentativas, registra `convergence_recovery_exhausted` em `recent_failures` e continua tentando a cada hora. Ao convergir, roda o backup pos-deploy e conclui o deploy. Comando manual equivalente (cwd `C:\dev\DarkFac`):
 
