@@ -1971,7 +1971,9 @@ def _run_main(
                 notebook_pending = node.reason or "(none)"
             else:
                 backup_ok = False
-            if getattr(node, "sync_classification", None) == "dirty" or "dirty worktree" in (node.reason or ""):
+            if node.name in ("Desktop", "Notebook"):
+                # Worker checkout lagging, busy or offline: production is judged by the VPS, so this
+                # is a node pending (exit 3), never a failed deploy. Exit 1 here froze the fleet.
                 node_sync_dirty = True
             else:
                 other_failure = True

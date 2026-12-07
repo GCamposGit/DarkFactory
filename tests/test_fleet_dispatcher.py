@@ -4167,14 +4167,51 @@ def test_deploy_exit_3_switches_to_bounded_convergence_recovery_with_backoff_and
     assert calls == {"deploy": 1, "converge": fd.CONVERGENCE_RECOVERY_MAX_ATTEMPTS}
     assert waits == sorted(waits) and waits[-1] > waits[0]
 
-    for _ in range(5):  # teto esgotado: sem deploy nem recuperacao, pendencia preservada
-        e.now += 10_000
+    for _ in range(3):  # passou do teto: nunca desiste, tenta de novo no backoff maximo
+        record = json.loads(path.read_text(encoding="utf-8"))[sha]
+        assert record["recovery_next_at"] - e.now <= fd.CONVERGENCE_RECOVERY_BACKOFF_MAX_SEC
+        e.now = record["recovery_next_at"] + 1
+        e.d.last_merge_at = e.now - 101
         assert e.d._maybe_deploy() is False
-    assert calls == {"deploy": 1, "converge": fd.CONVERGENCE_RECOVERY_MAX_ATTEMPTS}
+    assert calls == {"deploy": 1, "converge": fd.CONVERGENCE_RECOVERY_MAX_ATTEMPTS + 3}
     assert e.d.pending_deploy is True
     assert node_sync.load_pending_convergence()["expected_sha"] == sha
     assert json.loads(path.read_text(encoding="utf-8"))[sha]["recovery_exhausted"] is True
     assert [f["reason"] for f in e.d.failures].count("convergence_recovery_exhausted") == 1
+
+
+def test_superseded_deferral_reopens_full_deploy_for_the_new_head(tmp_path: Path, monkeypatch):
+    """Main andou depois do adiamento: o SHA velho sai e o deploy completo mira o HEAD novo."""
+    e, calls, sha, node_sync = _deferred_env(tmp_path, monkeypatch, [1] * 5)
+    assert e.d._maybe_deploy() is False and e.d._deferred_sha == sha
+    e.d._code_sha_reader = lambda: "d" * 40
+    e.d.deploy = lambda: (calls.__setitem__("deploy", calls["deploy"] + 1), 0)[1]
+    e.now += 101
+    assert e.d._maybe_deploy() is True
+    assert calls == {"deploy": 2, "converge": 0}
+    assert e.d._deferred_sha is None and node_sync.load_pending_convergence() is None
+
+
+def test_node_pending_convergence_never_blocks_admission(tmp_path: Path, monkeypatch):
+    """Simulacao do impasse de 05-07/12: entrega mesclada, deploy sai 3 (no ocupado), recuperacao
+    esgota. A entrega fica registrada como em producao e o ciclo seguinte despacha a fila."""
+    from core.infra import node_sync
+
+    monkeypatch.setenv("DARKFAC_STATE_ROOT", str(tmp_path / "impasse-state"))
+    node_sync.record_pending_convergence("Desktop", "c" * 40, "Desktop is busy")
+    e = Env(tmp_path, [{"id": "PH-11", "status": "planned", "project": "pilot-hello"}])
+    e.d.delivery_journal = [{"ticket_id": "USR-453", "run_id": "r1", "status": "awaiting_deploy",
+                             "merged_at_epoch": e.now - 500, "candidate_digest": "x"}]
+    e.d.deploy, e.d.converge = (lambda: 3), (lambda: 1)
+    e.d.pending_deploy, e.d.last_merge_at = True, e.now - 101
+    cycle = e.d.run_cycle()
+    row = e.d.delivery_journal[0]
+    assert row["status"] == "deployed" and row["pending_convergence_node"] == "Desktop"
+    assert not cycle.get("delivery_wait")
+    e.now += 101
+    cycle = e.d.run_cycle()
+    assert not cycle.get("delivery_wait")
+    assert ("PH-11", "notebook") in e.launched or any(t == "PH-11" for t, _ in e.launched)
 
 
 def test_convergence_recovery_success_completes_deploy_and_clears_pending(tmp_path: Path, monkeypatch):

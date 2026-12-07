@@ -153,7 +153,9 @@ deploy permanece pendente para nova tentativa, sem chamar um agente para supervi
 
 ### Deploy com convergencia de nos pendente (USR-541)
 
-O deploy canonico que sai com codigo 3 (`EXIT_NODE_DIRTY`: VPS saudavel, mas Desktop ou Notebook ainda fora do SHA) deixa de ser repetido por inteiro a cada ciclo. O despachante grava o adiamento por SHA em `<state_root>/runs/deploy_deferrals.json` (SHA alvo, no pendente, motivo redigido, codigo, `attempts`) e preserva `node_sync` pending. Daí em diante usa so a recuperacao delimitada: `python -m core.infra.node_sync retry` seguido de `python -m core.infra.backup_cron --once`, com backoff exponencial (300 s ate 3600 s) e teto de 6 tentativas. A recuperacao so conclui o deploy (`pending_deploy` falso, `deploys` +1, `pending_releases` fechados) quando os dois comandos saem 0: `retry` so devolve 0 com VPS e nos incluidos no SHA candidato, e o backup pos-deploy segue exigido. Pendencia sumida sem essa prova, ou novo merge, reabre o deploy completo; um deploy completo que sai 0 limpa registro e contador. Teto esgotado grava `convergence_recovery_exhausted` em `recent_failures` uma vez e mantem a pendencia.
+O deploy canonico que sai com codigo 3 (`EXIT_NODE_DIRTY`: VPS saudavel, mas Desktop ou Notebook ainda fora do SHA) deixa de ser repetido por inteiro a cada ciclo. O despachante grava o adiamento por SHA em `<state_root>/runs/deploy_deferrals.json` (SHA alvo, no pendente, motivo redigido, codigo, `attempts`) e preserva `node_sync` pending. Daí em diante usa so a recuperacao delimitada: `python -m core.infra.node_sync retry` seguido de `python -m core.infra.backup_cron --once`, com backoff exponencial (300 s ate 3600 s) e teto de 6 tentativas. A recuperacao so conclui o deploy (`pending_deploy` falso, `deploys` +1, `pending_releases` fechados) quando os dois comandos saem 0: `retry` so devolve 0 com VPS e nos incluidos no SHA candidato, e o backup pos-deploy segue exigido. Pendencia sumida sem essa prova, ou novo merge, reabre o deploy completo; um deploy completo que sai 0 limpa registro e contador. Passadas 6 tentativas, grava `convergence_recovery_exhausted` em `recent_failures` uma vez e continua tentando a cada 3600 s: nunca desiste, porque no ocupado ou desligado volta sozinho. Se o `main` anda alem do SHA adiado, o adiamento e descartado e o proximo deploy completo mira o HEAD novo.
+
+Exit 3 significa que a entrega ja esta em producao (VPS convergida e backup feito). Por isso o diario de entregas (`pending_deliveries.json`) marca a linha como `deployed` com `pending_convergence_node`, e um no atrasado nunca segura a admissao de trabalho novo. Antes de 07/12/2026 a linha ficava `awaiting_deploy`: com o Desktop ocupado e a recuperacao esgotada, a frota ficou dois dias sem despachar nada (canarios PH-10 e PH-11).
 
 O estado do despachante expoe `deploy_deferral` (`state: awaiting_node_convergence`, `target_sha`, `pending_node`, `recovery_attempts`, `recovery_next_at`, `recovery_exhausted`), para o Hub e o briefing separarem "aguardando no" de "deploy falhou" (`canonical_deploy_exit:<codigo>` em `recent_failures`). Equivalente manual: `Set-Location C:\dev\DarkFac; python -m core.infra.node_sync retry; python -m core.infra.backup_cron --once`.
 
@@ -833,7 +835,8 @@ pelo PR, pelo merge e pelo smoke como qualquer demanda.
 
 - Ticket `completed` dentro de 8 h: dia verde.
 - Sem conclusao em 8 h: dia vermelho e um alerta ao owner (Telegram e Hub), uma vez por dia, com o
-  status e o hold do ticket.
+  status e o hold do ticket, e com o motivo do ultimo ciclo do despachante quando ele nao admitiu nada
+  (pausa, so-retomada, espera de deploy ou bloqueios), lido de `runs/fleet_dispatcher_state.json`.
 - O ticket nao leva tag `channel:`, entao fica fora da prova da V0 e nao quebra a sequencia.
 - Estado em `DARKFAC_STATE_ROOT/runs/fleet_canary_state.json`. Para consultar a sequencia verde:
   `python -m core.line.fleet_canary`.

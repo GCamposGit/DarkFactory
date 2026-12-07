@@ -1615,19 +1615,26 @@ class FleetDispatcher:
             self._save_deferrals(records)
             self._deferred_sha = None
             return None
+        head = self._read_checkout_sha()
+        if head and head != sha:
+            # main andou: o SHA adiado foi superado e o proximo deploy completo mira o HEAD novo.
+            records.pop(sha, None)
+            self._save_deferrals(records)
+            node_sync.clear_pending_convergence()
+            self._deferred_sha = None
+            logger.info("adiamento de convergencia de %s superado por %s; deploy completo reaberto", sha[:12], head[:12])
+            return None
         attempts = int(record.get("recovery_attempts", 0))
-        if attempts >= CONVERGENCE_RECOVERY_MAX_ATTEMPTS:
-            if not record.get("recovery_exhausted"):
-                record["recovery_exhausted"] = True
-                records[sha] = record
-                self._save_deferrals(records)
-                self._note_failure(DEPLOY_PENDING_CONVERGENCE_EXIT_CODE, "convergence_recovery_exhausted")
-                logger.error(
-                    "Recuperacao de convergencia esgotada para %s apos %s tentativas; pendencia preservada",
-                    sha[:12], attempts,
-                )
-                self._write_state()
-            return False
+        if attempts >= CONVERGENCE_RECOVERY_MAX_ATTEMPTS and not record.get("recovery_exhausted"):
+            # Teto de tentativas rapidas: avisa uma vez e segue tentando no backoff maximo (no ocupado
+            # ou desligado volta sozinho; desistir para sempre travou a frota em 05-07/12).
+            record["recovery_exhausted"] = True
+            records[sha] = record
+            self._save_deferrals(records)
+            self._note_failure(DEPLOY_PENDING_CONVERGENCE_EXIT_CODE, "convergence_recovery_exhausted")
+            logger.error("Recuperacao de convergencia de %s passou de %s tentativas; segue a cada %.0f s",
+                         sha[:12], attempts, CONVERGENCE_RECOVERY_BACKOFF_MAX_SEC)
+            self._write_state()
         if self.clock() < float(record.get("recovery_next_at", 0.0)):
             return False
         try:
@@ -1707,6 +1714,10 @@ class FleetDispatcher:
                     reason = DEPLOY_PENDING_CONVERGENCE_REASON
                     record = self._record_deploy_deferral(rc)
                     self._deferred_sha = normalize_sha(record.get("target_sha")) if record is not None else None
+                    # Exit 3: a VPS convergiu e o backup rodou; so um checkout de worker ficou para tras.
+                    # A entrega esta em producao e nao pode segurar a admissao enquanto o no converge.
+                    if any(row.get("status") == "awaiting_deploy" for row in self.delivery_journal):
+                        self._complete_delivery_journal(pending_node=str((record or {}).get("pending_node") or "unknown"))
                 self._note_failure(rc, reason)
                 logger.error("Canonical deployment deferred: exit_code=%s reason=%s", rc, reason)
                 self.last_merge_at = self.clock()
@@ -1794,8 +1805,8 @@ class FleetDispatcher:
             logger.warning("owner intervention evidence unavailable for %s (%s)", job.ticket_id, type(exc).__name__)
             return [{"evidence": "unavailable"}]
 
-    def _complete_delivery_journal(self) -> None:
-        """Mark journal entries deployed only after the canonical deploy returned success."""
+    def _complete_delivery_journal(self, *, pending_node: str | None = None) -> None:
+        """Mark journal entries deployed after the canonical deploy reached production (exit 0 or 3)."""
         completed_at = datetime.now(timezone.utc).isoformat()
         for row in self.delivery_journal:
             if row.get("status") != "awaiting_deploy":
@@ -1804,6 +1815,8 @@ class FleetDispatcher:
             row["deployed_at"] = completed_at
             row["deployed_at_epoch"] = float(self.clock())
             row["deploy_sha"] = run_outcome.main_sha(PROJECT_ROOT)
+            if pending_node:
+                row["pending_convergence_node"] = pending_node
             try:
                 from core.line.recovery_receipt import build_receipt
 
@@ -2462,14 +2475,13 @@ class FleetDispatcher:
         awaiting_deploy = any(r["status"] == "merged_awaiting_deploy" for r in resumptions)
         if awaiting_deploy and not self.pending_deploy:
             self.pending_deploy, self.last_merge_at = True, self.clock()
-        # A new dispatcher must close a previously journaled delivery before it
-        # admits regular work. This also keeps --resume-only from becoming a build
-        # mode: it may complete this continuation, then returns below.
-        durable_delivery_wait = any(row.get("status") == "awaiting_deploy" for row in self.delivery_journal)
+        # A journaled delivery is closed before regular work is admitted; exit 3 (VPS deployed, a worker
+        # node lags) closes it in _maybe_deploy, so a lagging node never holds admission.
         deployed_resume = self._maybe_deploy() if self.pending_deploy else False
         if deployed_resume and awaiting_deploy:
             acknowledge_deploy(PROJECT_ROOT, resumptions)
-        if durable_delivery_wait and not deployed_resume:
+        if not deployed_resume and self._deferred_sha is None and any(
+                row.get("status") == "awaiting_deploy" for row in self.delivery_journal):
             return self._finish_cycle({"ts": datetime.now(timezone.utc).isoformat(),
                                        "resumptions": resumptions, "dispatched": [],
                                        "deployed": False, "deployed_this_cycle": False,

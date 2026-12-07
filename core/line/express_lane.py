@@ -623,7 +623,9 @@ def _receipt_directory() -> Path:
 
 def _read_admission_receipt(path: Path, ticket_id: str, process: Any, started_at: float) -> dict[str, str] | None:
     try:
-        if path.stat().st_mtime < started_at:
+        # Windows stamps files with a coarse clock (~15 ms): a fresh receipt can predate time.time().
+        # The launch id is a new uuid, so this only rejects receipts clearly older than the launch.
+        if path.stat().st_mtime < started_at - 2.0:
             return None
         payload = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict):

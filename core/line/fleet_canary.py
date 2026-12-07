@@ -104,29 +104,47 @@ def default_status(ticket_id: str) -> tuple[str, str]:
     try:
         from core.line.admission_store import AdmissionStore
 
-        hold = next((str(h.get("cause") or "") for h in AdmissionStore().ticket_holds()
+        hold = next((str(h.get("cause") or "") for h in AdmissionStore(state_root() / "admission.sqlite3").ticket_holds()
                      if h.get("ticket_id") == ticket_id), "")
     except Exception:
         logger.warning("canario: holds indisponiveis", exc_info=True)
     return status, hold
 
 
+def dispatcher_reason(path: Path | None = None) -> str:
+    """Why the dispatcher's last cycle admitted nothing, read from its state file ('' if unknown)."""
+    try:
+        cycle = json.loads((path or state_root() / "runs" / "fleet_dispatcher_state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if cycle.get("paused"):
+        return "despachante em pausa operacional"
+    if cycle.get("mode") == "resume_only":
+        return "despachante em modo so-retomada"
+    if cycle.get("delivery_wait"):
+        return "despachante esperando o deploy de uma entrega anterior"
+    blocked = cycle.get("blocked_causes") or {}
+    return ("bloqueios: " + ", ".join(sorted(blocked))) if blocked else ""
+
+
 def default_alert(day: str, ticket_id: str, status: str, hold: str) -> bool:
     from core.notifications.models import AlertCategory, AlertSeverity
     from core.notifications.service import NotificationService
 
+    reason = dispatcher_reason()
     message = (
         f"O canario da frota de {day} ({ticket_id}, produto {PROJECT_ID}) nao foi entregue em "
         f"{int(DEADLINE.total_seconds() // 3600)} h.\n"
         f"Status: {status}" + (f"; hold: {hold}" if hold else "") + ".\n"
-        "A fabrica nao esta entregando sozinha: veja o log em .factory/runs/fleet_dispatcher_logs/."
+        + (f"Ultimo ciclo: {reason}.\n" if reason else "")
+        + "A fabrica nao esta entregando sozinha: veja o log em .factory/runs/fleet_dispatcher_logs/."
     )
     return NotificationService(cooldown_minutes=60).notify(
         category=AlertCategory.SYSTEM_HEALTH,
         severity=AlertSeverity.CRITICAL,
         title="Canario da frota falhou",
         message=message,
-        details={"ticket_id": ticket_id, "status": status, "hold": hold, "day": day},
+        details={"ticket_id": ticket_id, "status": status, "hold": hold, "day": day, "dispatcher": reason},
     ) is not None
 
 

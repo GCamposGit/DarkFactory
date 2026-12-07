@@ -63,3 +63,31 @@ def test_daily_canary_is_created_once_judged_and_alerts_only_when_late(tmp_path:
     )
     assert {d: r["result"] for d, r in queued["days"].items()} == {
         "2026-11-30": "green", "2026-12-01": "red", "2026-12-02": None}
+
+
+def test_red_canary_reads_holds_and_names_why_the_dispatcher_admitted_nothing(tmp_path: Path, monkeypatch) -> None:
+    """05-07/12: the canary went red without saying the dispatcher sat in delivery_wait, and the
+    hold lookup crashed every cycle (AdmissionStore built without a path)."""
+    import json
+    from types import SimpleNamespace
+
+    from core.demands import queue_store
+    from core.line.admission_store import AdmissionStore
+
+    monkeypatch.setenv("DARKFAC_STATE_ROOT", str(tmp_path))
+    monkeypatch.setattr(queue_store, "get_ticket", lambda _tid: SimpleNamespace(status=SimpleNamespace(value="planned")))
+    store = AdmissionStore(tmp_path / "admission.sqlite3")
+    for run in ("r1", "r2", "r3"):
+        store.record_attempt(fleet_canary.PROJECT_ID, "PH-11", "gate_failed", run_id=run)
+    status, hold = fleet_canary.default_status("PH-11")
+    assert status == "planned" and hold
+
+    state = tmp_path / "runs" / "fleet_dispatcher_state.json"
+    state.parent.mkdir(parents=True, exist_ok=True)
+    for cycle, expected in (({"delivery_wait": True}, "deploy de uma entrega anterior"),
+                            ({"paused": {"reason": "x"}}, "pausa operacional"),
+                            ({"blocked_causes": {"route_wait": 2}}, "route_wait"),
+                            ({"activity": "idle"}, "")):
+        state.write_text(json.dumps(cycle), encoding="utf-8")
+        reason = fleet_canary.dispatcher_reason()
+        assert (expected in reason) if expected else reason == ""
