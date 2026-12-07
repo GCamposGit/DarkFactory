@@ -1,9 +1,33 @@
 # Handoff operacional
 
-Versao: 22
-Atualizado em: 2026-12-05 (Claude Code, retomada após o Notebook desligado)
+Versao: 23
+Atualizado em: 2026-12-07 (Claude Code, impasse da frota resolvido e simulações sintéticas)
 
-## Estado em 05/12 (ler primeiro)
+## Estado em 07/12 (ler primeiro)
+
+- **Impasse de 05-07/12 resolvido.** A frota ficou dois dias sem despachar (canários PH-10 e PH-11 parados). Uma
+  entrega no diário (`USR-453`) esperava um deploy que saía 3 (VPS ok, Desktop atrasado), e a recuperação
+  esgotada segurava a admissão. Correções, todas com portão `[HARNESS_PASS]`, CI verde e deploy:
+  - `#1003`: exit 3 fecha o diário (`deployed` + `pending_convergence_node`); adiamento superado por SHA novo
+    reabre o deploy completo; a recuperação nunca desiste (tenta a cada 3600 s); o alerta do canário diz por que
+    o despachante não admitiu nada.
+  - `#1004`: a saída do deploy do despachante vai para `fleet_dispatcher_logs/canonical-deploy.log`, com trechos
+    no log do despachante; um deploy por host (o segundo sai 75 e é tentado no ciclo seguinte).
+  - `#1005`: main verde cancela o ticket "CI vermelho" que ficou aberto (salvo se a correção `[ID]` já entrou);
+    o deploy grava qual nó atrasou (`node_sync_pending.json`), em vez de `unknown`.
+- **Simulações sintéticas na frota real (sem o owner), 07/12:** `PH-10` (canário de 06/12, grokbox, cerca de 6 min),
+  `PH-11` (canário de 07/12, Notebook) e `PH-12` (demanda de chat simulada: rota `GET /echo` no pilot-hello)
+  entregues no `main` do pilot-hello (PRs #10, #11 e #12). O `/echo?msg=ola%20fabrica` respondeu 200 num servidor
+  real, e os 38 testes passaram. O teste do impasse virou regressão (`test_node_pending_convergence_never_blocks_admission`).
+- `USR-590` ("CI vermelho no main @8b216e1") rodou com o main já verde e entregou um teste de regressão para a
+  tolerância de 2 s do recibo de admissão (`express_lane`). Com o `#1005`, um ticket desses é cancelado no próximo
+  `check-main` verde.
+- Deploy de `08462329`: Hub em blue-green ok, `darkfac-cloud` no SHA verificado, backup com restauração verificada;
+  saída 3 porque o Desktop está offline (pendência nomeada, recuperação em backoff, sem segurar a admissão).
+- Pendente do owner: decidir se remove o app `darkfac-canary` (aposentado no `#991`) do Dokploy; o deploy ainda o
+  dispara a cada execução.
+
+## Estado em 05/12
 
 - O Notebook ficou desligado de 30/11 à tarde até 05/12 0h: o canário não rodou de 01/12 a 04/12 e a fila ficou
   parada. Não é defeito da linha. Já os timeouts do Postgres eram defeito: com ping de ~420 ms na tailnet, conectar
