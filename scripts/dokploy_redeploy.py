@@ -1975,6 +1975,11 @@ def _run_main(
                 # Worker checkout lagging, busy or offline: production is judged by the VPS, so this
                 # is a node pending (exit 3), never a failed deploy. Exit 1 here froze the fleet.
                 node_sync_dirty = True
+                if sync_report.expected_sha and not args.dry_run:
+                    # Name the lagging node for the dispatcher's deferral (it read "unknown" on 07/12).
+                    node_sync.record_pending_convergence(
+                        node.name, sync_report.expected_sha, f"{node.state}: {node.reason or '(none)'}"
+                    )
             else:
                 other_failure = True
             print(
