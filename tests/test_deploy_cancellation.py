@@ -30,6 +30,46 @@ from core.line import fleet_dispatcher
 # --- default_deploy: bounded wait ------------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def _deploy_log_in_tmp(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(fleet_dispatcher, "LOG_DIR", tmp_path / "logs")
+
+
+def test_failed_deploy_output_is_kept_and_quoted_in_the_dispatcher_log(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Under pythonw the deploy output vanished; a failed run must leave its log and cite it."""
+
+    class _Proc:
+        pid = 7
+
+        def __init__(self, stdout) -> None:
+            stdout.write("[NODE SYNC] Desktop: offline\n[PENDING] Desktop divergent: offline\nnoise\n")
+            stdout.flush()
+
+        def wait(self, timeout=None) -> int:
+            return 3
+
+    monkeypatch.setattr(fleet_dispatcher.subprocess, "Popen", lambda *a, **k: _Proc(k["stdout"]))
+    with caplog.at_level("ERROR"):
+        assert fleet_dispatcher.default_deploy(timeout=1) == 3
+    log = tmp_path / "logs" / fleet_dispatcher.DEPLOY_LOG_NAME
+    assert "[PENDING] Desktop divergent" in log.read_text(encoding="utf-8")
+    assert "[PENDING] Desktop divergent" in caplog.text and "noise" not in caplog.text
+
+
+def test_second_concurrent_deploy_on_the_same_host_waits_out_with_75(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """07/12: a manual deploy and the dispatcher's ran together and one exited 1."""
+    from core.demands.store import _PathMutex
+    from scripts import dokploy_redeploy as mod
+
+    monkeypatch.setenv("DARKFAC_STATE_ROOT", str(tmp_path / "state"))
+    monkeypatch.setattr(mod, "main", lambda: 0)
+    assert mod.main_serialized() == 0
+    with _PathMutex(tmp_path / "state" / "runs" / "deploy", timeout=0.1):
+        assert mod.main_serialized() == mod.EXIT_DEPLOY_BUSY
+
+
 class _HangingProc:
     """Stands in for a `dokploy_redeploy.py` subprocess whose wait never returns on its
     own -- the scenario that previously blocked the dispatcher's deploy slot forever."""
