@@ -980,6 +980,34 @@
       "resolved_at": "2026-12-07T12:43:16Z"
     },
     {
+      "id": "OA-106",
+      "kind": "action",
+      "title": "Ligar 'Allow auto-merge' no repositorio DarkFactory (snapshot diario da fila)",
+      "priority": "high",
+      "status": "open",
+      "why": "A GitHub App nao e bypass do ruleset do main, entao o snapshot diario da fila publica por PR com auto-merge. Com a opcao desligada o PR fica aberto, o snapshot falha e alerta.",
+      "blocks": [
+        "USR-591"
+      ],
+      "depends_on": [],
+      "steps": [
+        {
+          "text": "Abra https://github.com/GCamposGit/DarkFactory/settings (aba General)."
+        },
+        {
+          "text": "Role ate a secao Pull Requests, marque 'Allow auto-merge' e deixe 'Allow squash merging' marcado. A caixa salva sozinha."
+        },
+        {
+          "text": "Alternativa por terminal (PowerShell):",
+          "command": "gh api -X PATCH repos/GCamposGit/DarkFactory -F allow_auto_merge=true"
+        }
+      ],
+      "verify": "gh api repos/GCamposGit/DarkFactory --jq .allow_auto_merge retorna true",
+      "created_at": "2026-12-08T14:23:02Z",
+      "created_by": "claude-code",
+      "resolved_at": null
+    },
+    {
       "id": "OA-HR-run-0dd0dd68143a-independent_review",
       "kind": "action",
       "title": "Linha parada (infra): run run-0dd0dd68143a aguarda voce no estagio 'independent_review'",
