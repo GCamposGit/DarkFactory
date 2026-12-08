@@ -843,6 +843,8 @@ pelo PR, pelo merge e pelo smoke como qualquer demanda.
 - Estado em `DARKFAC_STATE_ROOT/runs/fleet_canary_state.json`. Para consultar a sequencia verde:
   `python -m core.line.fleet_canary`.
 - Uma falha do canario so vai para o log; nunca derruba o ciclo da frota.
+- O mesmo gancho (`daily_hooks`) roda o resumo ao owner, o canario e o snapshot diario da fila
+  (`core/demands/snapshot_task.py`, ver `fila.md`), cada um isolado: a falha de um nao impede os outros.
 
 ## Gancho do sentinela da linha (USR-439)
 

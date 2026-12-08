@@ -2,8 +2,10 @@
 
 The control store is the source of truth for tickets and owner actions. Once a day this script
 writes ``.factory/demands/demands.json`` and ``.factory/owner_actions/owner_actions.json`` from it in
-ONE commit pushed straight to ``main`` with the GitHub App token (``core.git.app_token``). It works in a
-throwaway detached worktree of ``origin/main`` so the caller's checkout is never touched.
+ONE commit pushed to ``main`` with the GitHub App token (``core.git.app_token``). When the ``main``
+ruleset rejects the push, the commit goes to ``chore/queue-snapshot-<date>`` with a squash auto-merge PR
+(REST/GraphQL API, no ``gh`` needed). It works in a throwaway detached worktree of ``origin/main`` so
+the caller's checkout is never touched. Long-lived hosts call ``core.demands.snapshot_task.tick``.
 
 Idempotent: a marker in the state root skips the rest of the day; an unchanged ledger creates no commit.
 
@@ -16,6 +18,7 @@ import argparse
 import base64
 import json
 import logging
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +27,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Optional
+
+import httpx
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -35,14 +40,24 @@ DEMANDS_RELATIVE = ".factory/demands/demands.json"
 OWNER_ACTIONS_RELATIVE = ".factory/owner_actions/owner_actions.json"
 COMMIT_TITLE = "chore(ledger): snapshot diario da fila do control store [USR-343]"
 MARKER_NAME = "queue_snapshot.json"
+PR_BRANCH_PREFIX = "chore/queue-snapshot-"
+API_ROOT = "https://api.github.com"
+# Push stderr of a branch rule rejection (a non-fast-forward is NOT one and stays an error).
+_PROTECTION_MARKERS = ("gh013", "protected branch", "required status check")
+_AUTO_MERGE_MUTATION = (
+    "mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) "
+    "{ clientMutationId } }"
+)
 
 
 @dataclass
 class SnapshotResult:
     ok: bool
-    action: str  # skipped | no_changes | pushed | error
+    action: str  # skipped | no_changes | pushed | pr_opened | error
     message: str = ""
     commit: Optional[str] = None
+    pr_url: Optional[str] = None
+    stale_since: Optional[str] = None  # date of an earlier snapshot PR that never merged
 
 
 def _git(args: list[str], cwd: Path, *, token: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -53,6 +68,7 @@ def _git(args: list[str], cwd: Path, *, token: str | None = None) -> subprocess.
     return subprocess.run(
         ["git", *prefix, *args], cwd=str(cwd), capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=120, check=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # host roda sem console
     )
 
 
@@ -138,6 +154,56 @@ def already_done_today(today: str) -> bool:
         return False
 
 
+def _repo_slug(wt: Path) -> str:
+    url = _git(["remote", "get-url", "origin"], wt).stdout.strip()
+    match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    if not match:
+        raise RuntimeError("origin nao e um repositorio do GitHub")
+    return match.group(1)
+
+
+def _api(http: httpx.Client, token: str, method: str, path: str, **kwargs: Any) -> Any:
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "darkfac-factory",
+    }
+    response = http.request(method, f"{API_ROOT}{path}", headers=headers, **kwargs)
+    if response.status_code >= 400:
+        raise RuntimeError(f"GitHub {method} {path} -> {response.status_code}: {response.text[:300]}")
+    return response.json()
+
+
+def _publish_pr(wt: Path, token: str, day: str, sha: str, http: httpx.Client) -> SnapshotResult:
+    """Publish the snapshot commit as the single open snapshot PR, with squash auto-merge."""
+    slug = _repo_slug(wt)
+    open_prs = _api(http, token, "GET", f"/repos/{slug}/pulls", params={"state": "open", "base": "main", "per_page": 100})
+    pr = next((p for p in open_prs if str(p["head"]["ref"]).startswith(PR_BRANCH_PREFIX)), None)
+    branch = str(pr["head"]["ref"]) if pr else f"{PR_BRANCH_PREFIX}{day}"
+    # The commit sits on today's origin/main, so forcing the bot-owned branch also refreshes a stale PR.
+    push = _git(["push", "--force", "origin", f"HEAD:refs/heads/{branch}"], wt, token=token)
+    if push.returncode != 0:
+        return SnapshotResult(False, "error", _redact(f"push da branch {branch} falhou: {push.stderr.strip()}", token))
+    if pr is None:
+        pr = _api(http, token, "POST", f"/repos/{slug}/pulls", json={
+            "title": COMMIT_TITLE, "head": branch, "base": "main",
+            "body": "Export diario do control store.\n\nDarkFac-Autonomy: zero-human-touch",
+        })
+    url = str(pr["html_url"])
+    reply = _api(http, token, "POST", "/graphql", json={"query": _AUTO_MERGE_MUTATION, "variables": {"id": pr["node_id"]}})
+    errors = "; ".join(str(e.get("message")) for e in reply.get("errors") or [])
+    if "clean status" in errors.lower():  # nothing left to wait for: GitHub refuses auto-merge, so merge now
+        _api(http, token, "PUT", f"/repos/{slug}/pulls/{pr['number']}/merge", json={"merge_method": "squash"})
+    elif errors:
+        message = f"PR aberto sem auto-merge ({errors}). Confira 'Allow auto-merge' nas configuracoes do repositorio."
+        return SnapshotResult(False, "error", _redact(message, token), commit=sha, pr_url=url)
+    since = branch.removeprefix(PR_BRANCH_PREFIX)
+    return SnapshotResult(
+        True, "pr_opened", f"main protegido; PR com auto-merge: {url}", commit=sha, pr_url=url,
+        stale_since=since if since < day else None,
+    )
+
+
 def run_snapshot(
     repo_root: Path = REPO_ROOT,
     *,
@@ -146,6 +212,7 @@ def run_snapshot(
     force: bool = False,
     today: str | None = None,
     use_marker: bool = True,
+    http: httpx.Client | None = None,
 ) -> SnapshotResult:
     """Write ``files`` (default: rendered from the store) as ONE commit on ``origin/main``. Never raises."""
     day = today or datetime.now(UTC).strftime("%Y-%m-%d")
@@ -187,10 +254,20 @@ def run_snapshot(
             return SnapshotResult(False, "error", f"commit falhou: {commit.stderr.strip()}")
         sha = _git(["rev-parse", "HEAD"], wt).stdout.strip()
         push = _git(["push", "origin", "HEAD:main"], wt, token=token)
-        if push.returncode != 0:
+        if push.returncode == 0:
+            result = SnapshotResult(True, "pushed", "snapshot publicado em main", commit=sha)
+        elif token and any(marker in push.stderr.lower() for marker in _PROTECTION_MARKERS):
+            client = http or httpx.Client(timeout=30.0)
+            try:
+                result = _publish_pr(wt, token, day, sha, client)
+            finally:
+                if http is None:
+                    client.close()
+        else:
             return SnapshotResult(False, "error", _redact(f"push falhou: {push.stderr.strip()}", token))
-        _write_marker(day)
-        return SnapshotResult(True, "pushed", "snapshot publicado em main", commit=sha)
+        if result.ok:
+            _write_marker(day)
+        return result
     except Exception as exc:  # noqa: BLE001 - runs inside a long-lived loop
         return SnapshotResult(False, "error", _redact(f"{exc.__class__.__name__}: {exc}", token))
     finally:
