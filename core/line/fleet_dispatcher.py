@@ -2870,17 +2870,19 @@ def main(argv: Optional[list[str]] = None) -> int:
 
 
 def _run_dispatcher(args: argparse.Namespace, argv: Optional[list[str]], log_dir: Path) -> int:
+    from core.demands import snapshot_task
     from core.line.sentinel import maybe_run_sentinel
     from core.line.fleet_canary import tick as fleet_canary_tick
     from core.notifications.daily_digest import maybe_send_due
     from core.usage.sync_task import publish_once
 
     def daily_hooks() -> None:
-        """Resumo diario ao owner e canario diario da frota (cada um idempotente por dia)."""
-        try:
-            maybe_send_due()
-        finally:
-            fleet_canary_tick()
+        """Resumo ao owner, canario da frota e snapshot da fila (cada um idempotente por dia)."""
+        for hook in (maybe_send_due, fleet_canary_tick, snapshot_task.tick):
+            try:
+                hook()
+            except Exception:  # noqa: BLE001 - um gancho diario nunca impede os demais
+                logger.exception("gancho diario %s falhou", getattr(hook, "__qualname__", hook))
 
     recovery_value = args.recovery_tickets[0] if args.recovery_tickets else ""
     recovery = tuple(t.strip() for t in recovery_value.split(",") if t.strip())

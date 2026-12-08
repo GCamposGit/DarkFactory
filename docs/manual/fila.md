@@ -1,4 +1,4 @@
-<!-- covers: core/git/app_token.py, core/infra/node_sync.py, scripts/sync_usage_to_cloud.py, scripts/snapshot_queue.py, core/owner_actions/*.py, hub/backend/service*.py, hub/backend/api.py, hub/backend/main.py, hub/backend/models.py, hub/frontend/interventions.js, core/orchestrator/adapters/control_postgres.py, core/ops/briefing.py, deploy/dokploy/docker-compose.hub.yml, .env.example, core/demands/queue_store.py, core/demands/store.py, core/projects/registry.py -->
+<!-- covers: core/git/app_token.py, core/infra/node_sync.py, scripts/sync_usage_to_cloud.py, scripts/snapshot_queue.py, core/demands/snapshot_task.py, core/owner_actions/*.py, hub/backend/service*.py, hub/backend/api.py, hub/backend/main.py, hub/backend/models.py, hub/frontend/interventions.js, core/orchestrator/adapters/control_postgres.py, core/ops/briefing.py, deploy/dokploy/docker-compose.hub.yml, .env.example, core/demands/queue_store.py, core/demands/store.py, core/projects/registry.py -->
 # Fila de tickets (USR-343)
 
 Na fila de etapas, `not_before` define quando uma nova tentativa volta a disputar a capacidade da
@@ -148,8 +148,18 @@ python -m core.line.stale_active --dry-run
 - `DemandsStore.save_ticket` e `update_status` gravam a linha em `tickets` do control store no ledger do checkout compartilhado. No ledger da worktree a mesma chamada só atualiza a linha `(project_id, ticket_id)` já presente na fila. `DARKFAC_DEMANDS_PATH` deixa a gravação só no arquivo.
 - Snapshot diario: `python C:\dev\DarkFac\scripts\snapshot_queue.py` (a flag `--force` ignora o
   marcador do dia) escreve `demands.json` e `owner_actions.json` a partir do control store em UM
-  commit, publicado em `main` com o token do GitHub App (`core/git/app_token.py`). E idempotente
-  (marcador no diretorio de estado; ledger igual nao gera commit) e deve ser agendado separadamente, fora da publicacao de cotas. Le e escreve so numa worktree
+  commit, publicado em `main` com o token do GitHub App (`core/git/app_token.py`). A App nao e bypass actor do
+  ruleset do `main`: quando o push e recusado por regra (`GH013`, `protected branch`, `required status check`),
+  o commit vai para `chore/queue-snapshot-<data>` e um PR com auto-merge squash e aberto (ou o PR de snapshot
+  ja aberto e atualizado), o que exige `Allow auto-merge` ligado no repositorio. `core/demands/snapshot_task.py`
+  (`tick()`) e a entrada para processos de longa duracao: nunca levanta excecao, registra log JSON no logger
+  `darkfac.snapshot_queue`, alerta no maximo uma vez por dia (erro ou PR de dia anterior ainda aberto) e espera
+  1 h depois de um erro. E idempotente
+  (marcador `queue_snapshot.json` no diretorio de estado; ledger igual nao gera commit). O agendamento vive no
+  `daily_hooks` do despachante da frota (`core/line/fleet_dispatcher.py`): cada ciclo chama
+  `snapshot_task.tick()`, que publica uma vez por dia (fallback por PR com auto-merge quando o ruleset rejeita
+  o push, alerta em falha), sem tarefa agendada propria; com `--resume-only` ou `--dry-run` nao roda. O
+  `--force` do script serve para repetir a mao. Le e escreve so numa worktree
   descartavel de `origin/main`: o checkout de quem chama nunca fica sujo (USR-414). O export de OAs reflete somente o control store e nunca importa linhas do Git. A protecao contra perda de ids continua valendo para demandas. O fetch sincroniza a ref `origin/main` antes do checkout da worktree e `next-id` respeita os ids gravados em todo o historico git para evitar reutilizacao de ids.
 - `core/infra/node_sync.py` adia o fast-forward do checkout do Notebook enquanto houver `run_ticket.py` da frota em voo (EC-02), para o filho não misturar módulos de dois commits; o próximo ciclo repete.
 - `core/infra/node_sync.py` trata os dois ledgers como arquivos gerados: antes do pull do Desktop

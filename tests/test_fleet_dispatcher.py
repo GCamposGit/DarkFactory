@@ -3836,6 +3836,49 @@ def test_main_forwards_original_argv_and_once_skips_the_loop(monkeypatch) -> Non
     assert "forever" not in captured
 
 
+def test_daily_hooks_are_isolated_and_off_with_resume_only(tmp_path: Path, monkeypatch) -> None:
+    from core.demands import snapshot_task
+    from core.line import fleet_canary
+    from core.notifications import daily_digest
+
+    calls: list[str] = []
+
+    def hook(name: str):
+        def run() -> None:
+            calls.append(name)
+            raise RuntimeError(name)
+
+        return run
+
+    monkeypatch.setattr(daily_digest, "maybe_send_due", hook("digest"))
+    monkeypatch.setattr(fleet_canary, "tick", hook("canary"))
+    monkeypatch.setattr(snapshot_task, "tick", hook("snapshot"))
+    captured: dict[str, object] = {}
+
+    class Dispatcher:
+        def __init__(self, _config: object, **kwargs: object) -> None:
+            captured.update(kwargs)
+
+        def run_forever(self) -> None:
+            pass
+
+    with monkeypatch.context() as patched:
+        patched.setattr(fd, "FleetDispatcher", Dispatcher)
+        patched.setattr(fd, "configure_logging", lambda *_a, **_k: None)
+        patched.delenv("DARKFAC_FLEET_RESUME_ONLY", raising=False)
+        fd.main(["--loop", "--resume-only"])
+        assert captured["digest_hook"] is None
+        fd.main(["--loop", "--dry-run"])  # dry-run: sem trava de instancia
+        daily_hooks = captured["digest_hook"]
+
+    dry, _ = _sha_dispatcher(tmp_path / "dry", lambda: "", dry_run=True, digest_hook=daily_hooks)
+    dry.run_digest_hook()
+    assert calls == []
+    live, _ = _sha_dispatcher(tmp_path / "live", lambda: "", digest_hook=daily_hooks)
+    live.run_forever(stop=_stop_after(2))
+    assert calls == ["digest", "canary", "snapshot"] * 2
+
+
 @pytest.fixture(autouse=True)
 def _isolate_budget_notifications(monkeypatch):
     monkeypatch.setattr("core.line.failure_alerts.notify_ticket_hold", lambda *args: None)
