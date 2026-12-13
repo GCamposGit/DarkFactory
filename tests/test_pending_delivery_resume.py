@@ -11,6 +11,32 @@ from core.git import ticket_workspace
 from core.line import line_lock, pending_delivery, run_outcome, ticket_engine
 
 
+def test_restart_restores_checkpoint_and_prevents_duplicate_build(tmp_path, monkeypatch):
+    from core.line.admission_store import AdmissionStore
+    from core.line.fleet_dispatcher import select_tickets
+
+    monkeypatch.setenv("DARKFAC_STATE_ROOT", str(tmp_path))
+    folder = pending_delivery.queue_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "T1.json"
+    row = pending_delivery.PendingDelivery(ticket_id="T1", stage="review", worktree=str(tmp_path),
+                                           candidate_digest="abc", next_check=2000)
+    path.write_text(row.model_dump_json(), encoding="utf-8")
+    pending_delivery._restore_continuations(folder)
+    path.unlink()
+    store = AdmissionStore(tmp_path / "admission.sqlite3")
+    waiting = store.operation("darkfac", "T1")
+    assert (waiting["stage"], waiting["candidate_digest"], waiting["next_check"]) == ("review", "abc", 2000)
+    queue, skipped = select_tickets([{"id": t, "status": "planned"} for t in ("T1", "T2")],
+                                    busy_ids=set(), admission_store=store)
+    assert queue == ["T2"] and skipped == {"T1": "pending_delivery:review"}
+    pending_delivery._restore_continuations(folder)
+    assert pending_delivery.PendingDelivery.model_validate_json(path.read_bytes()) == row
+    pending_delivery._finish(path)
+    pending_delivery._restore_continuations(folder)
+    assert not path.exists() and not store.continuations()
+
+
 def test_failed_delivery_child_restarts_from_persisted_delivery_checkpoint(
     tmp_path: Path, monkeypatch,
 ) -> None:
@@ -58,8 +84,8 @@ def test_failed_delivery_child_restarts_from_persisted_delivery_checkpoint(
         def budget(self, *_args, **_kwargs) -> dict[str, Any]:
             return {"next_attempt_at": 0, "main_sha": "a" * 40, "infra_streak": 0}
 
-        def retry_reason(self, *_args, **_kwargs) -> None:
-            return None
+        def operation(self, *_args, **_kwargs) -> dict:
+            return {"reason": "", "base_changed": False}
 
     admission = Admission()
     monkeypatch.setattr(pending_delivery, "_budget_store", lambda *_a, **_k: admission)

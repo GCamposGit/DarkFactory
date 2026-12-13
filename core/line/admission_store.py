@@ -21,6 +21,18 @@ from typing import Any, Iterable, Optional
 from core.line.failure_taxonomy import canonical_cause, classify
 
 
+def repair_due_at(hold: dict[str, Any]) -> float | None:
+    """Schedule one more guarded attempt. Unknown and owner decisions never expire."""
+    if classify(hold["cause"]) != "candidate":
+        return None
+    held = datetime.fromisoformat(hold["held_at"])
+    if held.tzinfo is None:
+        return None
+    # Retain the debt across restarts and SHA changes. Slow repeated failures to daily.
+    hours = min(24, 2 ** min(5, max(0, int(hold["occurrences"]) - 3)))
+    return (held + timedelta(hours=hours)).timestamp()
+
+
 def _canonical_hash(value: Any) -> str:
     payload = json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -163,6 +175,26 @@ class AdmissionStore:
                         project TEXT NOT NULL, ticket TEXT NOT NULL, run_id TEXT NOT NULL,
                         PRIMARY KEY(project, ticket, run_id)
                     )""")
+                    db.execute("""CREATE TABLE IF NOT EXISTS continuations (
+                        ticket TEXT PRIMARY KEY, project TEXT NOT NULL, payload TEXT NOT NULL,
+                        CHECK(json_valid(payload) AND json_extract(payload,'$.ticket_id')=ticket)
+                    )""")
+                    # One operational read model, without replicating counters or timers.
+                    db.execute("""CREATE VIEW IF NOT EXISTS ticket_operation AS
+                        WITH ids(project,ticket) AS (
+                            SELECT project,ticket FROM ticket_budget
+                            UNION SELECT project_id,ticket_id FROM ticket_holds
+                            UNION SELECT project,ticket FROM continuations
+                        )
+                        SELECT ids.*, b.last_cause, b.next_attempt_at, b.infra_streak, b.main_sha,
+                               h.cause, h.held_at, h.occurrences, c.payload,
+                               json_extract(c.payload,'$.stage') AS stage,
+                               json_extract(c.payload,'$.worktree') AS worktree,
+                               json_extract(c.payload,'$.candidate_digest') AS candidate_digest,
+                               json_extract(c.payload,'$.next_check') AS next_check
+                        FROM ids LEFT JOIN ticket_budget b USING(project,ticket)
+                        LEFT JOIN ticket_holds h ON h.project_id=ids.project AND h.ticket_id=ids.ticket
+                        LEFT JOIN continuations c ON c.project=ids.project AND c.ticket=ids.ticket""")
                     reservation_columns = {row[1] for row in db.execute("PRAGMA table_info(reservations)")}
                     if "host_id" not in reservation_columns:
                         db.execute("ALTER TABLE reservations ADD COLUMN host_id TEXT NOT NULL DEFAULT ''")
@@ -232,7 +264,7 @@ class AdmissionStore:
 
     def set_ticket_hold(self, fingerprint: AdmissionFingerprint, occurrences: int, *,
                         connection: sqlite3.Connection | None = None) -> bool:
-        """Create a terminal hold once. Only an explicit reset or merge releases it."""
+        """Create a hold once. Duplicate reports cannot postpone recovery."""
         now = self.clock().astimezone(timezone.utc).isoformat()
         try:
             with nullcontext(connection) if connection is not None else self._connection() as db:
@@ -249,7 +281,7 @@ class AdmissionStore:
 
     def ticket_hold(self, *, project_id: str, ticket_id: str, candidate_digest: str = "",
                     context_digest: str = "", main_sha: Optional[str] = None) -> Optional[dict[str, Any]]:
-        """Return the terminal hold, independent of candidate, host and main SHA."""
+        """Read the persisted hold without consuming a retry."""
         try:
             with self._connection() as db:
                 row = db.execute("SELECT * FROM ticket_holds WHERE project_id=? AND ticket_id=?",
@@ -266,7 +298,13 @@ class AdmissionStore:
             with self._connection() as db:
                 rows = db.execute("""SELECT project_id, ticket_id, cause, occurrences, held_at, main_sha
                     FROM ticket_holds ORDER BY ticket_id""").fetchall()
-                return [dict(row) for row in rows]
+                now = self.clock().timestamp()
+                holds = []
+                for row in rows:
+                    due = repair_due_at(dict(row))
+                    if due is None or due > now:
+                        holds.append(dict(row, repair_due_at=due))
+                return holds
         except sqlite3.Error as exc:
             raise AdmissionStoreError("admission_store_unavailable") from exc
 
@@ -295,14 +333,50 @@ class AdmissionStore:
         except sqlite3.Error as exc:
             raise AdmissionStoreError("admission_store_unavailable") from exc
 
-    def retry_reason(self, project: str, ticket: str, *, main_sha: str = "", now: float | None = None) -> str:
-        """Admission based on ticket counters, never on an unstable fingerprint."""
-        budget = self.budget(project, ticket, main_sha=main_sha)
-        hold = self.ticket_hold(project_id=project, ticket_id=ticket)
-        if hold:
-            return f"ticket_hold:{hold['cause']}"
+    def save_continuation(self, project: str, ticket: str, payload: str) -> None:
+        with self._connection() as db:
+            changed = db.execute("""INSERT INTO continuations VALUES (?,?,?)
+                ON CONFLICT(ticket) DO UPDATE SET payload=excluded.payload
+                WHERE continuations.project=excluded.project""", (ticket, project, payload))
+            if not changed.rowcount:
+                raise AdmissionStoreError("conflicting_project_for_ticket")
+
+    def continuations(self) -> dict[str, str]:
+        with self._connection() as db:
+            return dict(db.execute("SELECT ticket,payload FROM continuations").fetchall())
+
+    def finish_continuation(self, ticket: str, payload: str) -> None:
+        with self._connection() as db:
+            db.execute("DELETE FROM continuations WHERE ticket=? AND payload=?", (ticket, payload))
+
+    def operation(self, project: str, ticket: str, *, main_sha: str = "", now: float | None = None) -> dict[str, Any]:
+        """Resolve admission and continuation from a single SQLite snapshot."""
+        try:
+            with self._connection() as db:
+                row = db.execute("SELECT * FROM ticket_operation WHERE project=? AND ticket=?",
+                                 (project, ticket)).fetchone()
+        except sqlite3.Error as exc:
+            raise AdmissionStoreError("admission_store_unavailable") from exc
+        state = dict(row) if row else {}
         epoch = self.clock().timestamp() if now is None else now
-        return "backoff_infra" if float(budget["next_attempt_at"]) > epoch else ""
+        changed = bool(main_sha and state.get("main_sha") != normalize_main_sha(main_sha)
+                       and state.get("infra_streak"))
+        if changed:
+            self.budget(project, ticket, main_sha=main_sha)
+        deadline = 0 if changed else float(state.get("next_attempt_at") or 0)
+        reason = "backoff_infra" if deadline > epoch else ""
+        if state.get("cause"):
+            due = repair_due_at(state)
+            if due is None or epoch < due:
+                reason = f"ticket_hold:{state['cause']}"
+                deadline = max(deadline, due or 0)
+        return dict(state, reason=reason, retry_at=deadline, base_changed=changed)
+
+    def retry_reason(self, project: str, ticket: str, *, main_sha: str = "", now: float | None = None) -> str:
+        state = self.operation(project, ticket, main_sha=main_sha, now=now)
+        # A continuation owns this ticket even when tick stopped after launching
+        # an earlier child. Only the resume path may advance its checkpoint.
+        return state["reason"] or (f"pending_delivery:{state['stage']}" if state.get("payload") else "")
 
     def record_attempt(self, project: str, ticket: str, cause: str, *, run_id: str,
                        main_sha: str = "", detail: str = "", log_path: str = "",
@@ -328,6 +402,13 @@ class AdmissionStore:
                 repeated = bool(fresh and cause == "gate_timeout" and row and row["last_cause"] == "gate_timeout"
                                 and streak >= 1)
                 if fresh:
+                    # Selection (including dry-run) never clears evidence. Retire an expired
+                    # episode only inside the transaction charging the next actual failure.
+                    previous = db.execute("SELECT * FROM ticket_holds WHERE project_id=? AND ticket_id=?",
+                                          (project, ticket)).fetchone()
+                    due = repair_due_at(dict(previous)) if previous else None
+                    if due is not None and now.timestamp() >= due:
+                        db.execute("DELETE FROM ticket_holds WHERE project_id=? AND ticket_id=?", (project, ticket))
                     candidate += int(category in {"candidate", "unknown"})
                     streak = streak + 1 if category == "infra" else 0
                     delay = min(600 * 2 ** min(max(streak - 1, 0), 4), 7200) if streak else 0
@@ -355,7 +436,9 @@ class AdmissionStore:
             hold = self.ticket_hold(project_id=project, ticket_id=ticket)
             transition = "blocked" if hold else "retrying"
             if not next_step:
-                if hold:
+                if hold and repair_due_at(hold) is not None:
+                    next_step = "The dispatcher will retry automatically after the repair cooldown."
+                elif hold:
                     next_step = "Review the latest evidence, correct the cause, then release the ticket hold."
                 elif category == "infra":
                     next_step = "The dispatcher will retry after its persisted backoff; inspect host and network evidence if it repeats."

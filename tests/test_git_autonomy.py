@@ -81,6 +81,12 @@ def test_git_autonomy_commit_ticket_creates_atomic_commit(test_git_repo: Path):
     (test_git_repo / "feature.py").write_text("def test(): pass\n", encoding="utf-8")
 
     initial_sha = mgr.get_current_sha()
+    missing_checkout = test_git_repo / "uninitialized"
+    missing_checkout.mkdir()
+    with pytest.raises(RuntimeError, match="worktree root"):
+        mgr.commit_ticket("USR-57", "Wrong workspace", cwd=missing_checkout)
+    assert mgr.get_current_sha() == initial_sha
+    assert not _git(test_git_repo, "diff", "--cached", "--name-only").stdout
     new_sha = mgr.commit_ticket(
         ticket_id="USR-57",
         title="Aumentar autonomia Git",

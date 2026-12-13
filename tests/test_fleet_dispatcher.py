@@ -934,7 +934,16 @@ def test_three_tickets_three_hosts_in_parallel(tmp_path: Path):
 
 def test_host_order_skips_unavailable_and_reports_idle(tmp_path: Path):
     e = Env(tmp_path, [_d("USR-01"), _d("USR-02")], free=("desktop",))
+    probe = e.d.probe
+
+    def flaky(host):
+        if host.id == "notebook":
+            raise TimeoutError()
+        return probe(host)
+
+    e.d.probe = flaky
     cyc = e.d.run_cycle()
+    assert cyc["idle_reasons"]["notebook"] == "host_indisponivel:probe_failed"
     assert e.launched == [("USR-01", "desktop")]
     assert cyc["idle_reasons"]["grokbox"].startswith("host_indisponivel")
 
@@ -3247,8 +3256,8 @@ def test_failed_delivery_child_is_saved_before_retry_and_retry_keeps_delivery_mo
         def budget(self, *_args, **_kwargs):
             return {"main_sha": "", "infra_streak": 0}
 
-        def retry_reason(self, *_args, **_kwargs):
-            return None
+        def operation(self, *_args, **_kwargs):
+            return {"reason": "", "base_changed": False}
 
     monkeypatch.setattr(pending, "_budget_store", lambda _now: _Budget())
     routed: list[tuple[str, bool]] = []
@@ -3375,8 +3384,8 @@ def test_pending_delivery_blocks_a_registered_worktree_from_another_ticket(
         def budget(self, *_args, **_kwargs):
             return {"main_sha": "", "infra_streak": 0}
 
-        def retry_reason(self, *_args, **_kwargs):
-            return None
+        def operation(self, *_args, **_kwargs):
+            return {"reason": "", "base_changed": False}
 
     class _ControlStore:
         mock_mode = False

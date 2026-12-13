@@ -1568,7 +1568,7 @@ def _mark_blocked_queue(report: SentinelReport, previous: Optional[SentinelRepor
             service = service_factory() if service_factory else NotificationService()
             sent = service.notify(category=AlertCategory.SYSTEM_HEALTH, severity=AlertSeverity.CRITICAL,
                                   title="Linha da Fabrica Parada: Fila Bloqueada", message=reason,
-                                  channel=NotificationChannel.ALL, details={"causes": causes}) is not None
+                                  channel=NotificationChannel.DARKHUB, details={"causes": causes}) is not None
             episode["alerted"] = sent
         except Exception:
             logger.exception("Falha ao notificar fila bloqueada")

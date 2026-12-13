@@ -92,6 +92,7 @@ def test_all_pending_held_or_backed_off_stalls_after_two_cycles_once_per_episode
                              notify=lambda *args: None)
     store.record_attempt("darkfac", "USR-102", "gate_timeout", run_id="infra", main_sha="a" * 40)
     demands = [{"id": "USR-101", "status": "planned"}, {"id": "USR-102", "status": "planned"}]
+    demands.append({"id": "USR-103", "status": "planned", "dependencies": ["USR-101"]})
     dispatcher = fd.FleetDispatcher(fd.DispatcherConfig(hosts=[fd.HostSpec("notebook", 1)],
                                                        state_path=tmp_path / "fleet.json"),
                                     demands_loader=lambda: demands, probe=lambda _host: fd.HostProbe(True),
@@ -102,7 +103,7 @@ def test_all_pending_held_or_backed_off_stalls_after_two_cycles_once_per_episode
     dispatcher.run_cycle()
     cycle = dispatcher.run_cycle()
     assert cycle["blocked_cycles"] == 3
-    assert cycle["blocked_causes"] == {"hold": 1, "backoff_infra": 1}
+    assert cycle["blocked_causes"] == {"hold": 1, "backoff_infra": 1, "dependency": 1}
     monkeypatch.setattr(fd, "running_fleet_runs", lambda: {})
     monkeypatch.setattr(sentinel_mod, "read_quotas", lambda: {"codex": 80})
     monkeypatch.setattr(sentinel_mod, "_probe_sentinel_routes", lambda: ("codex", "codex", "claude"))
@@ -116,6 +117,7 @@ def test_all_pending_held_or_backed_off_stalls_after_two_cycles_once_per_episode
         assert report.status == SentinelStatus.STALLED_BLOCKED and report.is_stalled
         assert "hold=1" in report.reason and "backoff_infra=1" in report.reason
     assert len(alerts) == 1
+    assert alerts[0]["channel"].value == "darkhub"
     monkeypatch.setattr(sentinel_mod, "read_quotas", lambda: pytest.fail("light sample probed quotas"))
     maybe_run_sentinel(path=path, clock=lambda: 10001, fleet_state_loader=lambda: cycle,
                        notification_service_factory=service)

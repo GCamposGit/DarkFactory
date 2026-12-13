@@ -13,6 +13,7 @@ import logging
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from core.demands.models import UserTicket
 
@@ -109,12 +110,22 @@ def is_default_ledger(path: Path) -> bool:
         return False
 
 
+def resolve_queue[T: (UserTicket, dict[str, Any])](history: list[T], active: list[T]) -> list[T]:
+    """One precedence rule for the launcher, API and fleet, including legacy rows."""
+    def key(item: T) -> str:
+        return item.id if isinstance(item, UserTicket) else str(item.get("id"))
+
+    merged = {key(item): item for item in history}
+    for item in active:
+        current = merged.get(key(item))
+        if current is not None:
+            terminal = (is_terminal_ticket(current) if isinstance(current, UserTicket)
+                        else current.get("status") in _TERMINAL)
+            if terminal:
+                continue
+        merged[key(item)] = item
+    return list(merged.values())
+
+
 def merge_tickets(file_rows: list[UserTicket], control_rows: list[UserTicket]) -> list[UserTicket]:
-    """Control store first; a terminal status in the ledger wins (delivery closed it there)."""
-    merged = {t.id: t for t in file_rows}
-    for ticket in control_rows:
-        current = merged.get(ticket.id)
-        if current is not None and is_terminal_ticket(current):
-            continue
-        merged[ticket.id] = ticket
-    return sorted(merged.values(), key=lambda t: t.id)
+    return sorted(resolve_queue(file_rows, control_rows), key=lambda t: t.id)

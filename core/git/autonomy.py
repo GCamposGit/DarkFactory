@@ -575,6 +575,11 @@ class GitAutonomyManager:
         Returns the new commit SHA, or the current HEAD if working tree is clean.
         """
         target_dir = cwd or self.root
+        # Git walks up from a missing checkout into its parent repository.
+        # Never stage the parent's files on behalf of a ticket.
+        top = self._git_out(["rev-parse", "--show-toplevel"], target_dir)
+        if not top or Path(top).resolve() != target_dir.resolve():
+            raise RuntimeError(f"Ticket {ticket_id}: expected a Git worktree root at {target_dir}")
         exclude_ledger = exclude_ledger and self._ledger_versioned(target_dir)
 
         # 1. Stage product changes. Drop harness scratch before the ignore check so a

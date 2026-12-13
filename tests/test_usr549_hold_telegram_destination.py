@@ -194,6 +194,10 @@ def test_ticket_hold_sends_to_dedicated_owner_chat_through_notification_service(
     assert chat_id not in events[0].model_dump_json()
     assert chat_id not in caplog.text
 
+    notify_ticket_hold("USR-549-repair", "review_changes_required", "repair pending", "hold.log")
+    assert len(calls) == 1
+    assert any(event.delivered_channels == ["darkhub"] for event in NotificationStore().list_notifications())
+
 
 def test_ticket_hold_without_owner_destination_persists_visible_remediation_without_send(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture

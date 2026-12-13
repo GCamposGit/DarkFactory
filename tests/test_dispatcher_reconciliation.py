@@ -94,8 +94,8 @@ def test_git_conflict_survives_restarts_while_independent_ticket_completes(
         def budget(self, *_args: object, **_kwargs: object) -> dict[str, object]:
             return {"next_attempt_at": 0, "main_sha": "a" * 40, "infra_streak": 0}
 
-        def retry_reason(self, *_args: object, **_kwargs: object) -> None:
-            return None
+        def operation(self, *_args: object, **_kwargs: object) -> dict:
+            return {"reason": "", "base_changed": False}
 
     monkeypatch.setattr(pending, "_budget_store", lambda *_args, **_kwargs: PendingBudget())
 

@@ -164,6 +164,8 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     # repository, so the launcher's workspace seam hands out a plain directory instead.
     workspace_dir = tmp_path / "ticket-workspace"
     workspace_dir.mkdir()
+    # A short Windows temporary directory can be inside the source checkout.
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
     workspace = TicketWorkspace(
         ticket_id=_TICKET.id, path=workspace_dir, branch="ticket/usr-99", main_root=tmp_path,
         base_ref="origin/main", base_sha="0" * 40,
@@ -1107,6 +1109,17 @@ def test_stage_review_does_not_burn_review_rounds_on_route_fallback_retries(
     )
     assert res is None
     assert calls == {"review": 3, "fix": 1, "commit": 1, "gate": 1, "refused": []}
+
+    outcomes = iter([
+        SimpleNamespace(outcome="failed", cause_code="review_exhausted_changes_required:round=3"),
+        SimpleNamespace(outcome="retry", cause_code="retry:development"),
+        SimpleNamespace(outcome="success", cause_code=None),
+    ])
+    assert run_ticket._stage_review(
+        _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True,
+        MagicMock(), lambda: "CANCELLED", SimpleNamespace()
+    ) is None
+    assert calls == {"review": 6, "fix": 3, "commit": 3, "gate": 3, "refused": []}
 
     repeated = {"review": 0}
     monkeypatch.setattr(
