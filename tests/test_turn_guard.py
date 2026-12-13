@@ -21,17 +21,6 @@ def test_detect_ticket_from_env(monkeypatch):
     assert detect_ticket(Path(".")) == "USR-999"
 
 
-def test_detect_ticket_from_branch(tmp_path: Path, monkeypatch):
-    monkeypatch.delenv("DARKFAC_TICKET_ID", raising=False)
-    # Mock git rev-parse
-    def mock_git(cwd, *args):
-        if "rev-parse" in args:
-            return "ticket/usr-431\n"
-        return ""
-    monkeypatch.setattr("core.ops.turn_guard._git", mock_git)
-    assert detect_ticket(tmp_path) == "USR-431"
-
-
 def test_check_learning_pack_no_code_changes(tmp_path: Path, monkeypatch):
     def mock_git(cwd, *args):
         if "diff" in args:

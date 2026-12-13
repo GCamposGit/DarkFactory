@@ -53,13 +53,31 @@ def _git(cwd: Path, *args: str) -> str:
         return ""
 
 
+def _rebase_branch(root: Path) -> Optional[str]:
+    """Branch sendo rebaseada (HEAD destacado), ou None sem rebase em andamento."""
+    for backend in ("rebase-merge", "rebase-apply"):
+        head_name = _git(root, "rev-parse", "--git-path", f"{backend}/head-name").strip()
+        if not head_name:
+            continue
+        try:
+            return (root / head_name).read_text(encoding="utf-8").strip().removeprefix("refs/heads/")
+        except OSError:
+            continue
+    return None
+
+
 def detect_ticket(cwd: Optional[Path] = None) -> Optional[str]:
-    """Ticket id from DARKFAC_TICKET_ID or from branch name/log of ``cwd``."""
+    """Ticket id from DARKFAC_TICKET_ID or from branch name/log of ``cwd``.
+
+    Durante um rebase o ultimo commit e o da base, entao so a branch rebaseada conta.
+    """
     env = os.environ.get("DARKFAC_TICKET_ID", "").strip()
     if env:
         return env.upper()
     root = cwd or detect_repo_root()
-    ctx = _git(root, "rev-parse", "--abbrev-ref", "HEAD") + _git(root, "log", "-1", "--format=%s")
+    ctx = _rebase_branch(root) or (
+        _git(root, "rev-parse", "--abbrev-ref", "HEAD") + _git(root, "log", "-1", "--format=%s")
+    )
     match = TICKET_RE.search(ctx)
     return match.group(0).upper() if match else None
 
@@ -91,6 +109,11 @@ def check_learning_pack(
     pack_base = repo_root / PACK_DIR
     pack_json = pack_base / f"{ticket_upper}.json"
     pack_md = pack_base / f"{ticket_upper}.md"
+    if head == "HEAD":
+        # Em rebase o HEAD esta na base: o diff do pack precisa sair da branch original.
+        branch = _rebase_branch(repo_root)
+        if branch and branch != "detached HEAD":
+            head = branch
     regenerate = (
         f"python -m core.learning_pack.delivery --base {base} --head {head} "
         f"--ticket {ticket_upper} --out {PACK_DIR.as_posix()}"
