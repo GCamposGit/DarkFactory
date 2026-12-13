@@ -28,8 +28,14 @@ Uma pasta temporária dentro do checkout herdou o Git do diretório pai. O geren
 
 Passaram 333 testes focados e mais três de isolamento, commit e entrega bloqueada. No conjunto ampliado de 420 casos, antes do último ajuste, passaram 381. Houve 35 falhas de preparação por clone Git, dois erros de push em repositórios de teste, uma fixture indisponível e uma falha de entrega bloqueada. Esta última foi corrigida e passou no reteste. Não houve uma execução completa verde. O despachante em operação ainda informava o SHA anterior à intervenção.
 
-## Simplificação estrutural ainda necessária
+## Segunda intervenção
 
-O maior risco restante é a concorrência entre os estados do ticket, da admissão, da entrega pendente e da worktree. A próxima simplificação é fazer cada transição persistir a etapa retomável, o candidato, a causa e o próximo horário no registro operacional. O Git pode então servir como histórico de entrega. Antes de retirar as leituras antigas, comparar as decisões dos dois caminhos em paralelo sem lançar dois workers e reconciliar divergências de conclusão.
+O despachante e a leitura de demandas agora usam a mesma regra para resolver divergências entre histórico e fila. O banco de admissão contém as continuações e fornece uma visão operacional com etapa, candidato, worktree, causa e prazos. Arquivos antigos são importados e a projeção pode ser restaurada depois de uma interrupção. Uma continuação impede que a seleção abra outro build, inclusive quando o despachante retomou outro ticket antes de consultar o restante da fila.
+
+O arquivo local de agendamento do snapshot não entra no controle de versão. Antes, ele aparecia como mudança de produto e podia impedir a sincronização do notebook. Os testes de Git e revisão foram exercitados em cópia descartável com origens Git locais. A seleção de fixture e os identificadores usados no teste de privacidade foram estabilizados.
+
+## Limites da mudança
+
+O registro de negócio continua no control store e os artefatos de validação ficam na worktree. Uma leitura da visão operacional não substitui prova de merge, deploy ou integridade do candidato. A compatibilidade com o histórico Git continua necessária para tickets antigos.
 
 O critério operacional é observar um projeto real entrar, sobreviver a uma interrupção, retomar o mesmo candidato e produzir evidência de integração e funcionamento em produção. O ensaio local cobre seleção e recuperação. A operação contínua e a entrega de ponta a ponta permanecem sem comprovação.
