@@ -91,18 +91,19 @@ def test_no_duplicate_demand_titles() -> None:
     assert len(titles) == len(set(titles)), f"Duplicate demand titles found: {set(duplicates)}"
 
 
-def test_snapshot_disambiguates_cancelled_history_without_changing_active_titles() -> None:
-    from scripts.snapshot_queue import distinguish_cancelled
+def test_snapshot_exports_unique_titles_keeping_a_live_ticket_intact() -> None:
+    from scripts.snapshot_queue import distinguish_duplicate_titles
 
     title = "a" * 200
     rows = [{"id": str(i), "title": title, "status": status}
-            for i, status in enumerate(("cancelled", "planned", "canceled"))]
-    distinguish_cancelled(rows)
+            for i, status in enumerate(("cancelled", "completed", "canceled", "planned"))]
+    distinguish_duplicate_titles(rows)
     assert rows[1]["title"] == title
-    assert len({r["title"] for r in rows}) == 3
+    assert rows[3]["title"].endswith(" [3]")
+    assert len({r["title"] for r in rows}) == 4
     assert all(len(r["title"]) <= 200 for r in rows)
     before = [r.copy() for r in rows]
-    distinguish_cancelled(rows)
+    distinguish_duplicate_titles(rows)
     assert rows == before
 
 
