@@ -149,6 +149,7 @@ def _emit_failure_alert(
     phase: str = "unknown", fingerprint: str = "", attempts: int = 0,
     next_step: str = "", transition: str = "failure", owner_destination_only: bool = False,
 ) -> bool:
+    from core.line.failure_taxonomy import classify
     from core.notifications.models import AlertCategory, AlertSeverity, NotificationChannel
     from core.notifications.service import NotificationService
 
@@ -161,7 +162,8 @@ def _emit_failure_alert(
             message=(f"Fase: {phase}\nCausa: {cause}\nFingerprint: {fingerprint}\n"
                      f"Tentativas: {attempts}\nUltima evidencia: {evidence}\n"
                      f"Proximo passo: {next_step}\nLog: {log_path}"),
-            channel=NotificationChannel.ALL,
+            channel=(NotificationChannel.DARKHUB if classify(cause) in {"candidate", "infra"}
+                     else NotificationChannel.ALL),
             details={"ticket": ticket, "phase": phase, "cause": cause, "fingerprint": fingerprint,
                      "attempts": attempts, "last_evidence": evidence, "next_step": next_step,
                      "transition": transition, "log": log_path},

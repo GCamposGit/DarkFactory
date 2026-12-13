@@ -31,6 +31,26 @@ def test_infra_backoff_survives_restart_and_new_main_preserves_candidate_debt(tm
     assert after.budget("darkfac", "USR-1")["infra_streak"] == 0
 
 
+def test_repair_survives_restart_without_resetting_debt_or_owner_decisions(tmp_path):
+    path = tmp_path / "admission.sqlite3"
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    store = AdmissionStore(path, clock=lambda: now)
+    for index in range(3):
+        store.record_attempt("p", "T", "review_changes_required", run_id=str(index), notify=lambda *a: None)
+    store.record_attempt("p", "O", "protected_path", run_id="owner", notify=lambda *a: None)
+    assert store.retry_reason("p", "T", now=now.timestamp() + 3599).startswith("ticket_hold:")
+    now += timedelta(hours=1)
+    store = AdmissionStore(path, clock=lambda: now)
+    assert not store.retry_reason("p", "T")
+    assert store.ticket_hold(project_id="p", ticket_id="T")  # dry selection preserves the evidence
+    assert [row["ticket_id"] for row in store.ticket_holds()] == ["O"]
+    store.record_attempt("p", "T", "review_changes_required", run_id="next", notify=lambda *a: None)
+    assert store.budget("p", "T")["candidate_failures"] == 4
+    assert store.retry_reason("p", "T", now=now.timestamp() + 3600).startswith("ticket_hold:")
+    assert not store.retry_reason("p", "T", now=now.timestamp() + 7200)
+    assert store.retry_reason("p", "O", now=now.timestamp() + 864000) == "ticket_hold:protected_path"
+
+
 def test_same_sha_gate_timeout_twice_holds_with_gate_timeout_repeated(tmp_path):
     store = AdmissionStore(tmp_path / "admission.sqlite3")
     store.record_attempt("darkfac", "USR-2", "gate_timeout", run_id="1", main_sha="a")

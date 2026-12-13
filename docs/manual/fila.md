@@ -1,6 +1,10 @@
 <!-- covers: core/git/app_token.py, core/infra/node_sync.py, scripts/sync_usage_to_cloud.py, scripts/snapshot_queue.py, core/demands/snapshot_task.py, core/owner_actions/*.py, hub/backend/service*.py, hub/backend/api.py, hub/backend/main.py, hub/backend/models.py, hub/frontend/interventions.js, core/orchestrator/adapters/control_postgres.py, core/ops/briefing.py, deploy/dokploy/docker-compose.hub.yml, .env.example, core/demands/queue_store.py, core/demands/store.py, core/projects/registry.py -->
 # Fila de tickets (USR-343)
 
+O despachante e o leitor de demandas usam `resolve_queue` para combinar o histórico
+do Git e a fila operacional. O registro operacional decide os casos ativos. Um
+encerramento ou cancelamento registrado no histórico impede reabertura por uma cópia antiga.
+
 Na fila de etapas, `not_before` define quando uma nova tentativa volta a disputar a capacidade da
 frota. Uma etapa pendente com prazo futuro não renova a reserva atual nem causa nova admissão.
 O run e o prazo ficam no control store. No horário marcado, a etapa volta a disputar uma reserva

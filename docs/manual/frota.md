@@ -4,8 +4,25 @@
 <!-- covers: core/harness/remote_worker.py -->
 # Operação da frota
 
-Falhas repetidas de candidato colocam o ticket em hold e `notify_ticket_hold` avisa o
-owner pelo bot Telegram dedicado. O destino é `TELEGRAM_OWNER_CHAT_ID`; chats e usuários
+O despachante consulta `ticket_operation` em `admission.sqlite3` para decidir se inicia
+um trabalho ou retoma uma etapa. A visão combina a continuação, os contadores, a causa
+e os prazos. Uma continuação tem prioridade sobre um novo build do mesmo ticket,
+inclusive se outro filho já tiver ocupado o ciclo. A pasta `pending_delivery` mantém
+projeções para leitores antigos. O primeiro ciclo importa esperas legadas e os ciclos
+seguintes recompõem arquivos ausentes a partir do banco. Não edite os JSON para liberar
+uma entrega. A comprovação de término encerra a continuação correspondente.
+
+Falhas técnicas conhecidas e episódios de fila bloqueada ficam no DarkHub. O despachante
+retoma o ticket após 1, 2, 4, 8, 16 e depois 24 horas entre falhas repetidas do candidato.
+O campo `repair_due_at` em `ticket_holds` indica o instante de nova elegibilidade em segundos
+Unix. A contagem sobrevive a reinícios e mudanças de SHA. A retomada mantém as verificações
+de integridade, as dependências e as reservas. Não aprova uma revisão nem descarta código.
+Uma revisão obrigatória verifica também a última correção. Se a rodada anterior esgotou
+o limite, a retomada pode aplicar o parecer salvo antes de pedir nova revisão.
+
+Bloqueios do owner e causas desconhecidas continuam sem expiração automática.
+Nesses casos `notify_ticket_hold` avisa o owner pelo bot Telegram dedicado.
+O destino é `TELEGRAM_OWNER_CHAT_ID`. Chats e usuários
 compartilhados de operação não são usados como fallback. Sem destino válido, o alerta
 continua visível no DarkHub com a instrução de configurar essa variável, registra
 `missing_destination` e não declara entrega Telegram nem cria outbox. Holds de `HumanRequest`

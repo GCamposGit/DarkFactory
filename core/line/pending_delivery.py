@@ -83,6 +83,7 @@ class PendingDelivery(BaseModel):
     child_failures: list[PendingChildFailure] = Field(default_factory=list)
     project_id: str = "darkfac"
     run_id: str | None = None
+    candidate_digest: str = ""
 
 
 class TicketStatusConflict(RuntimeError):
@@ -102,6 +103,44 @@ def queue_dir() -> Path:
 
 
 def _save(path: Path, row: PendingDelivery) -> None:
+    if path.parent == queue_dir():
+        AdmissionStore(path.parent.parent / "admission.sqlite3").save_continuation(
+            row.project_id, row.ticket_id, row.model_dump_json())
+    _project(path, row)
+
+
+def _finish(path: Path, *, archive: Path | None = None) -> None:
+    store = AdmissionStore(path.parent.parent / "admission.sqlite3") if path.parent == queue_dir() else None
+    payload = PendingDelivery.model_validate_json(path.read_bytes()).model_dump_json() if store and path.exists() else None
+    if archive:
+        os.replace(path, archive)
+    else:
+        path.unlink(missing_ok=True)
+    if store and payload:
+        store.finish_continuation(path.stem, payload)
+
+
+def _restore_continuations(directory: Path) -> None:
+    """Import legacy waits once. Lost JSON projections cannot trigger another BUILD."""
+    store = AdmissionStore(directory.parent / "admission.sqlite3")
+    saved = store.continuations()
+    for payload in saved.values():
+        row = PendingDelivery.model_validate_json(payload)
+        path = directory / f"{row.ticket_id}.json"
+        if not path.exists() or path.read_bytes() != (row.model_dump_json(indent=2) + "\n").encode():
+            _project(path, row)
+    for path in directory.glob("*.json"):
+        if path.stem not in saved:
+            try:
+                row = PendingDelivery.model_validate_json(path.read_bytes())
+            except (ValueError, OSError):
+                continue  # _tick_row reports malformed legacy files per ticket.
+            if row.ticket_id == path.stem:
+                store.save_continuation(row.project_id, row.ticket_id, row.model_dump_json())
+
+
+def _project(path: Path, row: PendingDelivery) -> None:
+    """Compatibility file for liveness readers."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:
@@ -136,10 +175,11 @@ def schedule(ticket_id: str, worktree: Path, stage: str, *, resume_delivery: boo
     from core.line.ticket_engine import artifacts_root
     harness = implementing_harness
     progress = artifacts_root() / ticket_id / ".darkfac" / "runs" / ticket_id / "progress.json"
-    if not harness and progress.is_file():
-        harness = json.loads(progress.read_text(encoding="utf-8")).get("harness")
+    checkpoint = json.loads(progress.read_text(encoding="utf-8")) if progress.is_file() else {}
+    harness = harness or checkpoint.get("harness")
     row = PendingDelivery(ticket_id=ticket_id, worktree=str(worktree.resolve()), stage=stage,
                           project_id=project_id or run_outcome.current_project(), run_id=run_outcome.current_run_id(),
+                          candidate_digest=str(checkpoint.get("candidate_digest") or ""),
                           implementing_harness=harness, resume_delivery=resume_delivery,
                           next_check=time.time() + RECHECK_SECONDS, cause=cause[:500])
     if stage == "review" and not harness:
@@ -209,7 +249,9 @@ def _review_cause_resumable(cause: str) -> bool:
         return False
     if cause.startswith("launcher_exit:"):
         return False
-    return any(marker in cause for marker in _RESUMABLE_REVIEW_MARKERS)
+    from core.line.failure_taxonomy import CANDIDATE_CAUSES
+
+    return cause in CANDIDATE_CAUSES or any(marker in cause for marker in _RESUMABLE_REVIEW_MARKERS)
 
 
 def _blocked_review_reopen(row: PendingDelivery) -> str:
@@ -383,7 +425,7 @@ def _archive_obsolete_wait(path: Path, row: PendingDelivery, now: float) -> dict
         return None
     target = path.parent / "archive"
     target.mkdir(parents=True, exist_ok=True)
-    os.replace(path, target / path.name)
+    _finish(path, archive=target / path.name)
     logger.info("archived obsolete pending delivery %s cause=%s ticket_status=%s",
                 row.ticket_id, row.cause, ticket.get("status"))
     return {"ticket": row.ticket_id, "status": "archived", "cause": row.cause}
@@ -636,7 +678,7 @@ def _reconcile_terminal_wait(path: Path, row: PendingDelivery, now: float) -> di
             path, row, to_status="terminal", to_cause="", reason="ticket cancellation is durable",
             evidence=f"ticket_status:{status}", now=now,
         )
-        path.unlink(missing_ok=True)
+        _finish(path)
         return {"ticket": row.ticket_id, "status": "terminal", "proof": status, "stage": row.stage}
     if _awaits_deploy(report):
         problem = _evidence_incoherent(release, report)
@@ -659,7 +701,7 @@ def _reconcile_terminal_wait(path: Path, row: PendingDelivery, now: float) -> di
         path, row, to_status="terminal", to_cause="", reason="coherent deployed release is durable",
         evidence=f"{'merged_no_smoke' if no_smoke else 'deployed'}_sha:{report['sha']}", now=now,
     )
-    path.unlink(missing_ok=True)
+    _finish(path)
     proof = "merged_no_smoke" if no_smoke else "deployed"
     return {"ticket": row.ticket_id, "status": "terminal", "proof": proof, "stage": row.stage}
 
@@ -833,11 +875,11 @@ def _reconcile_terminal_ticket(
         # Preserve the failed-delivery retry path even when the ledger's status is terminal.
         return None
     if ticket.get("status") in {"cancelled", "canceled"}:
-        path.unlink(missing_ok=True)
+        _finish(path)
         return {"ticket": row.ticket_id, "status": "terminal", "proof": ticket["status"], "stage": row.stage}
     if (ticket.get("status") == "completed" and report.get("deployed") and report.get("sha")
             and not _evidence_incoherent(release, report)):
-        path.unlink(missing_ok=True)
+        _finish(path)
         return {"ticket": row.ticket_id, "status": "terminal", "proof": "deployed", "stage": row.stage}
     if ticket.get("status") == "completed":
         cause = _evidence_incoherent(release, report) or "deploy_evidence_missing"
@@ -938,17 +980,19 @@ def _tick_row(path: Path, repo_root: Path, now: float) -> dict:
         return reconciled
     admission = _budget_store(now)
     observed_sha = run_outcome.main_sha(repo_root)
-    before = admission.budget(row.project_id, row.ticket_id)
-    reason = admission.retry_reason(row.project_id, row.ticket_id,
-                                    main_sha=observed_sha, now=now)
-    if observed_sha and before.get("main_sha") != observed_sha and before["infra_streak"]:
+    operation = admission.operation(row.project_id, row.ticket_id, main_sha=observed_sha, now=now)
+    reason = operation["reason"]
+    if operation["base_changed"]:
         row.next_check = 0
         _save(path, row)
     if reason:
         row.status = "blocked" if reason.startswith("ticket_hold:") else "waiting"
-        row.next_check = float(admission.budget(row.project_id, row.ticket_id)["next_attempt_at"])
+        row.next_check = operation["retry_at"]
         _save(path, row)
         return {"ticket": row.ticket_id, "status": row.status, "cause": reason, "next_check": row.next_check}
+    if row.status == "blocked" and operation.get("cause") == row.cause and row.cause not in _PERMANENT_BLOCK_CAUSES:
+        row.status = "waiting"
+        _save(path, row)
     reopen = _blocked_review_reopen(row)
     if reopen == "legacy" and row.resume_delivery and not row.child_failures:
         terminal_store = control_store()
@@ -985,7 +1029,7 @@ def _tick_row(path: Path, repo_root: Path, now: float) -> dict:
     if row.project_id != "darkfac" and ticket.get("status") == "completed":
         # External product: run_ticket only closes it after merge and smoke, and there is no
         # DarkFac deploy to wait for (PH-06 stayed blocked in deploy_evidence_missing).
-        path.unlink(missing_ok=True)
+        _finish(path)
         return {"ticket": row.ticket_id, "status": "terminal", "proof": "external_completed", "stage": row.stage}
     from core.line.ticket_engine import artifacts_root
     release = artifacts_root() / row.ticket_id / ".darkfac" / "runs" / row.ticket_id / "deploy_report.json"
@@ -1045,7 +1089,7 @@ def acknowledge_deploy(repo_root: Path, rows: list[dict]) -> None:
             raise RuntimeError("Deployed SHA does not include the pending candidate")
         ws = ticket_engine.run_workspace(SimpleNamespace(id=row["ticket"], project_id="darkfac"))
         ticket_engine.write_deploy(ws, row["sha"], True, True, f"Canonical deploy succeeded; production health SHA {sha} verified")
-        (queue_dir() / f"{row['ticket']}.json").unlink(missing_ok=True)
+        _finish(queue_dir() / f"{row['ticket']}.json")
 
 
 def _restore_wait_snapshot(path: Path, snapshot: bytes | None) -> None:
@@ -1053,12 +1097,16 @@ def _restore_wait_snapshot(path: Path, snapshot: bytes | None) -> None:
     if snapshot is None:
         return
     try:
+        if path.parent == queue_dir():
+            row = PendingDelivery.model_validate_json(snapshot)
+            AdmissionStore(path.parent.parent / "admission.sqlite3").save_continuation(
+                row.project_id, row.ticket_id, row.model_dump_json())
         if path.is_file() and path.read_bytes() == snapshot:
             return
         temporary = path.with_suffix(f".{os.getpid()}.restore.tmp")
         temporary.write_bytes(snapshot)
         os.replace(temporary, path)
-    except OSError:
+    except (OSError, ValueError):
         logger.exception("failed to restore wait %s after stale import", path.name)
 
 
@@ -1074,11 +1122,15 @@ def tick(repo_root: Path, *, directory: Path | None = None, now: float | None = 
     """Probe due waits and launch at most one resume, serialized across dispatchers."""
     from core.demands.store import DemandsLockTimeout, _PathMutex
     directory = directory or queue_dir()
+    if directory == queue_dir() and (directory.parent / "admission.sqlite3").exists():
+        directory.mkdir(parents=True, exist_ok=True)
     if not directory.is_dir():
         return []
     results = []
     try:
         with _PathMutex(directory / "dispatch", timeout=0.1):
+            if directory == queue_dir():
+                _restore_continuations(directory)
             for path in sorted(directory.glob("*.json")):
                 try:
                     snapshot = path.read_bytes()

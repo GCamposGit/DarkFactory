@@ -287,6 +287,10 @@ Estado consolidado do canal Telegram: o alerta usa o bot owner e o primeiro dest
 
 ## Alertas de hold (USR-549)
 
+Falhas técnicas recuperáveis e episódios de fila bloqueada ficam no DarkHub.
+As regras de Telegram abaixo se aplicam aos bloqueios que exigem decisão e às causas
+ainda sem classificação.
+
 Alertas operacionais do bot owner usam `TELEGRAM_OWNER_CHAT_ID` primeiro e, quando nao configurado, podem recorrer a `TELEGRAM_AUTHORIZED_CHATS`/`TELEGRAM_ALLOWED_CHATS` e a `authorized_chat_ids` do JSON local. Holds de ticket (`notify_ticket_hold`) exigem o destino dedicado: nao recorrem a chats nem usuarios compartilhados (`TELEGRAM_AUTHORIZED_USERS`/`TELEGRAM_ALLOWED_USERS`). Configure `TELEGRAM_OWNER_CHAT_ID` como ID numerico do chat privado do owner no ambiente do servico que executa a linha. Se estiver ausente ou invalido, o evento permanece no DarkHub com essa instrucao visivel, registra `missing_destination` e nao declara entrega Telegram nem cria item de outbox.
 
 Para conferir o caminho ponta a ponta, configure temporariamente `TELEGRAM_OWNER_CHAT_ID` no ambiente e provoque um hold de ticket; confirme uma chamada `sendMessage` ao chat dedicado e `telegram` em `delivered_channels`. Sem a variavel, confirme o alerta no DarkHub com a instrucao de correcao, `delivered_channels` sem `telegram`, log `missing_destination` e nenhuma chamada HTTP ou entrada no outbox. O ID do chat nao deve aparecer no evento nem nos logs.

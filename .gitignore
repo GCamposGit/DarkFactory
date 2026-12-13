@@ -126,6 +126,7 @@ hub/data/owner_actions/
 .factory/failure_alert_fingerprints.json
 .factory/daily_digest_state.json
 .factory/queue_snapshot.json
+.factory/queue_snapshot_task.json
 
 # Gate runtime: lock and timing observations, never candidate source.
 .factory/harness/

@@ -3344,7 +3344,8 @@ def _stage_review(
     rounds_used = 0
     route_retries = 0
     cause = "review_not_attempted"
-    while rounds_used < max_rounds and route_retries < max_route_retries:
+    # The cap counts fixes. Always review the final corrected candidate.
+    while route_retries < max_route_retries:
         if _cancelled():
             return cancelled_payload()
         logger.info("estagio REVIEW: revisao por outra familia de modelo")
@@ -3364,9 +3365,15 @@ def _stage_review(
             return _delivery_route_wait(
                 ticket, cause, target_worktree, current_branch, resume_cmd, progress, as_json, return_result
             )
-        if result.outcome != "retry" or "not_before" in (result.cause_code or ""):
+        code = result.cause_code or ""
+        # A previous run can leave the same rejected candidate at its round cap.
+        # Apply its recorded feedback once on resume, never manufacture approval.
+        resume_fix = rounds_used == 0 and code.startswith("review_exhausted_changes_required:")
+        if (result.outcome != "retry" and not resume_fix) or "not_before" in code:
             break
-        if (result.cause_code or "").startswith("retry:development"):
+        if resume_fix or code.startswith("retry:development"):
+            if rounds_used >= max_rounds:
+                break
             rounds_used += 1
             route_retries = 0
             gate_outcome, fix_error = _apply_review_fix_and_revalidate(

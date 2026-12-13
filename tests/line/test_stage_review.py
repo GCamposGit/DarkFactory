@@ -24,6 +24,7 @@ from core.line.routing import pick as real_pick
 from core.line.stage_review import ReviewStage, _candidate_digest
 from core.projects.models import ProjectDescriptor
 from tests.line.conftest import copy_bare_origin, set_fake_response
+from tests.line.conftest import make_fake_cli as make_fake_cli
 
 
 def _isolated_pick(tmp_path: Path):

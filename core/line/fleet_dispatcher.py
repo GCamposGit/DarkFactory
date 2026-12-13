@@ -385,8 +385,11 @@ class DemandsSnapshot:
 
 
 def default_demands_loader() -> DemandsSnapshot:
-    subprocess.run(["git", "fetch", "origin", "main", "-q"], cwd=PROJECT_ROOT, check=False,
-                   creationflags=CREATE_NO_WINDOW, timeout=120)
+    try:
+        subprocess.run(["git", "fetch", "origin", "main", "-q"], cwd=PROJECT_ROOT, check=True,
+                       creationflags=CREATE_NO_WINDOW, timeout=30)
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        logger.warning("Falha ao atualizar origin/main. Consultando a copia local e a fila canonica.")
     out = subprocess.run(["git", "show", "origin/main:.factory/demands/demands.json"], cwd=PROJECT_ROOT,
                          capture_output=True, text=True, encoding="utf-8", check=True,
                          creationflags=CREATE_NO_WINDOW, timeout=60).stdout
@@ -425,13 +428,8 @@ def merge_control_queue_snapshot(
             source="demands_json_fallback",
             cause="canonical_queue_unavailable",
         )
-    by_id = {str(r.get("id")): r for r in rows}
-    for row in control:
-        current = by_id.get(str(row.get("id")))
-        if current is not None and str(current.get("status")) in _TERMINAL_STATUSES:
-            continue
-        by_id[str(row.get("id"))] = row
-    return DemandsSnapshot(list(by_id.values()), canonical_available=True)
+    from core.demands.queue_store import resolve_queue
+    return DemandsSnapshot(resolve_queue(rows, control), canonical_available=True)
 
 
 # --- probes e lancamento --------------------------------------------------------------------------
@@ -2216,7 +2214,12 @@ class FleetDispatcher:
             if not queue and (contract_emptied_queue or not any(d.get("status") == "planned" for d in demands)):
                 idle[host.id] = "sem_ticket_executavel"
                 continue
-            pr = self.probe(host)
+            try:
+                pr = self.probe(host)
+            except Exception as exc:  # A broken worker must not starve the next host.
+                logger.warning("Falha na sondagem de %s (%s)", host.id, type(exc).__name__)
+                idle[host.id] = "host_indisponivel:probe_failed"
+                continue
             host_config = host.config or {}
             reading = {
                 "workers": pr.workers if pr.workers is not None else int(pr.free),
@@ -2250,7 +2253,7 @@ class FleetDispatcher:
                 if demand is None:
                     skipped[tid] = "demand_disappeared"
                     idle[host.id] = "demand_disappeared"
-                    break
+                    continue
                 self._dispatch_ticket(host, pr, tid, demand, queue, idle, skipped, dispatched, now,
                                       reservation_state)
                 reason = skipped.get(tid, "")
@@ -2676,6 +2679,8 @@ class FleetDispatcher:
             reason = str(skipped.get(ticket, ""))
             if reason.startswith("ticket_hold:"):
                 key = "hold"
+            elif reason == "dependencia_aberta":
+                key = "dependency"
             elif reason in {"backoff_infra", "admission_store_unavailable"}:
                 key = reason
             elif reason.startswith("pending_delivery:"):

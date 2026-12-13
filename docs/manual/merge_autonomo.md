@@ -1,6 +1,9 @@
 <!-- covers: core/git/app_token.py, core/git/autonomy.py -->
 # Merge autonomo com GitHub App (USR-343)
 
+Antes de preparar o commit, a autonomia Git confirma que a pasta recebida é a raiz
+da worktree. Uma pasta sem checkout não pode incluir mudanças do repositório pai.
+
 A fabrica faz push e merge com um token de curta duracao de uma GitHub App, sem a conta admin do owner.
 
 ## Variaveis (somente no processo executor da entrega, nunca no ambiente dos agentes de codigo)
