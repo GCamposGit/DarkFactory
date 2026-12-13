@@ -143,6 +143,43 @@ def _other_model(harness: str, writer_model: Optional[str]) -> Optional[str]:
     return None
 
 
+def _excluded_harnesses(exclude: Iterable[Any]) -> set[str]:
+    names: set[str] = set()
+    for item in exclude:
+        if isinstance(item, (tuple, list)) and item:
+            names.add(str(item[0]))
+        else:
+            names.add(str(item))
+    return names
+
+
+def _skip_unsupported_antigravity(harness: str, **pick_kwargs: Any) -> bool:
+    """True when headless review must not spend a round on Antigravity.
+
+    The reason is logged and the caller elects the next cascade step. Interactive
+    operation is left alone, and a CLI that can block or poll stays eligible.
+    """
+    if harness != "antigravity":
+        return False
+    from core.line import agent_cli
+    from core.line.operating_harness import resolve_process_identity
+
+    if agent_cli.antigravity_headless_review_supported():
+        return False
+    explicit = pick_kwargs.get("execution_context")
+    if explicit is not None and explicit not in ("interactive", "headless"):
+        return False
+    identity = resolve_process_identity(execution_context=explicit) if explicit else resolve_process_identity()
+    if identity.execution_context != "headless":
+        return False
+    logger.info(
+        "Skipping harness antigravity for headless review (%s); "
+        "electing the next reviewer without a review round",
+        agent_cli.ANTIGRAVITY_HEADLESS_REVIEW_UNSUPPORTED,
+    )
+    return True
+
+
 def select_review_route(
     pick: PickFn,
     caps: Iterable[str],
@@ -157,20 +194,29 @@ def select_review_route(
     """Walk the cascade. ``None`` only when no level has a route."""
     all_caps = list(caps)
     excluded = list(exclude)
-    route = pick(
-        "review", list(independent_caps if independent_caps is not None else all_caps),
-        implementing_harness=implementing_harness, exclude=excluded, **pick_kwargs,
-    )
-    if route and route[0]:
+    while True:
+        route = pick(
+            "review", list(independent_caps if independent_caps is not None else all_caps),
+            implementing_harness=implementing_harness, exclude=excluded, **pick_kwargs,
+        )
+        if not route or not route[0]:
+            break
         harness, model = route[0], (route[1] if len(route) > 1 else None)
         if harness != "openrouter":
             model = _resolve_role_model(model)
+        if _skip_unsupported_antigravity(harness, **pick_kwargs):
+            # Re-ask at this same level. The skip is not a review round.
+            if harness in _excluded_harnesses(excluded):
+                break
+            excluded.append(harness)
+            continue
         if harness == "openrouter":
             model = _paid_independent(model, families, openrouter_fallbacks)
             if model:
                 return ReviewRoute(LEVEL_OTHER_OPENROUTER, harness, model, REASONS[LEVEL_OTHER_OPENROUTER])
         elif _local_model_compatible(harness, model) and _family(harness, model) not in families:
             return ReviewRoute(LEVEL_OTHER_HARNESS, harness, model, REASONS[LEVEL_OTHER_HARNESS])
+        break
 
     from core.models.registry import resolve
 
@@ -200,6 +246,8 @@ def select_review_route(
                 continue
             return ReviewRoute(LEVEL_OTHER_MODEL, harness, alternative, REASONS[LEVEL_OTHER_MODEL])
         if not _local_model_compatible(harness, model):
+            continue
+        if _skip_unsupported_antigravity(harness, **pick_kwargs):
             continue
         # Level 3 is specifically a demonstrably different model in the same
         # implementation family. Cross-family routes are only level 4 fallback.

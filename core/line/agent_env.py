@@ -2,6 +2,10 @@
 
 The agent process receives only what it needs (harness auth, PATH, ...). Deploy, backup, DB and
 delivery credentials are removed; the delivery executor keeps its own environment untouched.
+
+Runner-scoped names (USR-582) are granted only to that runner's subprocess. They stay out of
+``agent_env_policy.json``. Any other runner drops them, even when the parent environment or the
+ticket capabilities list them.
 """
 from __future__ import annotations
 
@@ -40,22 +44,43 @@ def load_policy(path: Optional[Path] = None) -> dict:
 
 _ALWAYS_DENY = re.compile(r"^(SOPS_|AGE_|GH_APP_)", re.IGNORECASE)
 
+# Env names that belong to one harness subprocess. They are intentionally absent from the global
+# policy: ``TOKEN$`` would deny the CSRF token for everyone, and an allow-pattern would leak the
+# language-server address to Claude, Codex and Grok (USR-582).
+RUNNER_SCOPED_ENV: dict[str, tuple[str, ...]] = {
+    "antigravity": ("ANTIGRAVITY_CSRF_TOKEN", "ANTIGRAVITY_LS_ADDRESS"),
+}
+
+
+def _scoped_names(runner: Optional[str]) -> set[str]:
+    key = (runner or "").strip().lower()
+    return {name.upper() for name in RUNNER_SCOPED_ENV.get(key, ())}
+
+
+def _foreign_scoped_names(runner: Optional[str]) -> set[str]:
+    own = _scoped_names(runner)
+    return {name.upper() for names in RUNNER_SCOPED_ENV.values() for name in names} - own
+
 
 def build_agent_env(
     base: Optional[Mapping[str, str]] = None,
     *,
     capabilities: Iterable[str] = (),
     policy: Optional[Mapping] = None,
+    runner: Optional[str] = None,
 ) -> dict[str, str]:
     """Return the ALLOWLISTED subset of `base` (default os.environ) (USR-343 S6).
 
     Kept: `keep_names` (harness auth), `allow_names`/`allow_patterns` (OS + non-secret runtime) unless a
-    deny rule matches, and ticket `capabilities` (explicit, per ticket). SOPS_/AGE_/GH_APP_ are never
-    passed, not even via capabilities. Everything else is dropped (names logged at debug only).
+    deny rule matches, ticket `capabilities` (explicit, per ticket), and names scoped to `runner`.
+    SOPS_/AGE_/GH_APP_ are never passed, not even via capabilities. Names scoped to a different runner
+    are dropped even if a ticket capability or the policy would have kept them. Everything else is
+    dropped (names logged at debug only).
     """
     pol = policy if policy is not None else load_policy()
     keep = {n.upper() for n in pol.get("keep_names", [])}
-    caps = {str(c).upper() for c in capabilities}
+    caps = {str(c).upper() for c in capabilities} | _scoped_names(runner)
+    foreign = _foreign_scoped_names(runner)
     allow = {n.upper() for n in pol.get("allow_names", [])}
     allow_pat = [re.compile(p, re.IGNORECASE) for p in pol.get("allow_patterns", [])]
     deny = {n.upper() for n in pol.get("deny_names", [])}
@@ -65,7 +90,7 @@ def build_agent_env(
     dropped: list[str] = []
     for name, value in src.items():
         upper = name.upper()
-        if _ALWAYS_DENY.search(name):
+        if _ALWAYS_DENY.search(name) or upper in foreign:
             ok = False
         elif upper in keep or upper in caps:
             ok = True

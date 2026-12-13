@@ -751,6 +751,8 @@ _LS_ERROR_STDOUT = json.dumps({"error": "ANTIGRAVITY_LS_ADDRESS is not set"})
 
 def _fake_antigravity(make_fake_cli, monkeypatch, spec):
     """Fake `antigravity` binary (a python shim from `write_python_shim`) driven by `spec`."""
+    monkeypatch.setenv("ANTIGRAVITY_CSRF_TOKEN", "csrf-test-token-value")
+    monkeypatch.setenv("ANTIGRAVITY_LS_ADDRESS", "127.0.0.1:5387")
     cmd_path, env_var = make_fake_cli("antigravity")
     monkeypatch.setattr(agent_cli, "find_antigravity_binary", lambda: cmd_path)
     set_fake_response(monkeypatch, env_var, spec)
@@ -886,6 +888,8 @@ def test_antigravity_failure_text_and_stderr_tail_are_redacted(tmp_path, make_fa
 
 
 def test_antigravity_timeout_keeps_timeout_error_kind(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTIGRAVITY_CSRF_TOKEN", "csrf-test-token-value")
+    monkeypatch.setenv("ANTIGRAVITY_LS_ADDRESS", "127.0.0.1:5387")
     monkeypatch.setattr(agent_cli, "find_antigravity_binary", lambda: "antigravity-fake-path")
 
     def _raise_timeout(*args, **kwargs):
