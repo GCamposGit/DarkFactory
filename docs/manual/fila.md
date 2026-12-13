@@ -1,6 +1,9 @@
 <!-- covers: core/git/app_token.py, core/infra/node_sync.py, scripts/sync_usage_to_cloud.py, scripts/snapshot_queue.py, core/demands/snapshot_task.py, core/owner_actions/*.py, hub/backend/service*.py, hub/backend/api.py, hub/backend/main.py, hub/backend/models.py, hub/frontend/interventions.js, core/orchestrator/adapters/control_postgres.py, core/ops/briefing.py, deploy/dokploy/docker-compose.hub.yml, .env.example, core/demands/queue_store.py, core/demands/store.py, core/projects/registry.py -->
 # Fila de tickets (USR-343)
 
+No snapshot, registros cancelados com título repetido recebem o ID no fim do título.
+A exportação preserva os IDs, os estados e os títulos dos trabalhos ativos.
+
 O despachante e o leitor de demandas usam `resolve_queue` para combinar o histórico
 do Git e a fila operacional. O registro operacional decide os casos ativos. Um
 encerramento ou cancelamento registrado no histórico impede reabertura por uma cópia antiga.

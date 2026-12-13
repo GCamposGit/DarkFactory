@@ -111,6 +111,20 @@ def _shrunk_ledgers(wt: Path, content: dict[str, str]) -> list[str]:
     return violations
 
 
+def distinguish_cancelled(tickets: list[dict[str, Any]]) -> None:
+    """Keep active titles intact and make cancelled duplicates identifiable in exports."""
+    cancelled = {"cancelled", "canceled"}
+    used = {t["title"] for t in tickets if t["status"] not in cancelled}
+    for ticket in sorted(tickets, key=lambda t: t["id"]):
+        if ticket["status"] not in cancelled:
+            continue
+        title = ticket["title"]
+        if title in used:
+            suffix = f" [cancelado {ticket['id']}]"
+            ticket["title"] = title[:200 - len(suffix)].rstrip() + suffix
+        used.add(ticket["title"])
+
+
 def render_ledgers(worktree: Path | None = None) -> dict[str, str]:
     """File contents (relative path -> text) rendered from the control store plus the current files.
 
@@ -128,6 +142,7 @@ def render_ledgers(worktree: Path | None = None) -> dict[str, str]:
             DemandsStore(worktree / DEMANDS_RELATIVE).list_tickets(), queue_store.list_queue_tickets()
         )
     tickets = [json.loads(t.model_dump_json()) for t in sorted(stored, key=lambda t: t.id)]
+    distinguish_cancelled(tickets)
 
     actions = sorted(
         (a.to_record() for a in OwnerActionStore(control=True).list_actions()),
