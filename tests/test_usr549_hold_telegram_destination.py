@@ -202,8 +202,9 @@ def test_ticket_hold_sends_to_dedicated_owner_chat_through_notification_service(
 def test_ticket_hold_without_owner_destination_persists_visible_remediation_without_send(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    shared_chat = "42"
-    shared_user = "1234"
+    # Short IDs collide with random notification IDs, timestamps and fingerprints.
+    shared_chat = "-1007654321098"
+    shared_user = "9876543210"
     monkeypatch.setenv("TELEGRAM_OWNER_BOT_TOKEN", TOKEN)
     monkeypatch.delenv("TELEGRAM_OWNER_CHAT_ID", raising=False)
     monkeypatch.setenv("TELEGRAM_AUTHORIZED_CHATS", shared_chat)
