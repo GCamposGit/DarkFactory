@@ -11,6 +11,10 @@ finished in a few minutes; the same shard passed in ~4 minutes on the next push.
 This plugin wins ``pytest_timeout_set_timer`` (``firstresult``, ``tryfirst``)
 for the thread method and raises in the test thread instead. A test that
 exceeds the limit fails; the worker reports it and keeps running the rest.
+
+The limit counts time the process was running, not wall clock (USR-584): a
+worker VM that froze for ~3 minutes mid-suite (heartbeats at 30s, then 239s)
+failed a 2s test with the 120s limit.
 """
 
 from __future__ import annotations
@@ -18,9 +22,14 @@ from __future__ import annotations
 import ctypes
 import sys
 import threading
+import time
 from typing import Any
 
 import pytest
+
+_TICK_SEC = 1.0
+#: Most one tick may count. A longer gap means the process was not running.
+_MAX_TICK_SEC = 5.0
 
 _INTERRUPT_FAILED = (
     "[TIMEOUT] {nodeid} exceeded {timeout}s; could not interrupt the test thread; refusing os._exit"
@@ -80,6 +89,20 @@ def _fire(item: Any, settings: Any) -> None:
         print(_INTERRUPT_FAILED.format(nodeid=nodeid, timeout=timeout), file=sys.stderr, flush=True)
 
 
+def _wait_running_time(limit: float, cancelled: threading.Event) -> bool:
+    """Wait until ``limit`` seconds of running time pass. False when cancelled first."""
+
+    counted = 0.0
+    last = time.monotonic()
+    while counted < limit:
+        if cancelled.wait(min(_TICK_SEC, limit - counted)):
+            return False
+        now = time.monotonic()
+        counted += min(now - last, _MAX_TICK_SEC)
+        last = now
+    return True
+
+
 def _use_builtin_signal(settings: Any) -> bool:
     """True when pytest-timeout's SIGALRM path is available and selected.
 
@@ -102,12 +125,17 @@ def pytest_timeout_set_timer(item: Any, settings: Any) -> bool | None:
 
     if _use_builtin_signal(settings):
         return None
-    timer = threading.Timer(float(settings.timeout), _fire, args=(item, settings))
-    timer.daemon = True
+    cancelled = threading.Event()
+
+    def watch() -> None:
+        if _wait_running_time(float(settings.timeout), cancelled):
+            _fire(item, settings)
+
+    timer = threading.Thread(target=watch, daemon=True)
     timer.name = f"darkfac-timeout {getattr(item, 'nodeid', '')}"
 
     def cancel() -> None:
-        timer.cancel()
+        cancelled.set()
         if threading.current_thread() is not timer:
             timer.join(timeout=1.0)
 

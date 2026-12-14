@@ -231,7 +231,10 @@ lanca `run_ticket.py <ID> --fleet`) executa os estagios em ordem e chama `requir
    diferente) segue o fluxo normal de gate e revisao. Mudanca so de politica, com digest coincidente,
    nao reexecuta o portao e a revisao segue o fluxo normal. O prompt leva o `git diff` inteiro, grava
    os mesmos bytes em `candidate.diff` na arvore do revisor e lista cada arquivo alterado.
-   `changes_required` reinvoca o agente, comita e repete o portao.
+   `changes_required` reinvoca o agente, comita e repete o portao, ate `run_caps.review_rounds`
+   correcoes; o candidato da ultima correcao sempre passa por revisao. Se ela ainda exigir mudancas,
+   a recusa e estruturada (`review_changes_required`), sem `fix_agent` e sem portao; worktree,
+   candidato e artefatos de revisao ficam para a retomada. Retentativa de infraestrutura nao consome rodada.
    **MERGE** grava `merge.json` (PR e SHA); **DEPLOY_SMOKE** grava `deploy_report.json`. Na DarkFac o deploy
    pos-merge continua unico, pelo `fleet_dispatcher`/`scripts/dokploy_redeploy.py`, entao o relatorio sai com
    `deployed=false` e `smoke_ok=null`: `require_artifact` aceita isso SO como "deploy pendente" e o ticket e
@@ -401,6 +404,27 @@ tentativa. Assim, o PR continua protegendo o ticket mesmo depois que o processo 
 (construtores de prompt, comando/ambiente da entrega, payloads e relatorios de falha, `GateState`).
 O fluxo que chama `pick`, `inspect_quotas`, `_run_bounded` etc. fica em `run_ticket.py` para que os
 `monkeypatch` existentes continuem valendo. Refatoracao pura: CLI, codigos de saida e mensagens inalterados.
+
+## Aceite comercial na fila (USR-584)
+
+`_deliver_external_project`, com `requires_commercial_acceptance`, abre o PR e não faz merge.
+Antes de devolver esse sucesso, grava o ticket no `queue_store` como `waiting_human` e guarda a URL
+do PR em `delivery_evidence` (uma linha; evidência anterior permanece). A frota só despacha `planned`,
+então o ticket não volta para a fila. Repetir a entrega com a mesma URL confirma a linha e não duplica
+a evidência. O resultado bem-sucedido continua `awaiting_commercial_acceptance`.
+
+Sem o flag, com falha de entrega, com ação diferente de `awaiting_commercial_acceptance` ou com
+`--no-push`, a fila não muda. Falha de leitura, de escrita ou de releitura devolve
+`commercial_acceptance_persist_failed`; PR sem URL devolve `commercial_acceptance_missing_pr_url`.
+Nesses casos a entrega não informa sucesso. Linha terminal (`completed`/`cancelled`) ou de outro
+`project_id` também não é reescrita.
+
+## Rodadas de revisão esgotadas (USR-584)
+
+Quando `review_state` já tem mais rodadas do que `run_caps.review_rounds` e a última não é aprovação,
+o mesmo digest de candidato falha de novo com `review_exhausted_changes_required` sem chamar o revisor.
+Um digest diferente invalida a última rodada `changes_required` e roda exatamente uma revisão nova,
+conservando o histórico das rodadas. Rodada sem digest gravado não conta como candidato novo.
 
 ## Conflito de rebase na entrega (USR-412, USR-475)
 

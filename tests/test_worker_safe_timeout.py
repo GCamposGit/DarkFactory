@@ -54,6 +54,23 @@ def test_failed_interrupt_still_does_not_call_os_exit(
     assert "tests/test_slow.py::test_hangs" in captured.err
 
 
+def test_frozen_vm_time_does_not_consume_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """USR-584: a 200s freeze counts as one capped tick, so the 120s limit is not spent."""
+
+    clock = [0.0]
+    steps: list[float] = []
+
+    def wait(_seconds: float) -> bool:
+        steps.append(200.0 if not steps else 1.0)
+        clock[0] += steps[-1]
+        return False
+
+    monkeypatch.setattr(timeout_guard.time, "monotonic", lambda: clock[0])
+
+    assert timeout_guard._wait_running_time(120.0, SimpleNamespace(wait=wait))
+    assert clock[0] == 200.0 + 120.0 - timeout_guard._MAX_TICK_SEC
+
+
 @pytest.mark.parametrize("workers", ["0", "2"])
 def test_timed_out_test_fails_and_the_worker_runs_the_next_test(tmp_path: Path, workers: str) -> None:
     """A 1s limit on a 3s sleep must not skip the following test or hang the session."""
@@ -106,7 +123,7 @@ def test_timed_out_test_fails_and_the_worker_runs_the_next_test(tmp_path: Path, 
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=40,
+        timeout=90,
         check=False,
     )
 

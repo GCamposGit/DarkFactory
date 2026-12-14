@@ -14,7 +14,10 @@ Implements the "Review" section of `docs/handoffs/production-line/HF-27-05.md`:
    commits `review-<n>.md`. `changes_required` maps to `retry` (back to
    development) up to `run_caps.review_rounds` (default 2). If the next
    independent review still requires changes, the run fails with a structured
-   cause instead of silently approving or looping.
+   cause instead of silently approving or looping. Replaying that exhausted
+   state for the same candidate digest fails again without calling the agent.
+   A different candidate digest invalidates the last round and buys exactly
+   one fresh review.
 
 All round state lives in `.darkfac/runs/<run_id>/review_state.json` on the
 run's branch, so review is resumable and idempotent exactly like

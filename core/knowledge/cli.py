@@ -4,20 +4,31 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 
 try:
     from .ingestor import KnowledgeIngestor
-    from .models import IngestionRequest, KnowledgeQuery
-    from .segundo_cerebro_client import SegundoCerebroClient
+    from .models import IngestionRequest, KnowledgeQuery, SecondBrainStatus
+    from .segundo_cerebro_client import (
+        CANONICAL_MCP_URL,
+        SegundoCerebroClient,
+        sanitize_diagnostic,
+    )
 except ImportError:
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from core.knowledge.ingestor import KnowledgeIngestor
-    from core.knowledge.models import IngestionRequest, KnowledgeQuery
-    from core.knowledge.segundo_cerebro_client import SegundoCerebroClient
+    from core.knowledge.models import IngestionRequest, KnowledgeQuery, SecondBrainStatus
+    from core.knowledge.segundo_cerebro_client import (
+        CANONICAL_MCP_URL,
+        SegundoCerebroClient,
+        sanitize_diagnostic,
+    )
+
+logger = logging.getLogger("darkfac.knowledge.cli")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -57,7 +68,21 @@ def main(argv: list[str] | None = None) -> int:
     ingestor = KnowledgeIngestor()
 
     if args.command == "status":
-        status = client.check_health()
+        try:
+            status = client.check_health()
+        except Exception as exc:
+            logger.warning(
+                "status degradado (%s): %s",
+                type(exc).__name__,
+                sanitize_diagnostic(str(exc)),
+            )
+            status = SecondBrainStatus(
+                available=False,
+                mcp_endpoint=CANONICAL_MCP_URL,
+                registered_tools=[],
+                corpus_root=None,
+                error_message="protocol_failure: handshake MCP rejeitado",
+            )
         if getattr(args, "json", False):
             print(status.model_dump_json(indent=2))
         else:
