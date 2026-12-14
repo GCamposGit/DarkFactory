@@ -1509,6 +1509,29 @@ def _coherent_release(context: Path, *, merge_sha: str, report_sha: str | None =
     )
 
 
+def test_projection_windows_sharing_violation(tmp_path, monkeypatch):
+    import os
+    if os.name != "nt":
+        pytest.skip("Windows file sharing")
+    pd, directory, _, _, row, _ = _arm_completed_wait(tmp_path, monkeypatch, cause="ci_fix_route_wait")
+    path = directory / "USR-99.json"
+    replace = os.replace
+    attempts = []
+
+    def busy(src, dst):
+        attempts.append(dst)
+        if len(attempts) == 2:
+            return replace(src, dst)
+        raise PermissionError("sharing violation")
+
+    monkeypatch.setattr(os, "replace", busy)
+    pd._project(path, row)
+    assert len(attempts) == 2
+    with pytest.raises(PermissionError):
+        pd._project(path, row)
+    assert pd.PendingDelivery.model_validate_json(path.read_bytes()) == row
+
+
 @pytest.mark.parametrize("cause", ["ci_fix_requires_revalidation", "ci_fix_route_wait"])
 def test_ci_recovery_without_merge_resumes_completed_ticket(tmp_path: Path, monkeypatch, cause: str):
     pd, directory, _context, candidate, row, calls = _arm_completed_wait(tmp_path, monkeypatch, cause=cause)
@@ -4255,8 +4278,12 @@ def test_node_pending_convergence_never_blocks_admission(tmp_path: Path, monkeyp
     e.d.delivery_journal = [{"ticket_id": "USR-453", "run_id": "r1", "status": "awaiting_deploy",
                              "merged_at_epoch": e.now - 500, "candidate_digest": "x"}]
     e.d.deploy, e.d.converge = (lambda: 3), (lambda: 1)
+    waits = [{"ticket": "USR-453", "status": "merged_awaiting_deploy", "sha": "c" * 40}]
+    e.d._resumptions = lambda: list(waits)
+    monkeypatch.setattr("core.line.pending_delivery.acknowledge_deploy", lambda *_: waits.clear())
     e.d.pending_deploy, e.d.last_merge_at = True, e.now - 101
     cycle = e.d.run_cycle()
+    assert not waits
     row = e.d.delivery_journal[0]
     assert row["status"] == "deployed" and row["pending_convergence_node"] == "Desktop"
     assert not cycle.get("delivery_wait")

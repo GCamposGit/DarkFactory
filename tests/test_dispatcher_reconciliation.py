@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,6 +24,44 @@ def _commit_file(repo: Path, content: str, message: str) -> None:
     target.write_text(content, encoding="utf-8")
     _git(repo, "add", "docs/manual/motor.md")
     _git(repo, "commit", "-m", message)
+
+
+def test_restart_recovers_only_verified_merges_and_closes_on_live_descendant(tmp_path, monkeypatch):
+    from core.infra import node_sync
+    from core.line import run_outcome, ticket_engine
+
+    monkeypatch.setenv("DARKFAC_STATE_ROOT", str(tmp_path / "state"))
+    _git(tmp_path, "init", "-b", "main")
+    _git(tmp_path, "config", "user.name", "Fleet Test")
+    _git(tmp_path, "config", "user.email", "test@example.org")
+    _commit_file(tmp_path, "base", "base")
+    old = _git(tmp_path, "rev-parse", "HEAD").stdout.strip()
+    _commit_file(tmp_path, "merged", "merge")
+    sha = _git(tmp_path, "rev-parse", "HEAD").stdout.strip()
+    _commit_file(tmp_path, "production", "later")
+    live = _git(tmp_path, "rev-parse", "HEAD").stdout.strip()
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", live)
+    for ticket, passed in (("USR-1", True), ("USR-2", False)):
+        path = run_outcome.outcome_path(ticket)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(dict(ticket=ticket, run_id=f"fleet-{ticket.lower()}-1", exit_code=0,
+            cause="success", cause_class="unknown", stage="merge", ts="now",
+            detail=f"merged_awaiting_deploy {sha}")), encoding="utf-8")
+        folder = ticket_engine.artifacts_root() / ticket / ".darkfac" / "runs" / ticket
+        folder.mkdir(parents=True)
+        for name, data in {"deploy_report": dict(sha=sha, deployed=False),
+                           "merge": dict(merge_sha=sha, candidate_digest="abc"),
+                           "validation": dict(passed=passed, candidate_digest="abc")}.items():
+            (folder / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
+    assert not pending.fleet_deploy_waits(tmp_path, {"USR-1"})
+    rows = pending.fleet_deploy_waits(tmp_path, set())
+    assert [r["ticket"] for r in rows] == ["USR-1"]
+    monkeypatch.setattr(node_sync, "request_json", lambda *_: dict(status="ok", git_sha=old))
+    with pytest.raises(RuntimeError, match="does not include"):
+        pending.acknowledge_deploy(tmp_path, rows)
+    monkeypatch.setattr(node_sync, "request_json", lambda *_: dict(status="ok", git_sha=live))
+    pending.acknowledge_deploy(tmp_path, rows)
+    assert not pending.fleet_deploy_waits(tmp_path, set())
 
 
 def _conflicted_worktree(tmp_path: Path) -> tuple[Path, str, bytes]:

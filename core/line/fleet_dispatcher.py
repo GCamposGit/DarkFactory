@@ -1714,6 +1714,7 @@ class FleetDispatcher:
             return False
         if recovered is None:
             rc = self.deploy()  # the script serializes deploys per host (exit 75 while another runs)
+            self._production_reached = rc in (0, DEPLOY_PENDING_CONVERGENCE_EXIT_CODE)
             if rc != 0:
                 reason = f"canonical_deploy_exit:{rc}"
                 if rc == DEPLOY_PENDING_CONVERGENCE_EXIT_CODE:
@@ -2392,9 +2393,12 @@ class FleetDispatcher:
         """Due delivery waits. A test double or a real launch skips this probe."""
         if self.launch is not None or self.dry_run:
             return []
-        from core.line.pending_delivery import tick
+        from core.line.pending_delivery import fleet_deploy_waits, tick
 
-        return tick(PROJECT_ROOT)
+        waits = tick(PROJECT_ROOT)
+        occupied = {r["ticket"] for r in waits if "ticket" in r}
+        occupied.update(job.ticket_id for job in self.in_flight.values())
+        return waits + fleet_deploy_waits(PROJECT_ROOT, occupied)
 
     def _load_cycle_fleet_config(self) -> None:
         """Reload `.factory/config/line_fleet.json` (or synthesize config from `self.config.hosts`)."""
@@ -2488,8 +2492,9 @@ class FleetDispatcher:
             self.pending_deploy, self.last_merge_at = True, self.clock()
         # A journaled delivery is closed before regular work is admitted; exit 3 (VPS deployed, a worker
         # node lags) closes it in _maybe_deploy, so a lagging node never holds admission.
+        self._production_reached = False
         deployed_resume = self._maybe_deploy() if self.pending_deploy else False
-        if deployed_resume and awaiting_deploy:
+        if (deployed_resume or self._production_reached) and awaiting_deploy:
             acknowledge_deploy(PROJECT_ROOT, resumptions)
         if not deployed_resume and self._deferred_sha is None and any(
                 row.get("status") == "awaiting_deploy" for row in self.delivery_journal):
@@ -2565,7 +2570,7 @@ class FleetDispatcher:
                              contract_emptied_queue)
         idle.update(lock_busy)  # trava de linha recusada no ciclo anterior tem precedencia
         host_policy, policy_snapshot = self._publish_cycle_policy(orphan_hosts)
-        deployed = self._maybe_deploy()
+        deployed = False if awaiting_deploy else self._maybe_deploy()
         canonical_reservations = reservation_state["reservations"]
         reservation_error = reservation_state["error"]
         if reservation_error:
