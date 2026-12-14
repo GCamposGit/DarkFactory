@@ -854,6 +854,49 @@
     "updated_at": "2026-12-12T09:09:35.882793Z"
   },
   {
+    "id": "PH-17",
+    "project_id": "pilot-hello",
+    "priority": 0,
+    "title": "Canario da frota 2026-12-13: registrar o dia em CANARY.md",
+    "origin": "user",
+    "status": "completed",
+    "delivery_evidence": "2fbf5545cd967110349c9ae1d02e43a0fb87c881:merged (https://github.com/GCamposGit/pilot-hello/pull/17)",
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand",
+      "fleet-canary",
+      "feature"
+    ],
+    "express_causes": [],
+    "problem_statement": "pilot-hello (canario diario da frota, 2026-12-13): acrescente a linha `- 2026-12-13` ao final de CANARY.md na raiz do repositorio. Se o arquivo nao existir, crie-o com o titulo `# Canario da frota` e a linha. Criterios de aceite: (1) so CANARY.md muda; (2) os testes existentes continuam passando; (3) nenhuma dependencia nova.",
+    "core_journey": [
+      "1. O usuário solicita a operação relacionada a: Canario da frota 2026-12-13: registrar o dia em CANARY.md",
+      "2. O sistema executa a regra de negócio headless e emite o resultado esperado",
+      "3. A interface do DarkHub reflete o estado atualizado com sucesso"
+    ],
+    "non_goals": [
+      "Não adicionar dependências externas pesadas sem necessidade estrita",
+      "Não modificar modelos de dados ou arquivos fora do escopo desta demanda",
+      "Não acoplar lógica de negócios diretamente à apresentação gráfica"
+    ],
+    "reachability_contract": "python -m pytest tests/test_canario_da_frota_2026_12_13_re.py -v",
+    "acceptance_criteria": [
+      "A funcionalidade descrita em 'Canario da frota 2026-12-13: registrar o dia em CANARY.md' opera sem erros sintáticos ou de tipos.",
+      "Validação headless executada com sucesso via `python -m pytest tests/test_canario_da_frota_2026_12_13_re.py -v`.",
+      "O status e histórico do ticket são atualizados no backlog da Dark Factory."
+    ],
+    "suggested_files": [
+      "core/canario_da_frota_2026_12_13_re/service.py",
+      "tests/test_canario_da_frota_2026_12_13_re.py"
+    ],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "created_at": "2026-12-13T09:01:00.408957Z",
+    "updated_at": "2026-12-13T09:05:48.463178Z"
+  },
+  {
     "id": "USR-01",
     "project_id": "darkfac",
     "priority": 0,
@@ -12426,8 +12469,8 @@
     "priority": 0,
     "title": "Grill: preservar decisoes materiais pendentes sem defaults por prazo ou limite de perguntas",
     "origin": "user",
-    "status": "planned",
-    "delivery_evidence": "technical_hold: rebase_conflict: tests/test_criar_mecanismo_de_grill_.py, tests/test_hf08_demand_intake_grill_bootstrap.py\nstale_active cause=stale_active_no_liveness previous_status=validating",
+    "status": "validating",
+    "delivery_evidence": "technical_hold: rebase_conflict: core/demands/integrated_service.py, core/line/stage_grill.py, tests/line/test_stage_grill.py",
     "item_type": "feature",
     "lifecycle_stage": "execution",
     "horizon": "now",
@@ -12451,7 +12494,7 @@
     "estimated_complexity": "medium",
     "dependencies": [],
     "created_at": "2026-11-01T13:26:29.312532Z",
-    "updated_at": "2026-11-22T05:10:16.052879Z"
+    "updated_at": "2026-12-13T11:02:37.906047Z"
   },
   {
     "id": "USR-447",
@@ -17524,8 +17567,8 @@
     "priority": 0,
     "title": "Revisao CLI headless do Antigravity (_run_antigravity): CSRF token, prompt via stdin/arquivo e espera sincrona ou exclusao explicita",
     "origin": "user",
-    "status": "planned",
-    "delivery_evidence": null,
+    "status": "completed",
+    "delivery_evidence": "ba7d656c36af85e6925fe4e15ff5911ad90e943c:merged",
     "item_type": "feature",
     "lifecycle_stage": "execution",
     "horizon": "now",
@@ -17549,7 +17592,7 @@
     "estimated_complexity": "medium",
     "dependencies": [],
     "created_at": "2026-11-26T19:19:03.202095Z",
-    "updated_at": "2026-11-26T19:19:03.202095Z"
+    "updated_at": "2026-12-13T11:13:09.437124Z"
   },
   {
     "id": "USR-583",
@@ -17888,6 +17931,68 @@
     "dependencies": [],
     "created_at": "2026-12-08T14:17:38.904174Z",
     "updated_at": "2026-12-08T14:34:36.280771Z"
+  },
+  {
+    "id": "USR-592",
+    "project_id": "darkfac",
+    "priority": 0,
+    "title": "CI vermelho no main @24317ea: main-tests (ubuntu-latest), main-tests (windows-latest 3/4), main-validation",
+    "origin": "user",
+    "status": "completed",
+    "delivery_evidence": "e3768b92670766b07041b915870598a43e0f2cd4:merged",
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand"
+    ],
+    "express_causes": [],
+    "problem_statement": "O ultimo run concluido do workflow 'DarkFac CI' em main (SHA 24317eabd52c3cd59ee9b785073faa2c01846883) terminou em 'failure'. Jobs vermelhos: main-tests (ubuntu-latest), main-tests (windows-latest 3/4), main-validation. Run: https://github.com/GCamposGit/DarkFactory/actions/runs/49100385345. Detectado por 'python -m core.git.autonomy check-main' (USR-85); PRs com CI vermelho nao sao mais mesclados automaticamente, entao ate corrigir este defeito a entrega de codigo fica bloqueada.",
+    "core_journey": [
+      "O ultimo run concluido do workflow 'DarkFac CI' em main (SHA 06e201a57870951bb36de3208fc5eb354584de81) terminou em 'failure'. Jobs vermelhos: main-tests (windows-latest 3/4), main-tests (ubuntu-latest), main-validation. Run: https://github.com/GCamposGit/DarkFactory/actions/runs/49043282364. Detectado por 'python -m core.git.autonomy check-main' (USR-85); PRs com CI vermelho nao sao mais mesclados automaticamente, entao ate corrigir este defeito a entrega de codigo fica bloqueada."
+    ],
+    "non_goals": [],
+    "reachability_contract": "",
+    "acceptance_criteria": [
+      "O workflow 'DarkFac CI' volta a ficar verde em main (novo run concluido com sucesso depois de 06e201a).",
+      "A causa raiz esta corrigida ou coberta por teste de regressao."
+    ],
+    "suggested_files": [],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "created_at": "2026-12-13T10:55:48.702903Z",
+    "updated_at": "2026-12-13T11:56:21.915078Z"
+  },
+  {
+    "id": "USR-593",
+    "project_id": "darkfac",
+    "priority": 1,
+    "title": "Stop hook de learning pack atribui ticket errado durante rebase em andamento",
+    "origin": "user",
+    "status": "completed",
+    "delivery_evidence": "67abdf540378440410c80b6611736b3daddec315:merged",
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand"
+    ],
+    "express_causes": [],
+    "problem_statement": "Com rebase em andamento o HEAD fica destacado em origin/main e core/ops/turn_guard.check_learning_pack detecta o ticket pelo assunto do ultimo commit (do main), nao pelo branch sendo rebaseado. Evidencia: sessao de resolucao de conflito do USR-584 (branch ticket/usr-584, HEAD=origin/main=ba7d656c, commit USR-582) foi bloqueada exigindo pack do USR-582; base..head nao tem commits, entao o comando sugerido geraria pack vazio de outro ticket.",
+    "core_journey": [
+      "Com rebase em andamento o HEAD fica destacado em origin/main e core/ops/turn_guard.check_learning_pack detecta o ticket pelo assunto do ultimo commit (do main), nao pelo branch sendo rebaseado. Evidencia: sessao de resolucao de conflito do USR-584 (branch ticket/usr-584, HEAD=origin/main=ba7d656c, commit USR-582) foi bloqueada exigindo pack do USR-582; base..head nao tem commits, entao o comando sugerido geraria pack vazio de outro ticket."
+    ],
+    "non_goals": [],
+    "reachability_contract": "",
+    "acceptance_criteria": [
+      "Durante rebase em andamento o ticket e lido de rebase-merge/head-name (ou rebase-apply), nao do commit de origin/main",
+      "Teste de regressao consolidado em tests/test_stop_hook_artifacts.py cobre o caso"
+    ],
+    "suggested_files": [],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "created_at": "2026-12-13T11:22:49.058140Z",
+    "updated_at": "2026-12-13T12:01:54.698526Z"
   },
   {
     "id": "USR-60",
