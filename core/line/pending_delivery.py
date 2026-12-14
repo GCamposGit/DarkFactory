@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -153,7 +154,15 @@ def _project(path: Path, row: PendingDelivery) -> None:
             temporary.write("\n")
             temporary.flush()
             os.fsync(temporary.fileno())
-        os.replace(temporary_path, path)
+        # Windows readers can briefly hold the old projection without delete sharing.
+        for attempt in range(5):
+            try:
+                os.replace(temporary_path, path)
+                break
+            except PermissionError:
+                if os.name != "nt" or attempt == 4:
+                    raise
+                time.sleep(0.025 * 2**attempt)
         if hasattr(os, "O_DIRECTORY"):
             directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
             try:
@@ -1071,6 +1080,43 @@ def _tick_row(path: Path, repo_root: Path, now: float) -> dict:
     return _launch_resume_child(path, row, repo_root, worktree)
 
 
+def fleet_deploy_waits(repo_root: Path, occupied: set[str]) -> list[dict]:
+    """Recover completed fleet children even when the supervisor restarted before poll()."""
+    from core.line.ticket_engine import artifacts_root
+
+    waits = []
+    for path in (state_root() / "runs" / "outcomes").glob("*.json"):
+        ticket = path.stem
+        if ticket in occupied or not re.fullmatch(r"[A-Za-z0-9_-]+", ticket):
+            continue
+        try:
+            outcome = run_outcome.RunOutcome.model_validate_json(path.read_bytes())
+            if (outcome.ticket != ticket or outcome.exit_code != 0
+                    or not outcome.run_id.startswith(f"fleet-{ticket.lower()}-")
+                    or "merged_awaiting_deploy" not in outcome.detail):
+                continue
+            folder = artifacts_root() / ticket / ".darkfac" / "runs" / ticket
+            report = json.loads((folder / "deploy_report.json").read_bytes())
+            if not _awaits_deploy(report):
+                continue
+            sha = report.get("sha", "")
+            merge = json.loads((folder / "merge.json").read_bytes())
+            check = json.loads((folder / "validation.json").read_bytes())
+            if (not re.fullmatch(r"[a-f0-9]{40}", sha) or sha not in outcome.detail
+                    or sha != merge.get("merge_sha") or check.get("passed") is not True
+                    or not check.get("candidate_digest")
+                    or check["candidate_digest"] != merge.get("candidate_digest")):
+                continue
+            if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "origin/main"],
+                              cwd=repo_root, capture_output=True, timeout=10, check=False).returncode:
+                continue
+            waits.append({"ticket": ticket, "status": "merged_awaiting_deploy",
+                          "sha": sha, "fleet_run": outcome.run_id, "stage": "deploy"})
+        except (OSError, ValueError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
+            logger.warning("Cannot recover deployment of %s (%s)", ticket, type(exc).__name__)
+    return waits
+
+
 def acknowledge_deploy(repo_root: Path, rows: list[dict]) -> None:
     """Close only releases proven included in the healthy deployed main SHA."""
     from core.infra.node_sync import VPS_URL, request_json
@@ -1078,18 +1124,21 @@ def acknowledge_deploy(repo_root: Path, rows: list[dict]) -> None:
     from types import SimpleNamespace
     health = request_json("GET", VPS_URL, None, None)
     sha = health.get("git_sha", "")
-    if health.get("status") != "ok" or not sha:
+    if health.get("status") != "ok" or not re.fullmatch(r"[a-f0-9]{40}", str(sha)):
         raise RuntimeError("Deployment health identity missing")
     for row in rows:
         if row.get("status") != "merged_awaiting_deploy":
             continue
+        if row.get("fleet_run") and not run_outcome.read_outcome(row["ticket"], row["fleet_run"]):
+            continue
         proof = subprocess.run(["git", "merge-base", "--is-ancestor", row["sha"], sha],
-                               cwd=repo_root, capture_output=True, check=False)
+                               cwd=repo_root, capture_output=True, timeout=10, check=False)
         if proof.returncode:
             raise RuntimeError("Deployed SHA does not include the pending candidate")
         ws = ticket_engine.run_workspace(SimpleNamespace(id=row["ticket"], project_id="darkfac"))
         ticket_engine.write_deploy(ws, row["sha"], True, True, f"Canonical deploy succeeded; production health SHA {sha} verified")
-        _finish(queue_dir() / f"{row['ticket']}.json")
+        if not row.get("fleet_run"):
+            _finish(queue_dir() / f"{row['ticket']}.json")
 
 
 def _restore_wait_snapshot(path: Path, snapshot: bytes | None) -> None:

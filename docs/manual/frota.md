@@ -4,6 +4,12 @@
 <!-- covers: core/harness/remote_worker.py -->
 # Operação da frota
 
+Quando o processo reinicia antes de recolher o resultado de um filho, o próximo ciclo
+reconstrói o lote pelos resultados da frota, recibos de merge e validações do mesmo
+candidato. O commit precisa pertencer a `origin/main`. O relatório de cada entrega
+só é fechado quando a saúde da VPS confirma uma versão que inclui o commit. Se a VPS
+convergiu e apenas um worker está atrasado, a sincronização dele continua separadamente.
+
 O despachante consulta `ticket_operation` em `admission.sqlite3` para decidir se inicia
 um trabalho ou retoma uma etapa. A visão combina a continuação, os contadores, a causa
 e os prazos. Uma continuação tem prioridade sobre um novo build do mesmo ticket,
