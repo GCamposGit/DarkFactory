@@ -18,7 +18,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from core.demands.models import DemandOrigin, LifecycleStage, PlanningHorizon, RoadmapItemType, UserTicket
+from core.demands.models import (
+    DemandOrigin,
+    GrillAnswersPayload,
+    LifecycleStage,
+    PlanningHorizon,
+    RoadmapItemType,
+    UserTicket,
+)
 from core.demands.store import DemandsStore
 from core.roadmap.models import DeliveryStatus
 from hub.backend.main import app
@@ -353,7 +360,7 @@ def test_api_grill_lifecycle_resolves_pending_intervention(client: TestClient, m
     # 3. Submit Answers
     submit_resp = client.post(
         "/api/demands/tickets/USR-TEST-02/grill/submit",
-        json={"answers": answers, "auto_accept_unanswered": True},
+        json={"answers": answers, "session": session},
     )
     assert submit_resp.status_code == 200
     refinement = submit_resp.json()
@@ -365,6 +372,75 @@ def test_api_grill_lifecycle_resolves_pending_intervention(client: TestClient, m
     assert updated is not None
     # Tags should no longer have grill-pending
     assert "grill-pending" not in updated.tags
+
+
+def test_grill_submit_partial_answers_keeps_ticket_waiting_and_returns_session(client: TestClient):
+    start_resp = client.post("/api/demands/tickets/USR-TEST-02/grill?force_heuristic=true")
+    assert start_resp.status_code == 200
+    session = start_resp.json()
+    first = session["questions"][0]
+    answers = {first["id"]: first["options"][0]["label"]} if len(session["questions"]) > 1 else {}
+    assert client.post(
+        "/api/demands/tickets/USR-TEST-02/grill/submit", json={"answers": answers}
+    ).status_code == 422
+
+    response = client.post(
+        "/api/demands/tickets/USR-TEST-02/grill/submit",
+        json={"answers": answers, "session": session},
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["applied_answers"] == answers
+    assert result["status"] == "waiting_human"
+    assert result["ready_for_spec"] is False
+    assert result["next_session"] is not None
+    assert result["next_session"]["ticket_id"] == session["ticket_id"]
+    assert all(q["id"] not in answers for q in result["next_session"]["questions"])
+    ticket = result["refined_ticket"]
+    assert "grill-pending" in ticket["tags"]
+    assert "grill-completed" not in ticket["tags"]
+
+
+def test_grill_submit_tolerates_legacy_auto_accept_field_without_resolving_silence(
+    client: TestClient,
+):
+    """A client still sending the retired auto_accept_unanswered field gets 200, not 422,
+    and the field is ignored: only the explicitly answered question is applied, nothing
+    is auto-resolved from its presence (USR-446 T2)."""
+    start_resp = client.post("/api/demands/tickets/USR-TEST-02/grill?force_heuristic=true")
+    assert start_resp.status_code == 200
+    session = start_resp.json()
+    assert len(session["questions"]) >= 1
+
+    # Deliberately answer only the first question; leave the rest unanswered.
+    first = session["questions"][0]
+    answers = {first["id"]: first["options"][0]["label"]}
+
+    submit_resp = client.post(
+        "/api/demands/tickets/USR-TEST-02/grill/submit",
+        json={"answers": answers, "session": session, "auto_accept_unanswered": True},
+    )
+    assert submit_resp.status_code == 200
+    refinement = submit_resp.json()
+    # The legacy field must not expand applied_answers beyond what was explicitly sent.
+    assert refinement["applied_answers"] == answers
+    assert refinement["status"] == "waiting_human"
+    assert refinement["ready_for_spec"] is False
+
+
+def test_grill_answers_payload_ignores_legacy_auto_accept_field():
+    """GrillAnswersPayload drops the retired field instead of rejecting the request (extra=ignore)."""
+    payload = GrillAnswersPayload.model_validate(
+        {
+            "answers": {"q0": "sim"},
+            "session": {"ticket_id": "USR-01"},
+            "auto_accept_unanswered": True,
+        }
+    )
+    assert payload.answers == {"q0": "sim"}
+    assert not hasattr(payload, "auto_accept_unanswered")
+    assert "auto_accept_unanswered" not in payload.model_dump()
 
 
 # ==============================================================================
@@ -396,7 +472,9 @@ def test_frontend_interventions_js_structure():
     assert "openGrillModal" in js
     assert "closeGrillModal" in js
     assert "submitGrillModalAnswers" in js
-    assert "autoSelectRecommendedGrillOptions" in js
+    demands_js = Path("hub/frontend/demands.js").read_text(encoding="utf-8")
+    assert 'value="${escapeDemandsHtml(opt.label)}"' in demands_js
+    assert '${opt.is_recommended ? "checked" : ""}' not in demands_js
 
 
 def test_waiting_human_attempts_of_one_ticket_show_once_newest_wins(mock_hub_service: HubService):

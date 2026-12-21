@@ -1251,7 +1251,9 @@ def submit_demand_grill(
 ) -> GrillRefinementResult:
     """Submit answers from a grill session and refine the ticket in the backlog."""
     try:
-        return service.submit_demand_grill(ticket_id, answers=payload.answers)
+        if payload.session.ticket_id != ticket_id:
+            raise HTTPException(status_code=422, detail="Grill session ticket_id does not match request path")
+        return service.submit_demand_grill(ticket_id, answers=payload.answers, session=payload.session)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

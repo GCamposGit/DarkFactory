@@ -22,6 +22,7 @@ from core.demands.models import (
     DemandInput,
     DemandOrigin,
     DemandSpecificationGuidance,
+    GrillSession,
     UserTicket,
     TAG_USER_DEMAND,
     TAG_CODE_REVIEW,
@@ -191,6 +192,20 @@ def test_demands_service_headless(temp_demands_env):
 
     updated = service.update_ticket_status("USR-01", DeliveryStatus.VALIDATING)
     assert updated.status == DeliveryStatus.VALIDATING
+
+
+def test_demands_service_rejects_grill_session_for_another_ticket(temp_demands_env):
+    service: DemandsService = temp_demands_env["service"]
+    service.create_ticket(UserTicket(id="USR-01", title="Demanda original"))
+
+    with pytest.raises(ValueError, match="session ticket_id does not match"):
+        service.submit_grill_answers(
+            "USR-01",
+            answers={"q1": "resposta"},
+            session=GrillSession(ticket_id="USR-02"),
+        )
+
+    assert service.get_ticket("USR-01").tags == [TAG_USER_DEMAND]
 
 
 def test_roadmap_integration_with_user_demands(temp_demands_env):

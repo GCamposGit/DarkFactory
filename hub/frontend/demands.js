@@ -584,7 +584,6 @@ function renderGrillModalSession(session) {
               type="radio" 
               name="grill_q_${escapeDemandsHtml(q.id)}" 
               value="${escapeDemandsHtml(opt.label)}" 
-              ${opt.is_recommended ? "checked" : ""}
               class="mt-0.5 text-emerald-500 focus:ring-0 bg-slate-950 border-slate-700"
             />
             <div class="min-w-0 flex-1">
@@ -619,33 +618,31 @@ function renderGrillModalSession(session) {
   `;
 }
 
-async function submitGrillModalAnswers(autoAccept = false) {
+async function submitGrillModalAnswers() {
   if (!currentGrillSession) return;
 
   const ticketId = currentGrillSession.ticket_id;
   const answers = {};
 
-  if (autoAccept) {
-    for (const q of currentGrillSession.questions) {
-      const rec = q.options.find((opt) => opt.is_recommended) || q.options[0];
-      if (rec) answers[q.id] = rec.label;
-    }
-  } else {
-    for (const q of currentGrillSession.questions) {
-      const customInput = document.getElementById(`grill_custom_${q.id}`);
-      const customVal = customInput?.value.trim();
-      if (customVal) {
-        answers[q.id] = customVal;
-      } else {
-        const checked = document.querySelector(`input[name="grill_q_${q.id}"]:checked`);
-        if (checked) {
-          answers[q.id] = checked.value;
-        } else {
-          const rec = q.options.find((opt) => opt.is_recommended) || q.options[0];
-          if (rec) answers[q.id] = rec.label;
-        }
+  // Silence never decides a material question: a question without an explicit
+  // custom answer or radio selection is simply left out of the payload, so the
+  // factory keeps it pending instead of adopting the recommended option.
+  for (const q of currentGrillSession.questions) {
+    const customInput = document.getElementById(`grill_custom_${q.id}`);
+    const customVal = customInput?.value.trim();
+    if (customVal) {
+      answers[q.id] = customVal;
+    } else {
+      const checked = document.querySelector(`input[name="grill_q_${q.id}"]:checked`);
+      if (checked) {
+        answers[q.id] = checked.value;
       }
     }
+  }
+
+  if (!Object.keys(answers).length) {
+    showToast("Nenhuma resposta explicita. O Grill continua pendente.", "info");
+    return;
   }
 
   const btn = document.getElementById("btn-grill-submit");
@@ -658,7 +655,7 @@ async function submitGrillModalAnswers(autoAccept = false) {
     const res = await hubNetFetch(`/api/demands/tickets/${encodeURIComponent(ticketId)}/grill/submit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: jsonStringify({ answers: answers, auto_accept_unanswered: true }),
+      body: jsonStringify({ answers: answers, session: currentGrillSession }),
     });
 
     if (!res.ok) {
@@ -667,6 +664,20 @@ async function submitGrillModalAnswers(autoAccept = false) {
     }
 
     const result = await res.json();
+    const next = result.continued_session;
+    if (next && Array.isArray(next.questions) && next.questions.length && next.status !== "answered") {
+      currentGrillSession = next;
+      renderGrillModalSession(next);
+      showToast("Rodada registrada. Ainda ha decisoes materiais pendentes.", "info");
+      return;
+    }
+
+    if (result.status === "waiting_human" && result.next_session) {
+      currentGrillSession = result.next_session;
+      renderGrillModalSession(result.next_session);
+      showToast(`Respostas salvas. Ainda há decisões materiais pendentes para ${ticketId}.`, "info");
+      return;
+    }
     showToast(`Ticket ${result.ticket_id} refinado com sucesso! (${result.summary_of_changes?.length || 0} alterações)`, "success");
     closeGrillModal();
     loadRecentDemands();

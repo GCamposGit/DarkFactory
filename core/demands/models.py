@@ -157,20 +157,29 @@ class GrillSession(BaseModel):
     project_id: str = Field(default="darkfac")
     status: str = Field(default="pending", description="Session status: pending, answered, skipped, refined")
     doc_insights: list[str] = Field(default_factory=list, description="High-signal insights gathered from project docs")
-    questions: list[GrillQuestion] = Field(default_factory=list, description="2 to 4 essential clarifying questions")
-    answers: dict[str, str] = Field(default_factory=dict, description="Answers supplied or auto-accepted")
+    questions: list[GrillQuestion] = Field(default_factory=list, description="At most three questions in the active owner round")
+    queued_questions: list[GrillQuestion] = Field(default_factory=list, description="Material owner questions preserved for later rounds")
+    resolved_questions: list[GrillQuestion] = Field(default_factory=list, description="Questions from earlier rounds retained for the audit record")
+    answers: dict[str, str] = Field(default_factory=dict, description="Answers explicitly supplied by the owner")
     engine_used: str = Field(default="heuristic_script")
     created_at: datetime = Field(default_factory=utc_now)
     completed_at: datetime | None = Field(default=None)
+
+    @property
+    def all_questions(self) -> list[GrillQuestion]:
+        """Return the full material queue, with the active round first."""
+        return [*self.resolved_questions, *self.questions, *self.queued_questions]
 
 
 class GrillAnswersPayload(BaseModel):
     """Answers submitted by user or client for a grill session."""
 
-    model_config = ConfigDict(extra="forbid")
+    # extra="ignore": clients may still send the retired `auto_accept_unanswered`
+    # field (silence never resolves a decision); it is dropped, not rejected.
+    model_config = ConfigDict(extra="ignore")
 
     answers: dict[str, str] = Field(..., description="Mapping of question_id to chosen option label or custom text")
-    auto_accept_unanswered: bool = Field(default=True, description="Whether to adopt recommended options for unanswered questions")
+    session: GrillSession = Field(..., description="Full session state, including queued material questions")
 
 
 class GrillRefinementResult(BaseModel):
@@ -183,3 +192,11 @@ class GrillRefinementResult(BaseModel):
     refined_ticket: UserTicket
     applied_answers: dict[str, str]
     summary_of_changes: list[str]
+    continued_session: GrillSession | None = Field(
+        default=None,
+        description="Next owner round when material questions remain unanswered",
+    )
+
+    status: str = Field(default="completed", description="waiting_human while material questions remain")
+    ready_for_spec: bool = True
+    next_session: GrillSession | None = Field(default=None, description="Updated session or next owner round when still pending")

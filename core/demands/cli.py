@@ -75,7 +75,11 @@ def _build_parser() -> argparse.ArgumentParser:
     # grill command
     grill_p = subparsers.add_parser("grill", help="Conduct clarifying Q&A (Grill) to stress scope and refine a ticket")
     grill_p.add_argument("ticket_id", help="Ticket ID (e.g. USR-09)")
-    grill_p.add_argument("--auto-accept", action="store_true", help="Auto-accept recommended options headlessly")
+    grill_p.add_argument(
+        "--auto-accept",
+        action="store_true",
+        help="Recusado: nao adota a opcao recomendada no lugar de uma resposta",
+    )
     grill_p.add_argument("--force-heuristic", action="store_true", help="Force deterministic questions without Ollama")
     grill_p.add_argument("--answers", default=None, help="JSON string with custom answers dict")
     grill_p.add_argument("--json", action="store_true", help="Output raw JSON")
@@ -122,6 +126,89 @@ def complete_ticket(ticket_id: str, sha: str, evidence: str, project: str = "dar
     AdmissionStore(state_root() / "admission.sqlite3").reset_budget(project, ticket_id)
     print(f"[OK] {ticket_id} concluido com {sha}; hold e orcamento liberados.")
     return 0
+
+
+def _print_grill_result(result, as_json: bool) -> int:
+    pending = "grill-pending" in result.refined_ticket.tags
+    if as_json:
+        print(result.model_dump_json(indent=2))
+    elif pending:
+        print(f"\n[PENDENTE] Ticket {result.ticket_id} segue aguardando resposta explicita.")
+        for change in result.summary_of_changes:
+            print(f"  - {change}")
+        nxt = result.continued_session
+        if nxt is not None:
+            for question in nxt.questions:
+                print(f"  ? {question.question}")
+    else:
+        print(f"\n[OK] Ticket {result.ticket_id} refinado com sucesso!")
+        for change in result.summary_of_changes:
+            print(f"  - {change}")
+    return 2 if pending else 0
+
+
+def _explicit_cli_answer(question) -> str | None:
+    print(f"\n- {question.question}")
+    if question.context_reason:
+        print(f"    (Motivo: {question.context_reason})")
+    for index, option in enumerate(question.options, 1):
+        mark = " [RECOMENDADO]" if option.is_recommended else ""
+        print(f"    {index}. {option.label}{mark}")
+    try:
+        choice = input("    Numero da opcao ou texto (vazio deixa pendente): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print("    (entrada encerrada; a pergunta continua pendente)")
+        return None
+    if not choice:
+        return None
+    if choice.isdigit() and 1 <= int(choice) <= len(question.options):
+        return question.options[int(choice) - 1].label
+    return choice
+
+
+def _run_grill_command(service, args) -> int:
+    if args.auto_accept and not args.answers:
+        print(
+            "[RECUSA] --auto-accept nao responde decisao material. Envie --answers com o texto escolhido.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        session = service.start_grill_session(args.ticket_id, force_heuristic=args.force_heuristic)
+    except KeyError as exc:
+        print(f"[ERRO] {exc}", file=sys.stderr)
+        return 1
+    if args.answers:
+        try:
+            parsed = json.loads(args.answers)
+        except json.JSONDecodeError as exc:
+            print(f"[ERRO] Formato de answers invalido (JSON esperado): {exc}", file=sys.stderr)
+            return 1
+        if not isinstance(parsed, dict):
+            print("[ERRO] answers deve ser um objeto JSON.", file=sys.stderr)
+            return 1
+        result = service.submit_grill_answers(
+            args.ticket_id,
+            {str(key): str(value) for key, value in parsed.items()},
+            session=session,
+        )
+        return _print_grill_result(result, args.json)
+    while True:
+        answers: dict[str, str] = {}
+        for question in session.questions:
+            chosen = _explicit_cli_answer(question)
+            if chosen:
+                answers[question.id] = chosen
+        if session.questions and not answers:
+            print("[PENDENTE] Nenhuma resposta explicita. O Grill continua aberto.")
+            return 2
+        result = service.submit_grill_answers(args.ticket_id, answers, session=session)
+        nxt = result.continued_session
+        moved = nxt is not None and [item.id for item in nxt.questions] != [item.id for item in session.questions]
+        if not moved:
+            return _print_grill_result(result, args.json)
+        session = nxt
+        print("\nProxima rodada:")
 
 
 def main() -> int:
@@ -260,65 +347,7 @@ def main() -> int:
             return 1
 
     elif args.command == "grill":
-        try:
-            session = service.start_grill_session(args.ticket_id, force_heuristic=args.force_heuristic)
-        except KeyError as exc:
-            print(f"[ERRO] {exc}", file=sys.stderr)
-            return 1
-
-        answers: dict[str, str] = {}
-        if args.answers:
-            try:
-                answers = json.loads(args.answers)
-            except Exception as e:
-                print(f"[ERRO] Formato de answers inválido (JSON esperado): {e}", file=sys.stderr)
-                return 1
-        elif args.auto_accept:
-            for q in session.questions:
-                rec = next((opt for opt in q.options if opt.is_recommended), q.options[0] if q.options else None)
-                if rec:
-                    answers[q.id] = rec.label
-        else:
-            print(f"\n🔥 === Sessão de Grill: [{session.ticket_id}] ===")
-            if session.doc_insights:
-                print("\n📚 Contexto e Insights do Projeto:")
-                for ins in session.doc_insights:
-                    print(f"  * {ins}")
-
-            print("\nPerguntas de Esclarecimento:")
-            for i, q in enumerate(session.questions, 1):
-                print(f"\n[{i}] {q.question}")
-                if q.context_reason:
-                    print(f"    (Motivo: {q.context_reason})")
-                for o_idx, opt in enumerate(q.options, 1):
-                    rec_tag = " [RECOMENDADO]" if opt.is_recommended else ""
-                    print(f"    {o_idx}. {opt.label}{rec_tag}")
-
-                try:
-                    choice = input("\n    Escolha o número ou digite resposta personalizada [Padrão: 1]: ").strip()
-                except (EOFError, KeyboardInterrupt):
-                    choice = "1"
-
-                if not choice or choice == "1":
-                    rec = next((opt for opt in q.options if opt.is_recommended), q.options[0] if q.options else None)
-                    answers[q.id] = rec.label if rec else ""
-                elif choice.isdigit() and 1 <= int(choice) <= len(q.options):
-                    answers[q.id] = q.options[int(choice) - 1].label
-                else:
-                    answers[q.id] = choice
-
-        result = service.submit_grill_answers(args.ticket_id, answers, session=session)
-        if args.json:
-            print(result.model_dump_json(indent=2))
-        else:
-            print(f"\n[OK] Ticket {result.ticket_id} refinado com sucesso!")
-            print(f"Alterações aplicadas:")
-            for ch in result.summary_of_changes:
-                print(f"  ✓ {ch}")
-            print(f"\nNon-goals atuais:")
-            for ng in result.refined_ticket.non_goals:
-                print(f"  - {ng}")
-        return 0
+        return _run_grill_command(service, args)
 
     return 0
 
