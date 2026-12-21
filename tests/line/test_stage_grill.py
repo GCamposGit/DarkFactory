@@ -7,20 +7,25 @@ queued, and silence never selects the recommended option.
 
 from __future__ import annotations
 
+import io
 import json
+import urllib.request
 from types import SimpleNamespace
+
+import pytest
+from pydantic import ValidationError
 
 from core.demands.grill import (
     DemandGrillEngine,
     advance_grill_round,
     filter_owner_questions,
-    render_adr,
 )
 from core.demands.integrated_service import IntegratedIntakeService
 from core.demands.models import GrillQuestion, GrillQuestionOption, GrillSession, UserTicket
 from core.demands.service import DemandsService
 from core.demands.store import DemandsStore
-from core.line import stage_grill
+from core.line import stage_grill, ticket_engine, workspace
+from core.workflow.contracts import DecisionType, GrillDecision
 
 
 def _option(question_id: str, label: str, recommended: bool = False) -> GrillQuestionOption:
@@ -84,7 +89,111 @@ def test_question_cap_keeps_material_decisions_and_drops_technical_ones():
     kept, dropped = filter_owner_questions(questions)
     assert [item.id for item in kept] == ["q1", "q2", "q3", "q4", "q5", "secret"]
     assert [item.id for item in dropped] == ["tech"]
-    assert "origem=factory_decision" in render_adr(dropped)
+    assert dropped[0].decision_type is DecisionType.REVERSIBLE_TECHNICAL
+
+
+@pytest.mark.parametrize(
+    ("question", "category", "label", "expected"),
+    [
+        ("Por que mudar?", "Objective", "reversible_technical", "objective"),
+        ("Como medir?", "success", "empirical_uncertainty", "success"),
+        ("Qual a regra de negócio do desconto?", "technical", "empirical_uncertainty", "business"),
+        ("Qual API key usar?", "technical", "reversible_technical", "new_secret"),
+        ("Quem aprova a entrega?", "validation", "reversible_technical", "acceptance"),
+        ("Quais perfis podem ver?", "permissions", "owner_choice", "business"),
+    ],
+)
+def test_owner_question_stays_with_the_owner_whatever_the_model_labels(question, category, label, expected):
+    item = GrillQuestion(id="q_1", question=question, category=category, decision_type=DecisionType(label))
+    kept, dropped = filter_owner_questions([item])
+    assert dropped == []
+    assert (kept[0].category, kept[0].decision_type) == (expected, DecisionType.OWNER_CHOICE)
+
+
+def _model_item(text: str, category: str, kind: str, options: int = 2) -> dict[str, object]:
+    labels = [{"id": "a b", "label": f"{text} {n}", "is_recommended": n == 0} for n in range(options)]
+    return {"id": "q 1", "question": text, "category": category, "decision_type": kind, "options": labels}
+
+
+def _model_service(tmp_path, monkeypatch, items):
+    """Service whose local model always returns ``items`` (every id repeated on purpose)."""
+    body = json.dumps({"response": json.dumps({"questions": items})}).encode("utf-8")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(body))
+    store = DemandsStore(tmp_path / "demands.json")
+    store.save_ticket(_ticket())
+    service = DemandsService(store=store)
+    monkeypatch.setattr(service.specifier, "get_available_local_model", lambda: "fake")
+    return service, store
+
+
+def test_model_grill_records_every_type_and_reaches_the_planning_artifact(tmp_path, monkeypatch):
+    service, store = _model_service(tmp_path, monkeypatch, [
+        _model_item("Qual a meta?", "success", "owner_choice"),
+        _model_item("Qual o limite mensal?", "business", "owner_choice"),
+        _model_item("Qual conta usar?", "new_secret", "owner_choice", options=0),
+        _model_item("Qual o limite da API do fornecedor?", "technical", "researchable_fact"),
+        _model_item("Qual biblioteca?", "technical", "reversible_technical"),
+        _model_item("Qual prompt acerta mais?", "technical", "empirical_uncertainty"),
+    ])
+    session = service.start_grill_session("USR-446")
+    assert [q.id for q in session.questions] == ["q_success", "q_business", "q_new_secret"]
+
+    # Persisted before any answer, and an uncertainty has no chosen side.
+    saved = {d.decision_type: d for d in store.get_ticket("USR-446").grill_decisions}
+    assert set(saved) == set(DecisionType) - {DecisionType.OWNER_CHOICE}
+    assert saved[DecisionType.REVERSIBLE_TECHNICAL].is_answered()
+    assert not saved[DecisionType.EMPIRICAL_UNCERTAINTY].is_answered()
+    assert not saved[DecisionType.RESEARCHABLE_FACT].is_answered()
+
+    # Reopening resumes the pending round without the confirmed answer.
+    service.submit_grill_answers("USR-446", {"q_success": "vender 10"}, session=session)
+    resumed = service.start_grill_session("USR-446")
+    assert [q.id for q in resumed.questions] == ["q_business", "q_new_secret"]
+
+    # A client session that lost a question cannot close the grill.
+    trimmed = resumed.model_copy(update={"questions": resumed.questions[:1], "resolved_questions": [], "answers": {}})
+    partial = service.submit_grill_answers("USR-446", {"q_business": "100"}, session=trimmed)
+    assert partial.status == "waiting_human"
+    assert [q.id for q in partial.next_session.questions] == ["q_new_secret"]
+    done = service.submit_grill_answers("USR-446", {"q_new_secret": "conta X"}, session=partial.next_session)
+    assert done.ready_for_spec is True
+
+    ws = workspace.RunWorkspace(
+        project_id="darkfac", run_id="USR-446", branch="b", base_sha="0" * 40, path=tmp_path / "ws"
+    )
+    ticket_engine.write_grill(ws, store.get_ticket("USR-446"))
+    text = (workspace.context_dir(ws) / "GRILL.md").read_text(encoding="utf-8")
+    owner, rest = text.split("### Fatos pesquisaveis")
+    fact, rest = rest.split("### Decisoes tecnicas reversiveis")
+    technical, empirical = rest.split("### Incertezas empiricas")
+    assert "Decisao: vender 10" in owner and "Decisao: conta X" in owner
+    assert "Evidencia: USR-446/grill/q_success" in owner and "Origem: human_response" in owner
+    assert "PENDENTE: pesquisar" in fact
+    assert "Decisao: Qual biblioteca? 0" in technical and "Origem: factory_decision:ollama:fake" in technical
+    assert "Validade:" in technical
+    assert "Decisao: PENDENTE A EXPERIMENTAR" in empirical and "Alternativas: " in empirical
+
+    # The model asks the same things again after the grill: nothing confirmed comes back.
+    again = service.start_grill_session("USR-446")
+    asked = {q.question for q in again.all_questions}
+    assert not asked & {"Qual a meta?", "Qual o limite mensal?", "Qual conta usar?"}
+    assert "q_success" not in {q.id for q in again.all_questions}
+    assert len(store.get_ticket("USR-446").grill_decisions) == 6
+
+
+def test_decision_contract_reads_old_records_and_requires_evidence_for_open_types():
+    old = {
+        "decision_id": "dec_1", "question": "Q?", "decision_source": "human_response", "response": "sim",
+        "alternatives": [{"alternative_id": i, "label": i, "consequence": i} for i in ("a", "b")],
+    }
+    assert GrillDecision.model_validate(old).decision_type is DecisionType.OWNER_CHOICE
+    assert UserTicket.model_validate({"id": "USR-1", "title": "Antigo"}).grill_decisions == []
+    assert GrillSession.model_validate({"ticket_id": "USR-1"}).factory_decisions == []
+    for kind in ("empirical_uncertainty", "researchable_fact"):
+        with pytest.raises(ValidationError, match="requires evidence"):
+            GrillDecision.model_validate({**old, "decision_type": kind})
+        settled = GrillDecision.model_validate({**old, "decision_type": kind, "evidence_refs": ["exp:1"]})
+        assert settled.is_answered()
 
 
 def test_silence_does_not_select_the_recommended_option(tmp_path):

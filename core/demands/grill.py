@@ -6,7 +6,7 @@ prior to entering the PIV development loop.
 Key capabilities:
 1. ProjectDocScout: Reads repository documentation (MISSION.md, README.md, docs/)
    to educate the engine on existing architecture and inviolable boundaries.
-2. DemandGrillEngine: Formulates 2 to 4 essential, surgical questions with
+2. DemandGrillEngine: Classifies open decisions and asks the owner only the material ones, with
    pre-filled recommended alternatives and open write-in text ($0.00 cost guaranteed).
 3. TicketRefiner: Applies answers into the UserTicket (problem, non-goals,
    acceptance criteria, reachability) and produces a transparent audit trail.
@@ -16,14 +16,18 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 
 from core.demands.contracts_adapter import (
-    GrillAlternative,
-    GrillDecision,
-    GrillPendingQuestion,
+    DecisionType,
     GrillRecord,
     build_grill_record,
+    factory_decision,
+    merge_decisions,
+    normalized_question,
+    owner_decision,
+    pending_question,
 )
 from core.demands.models import (
     GrillQuestion,
@@ -42,13 +46,27 @@ from core.demands.readiness import (
 )
 from core.demands.specifier import DemandSpecifier, _extract_json_object
 from core.roadmap.models import utc_now
+from core.workflow.contracts import GrillDecision
 
 logger = logging.getLogger(__name__)
 
-# Closed set of questions the owner may be asked (USR-375 S6). Anything else is technical:
-# it is decided by the factory and recorded as an ADR in the run workspace.
+# Closed set of questions the owner may be asked (USR-375 S6). Anything else stays with the factory:
+# it is classified, recorded on the ticket and shown to planning in GRILL.md (USR-450).
 OWNER_CATEGORIES: frozenset[str] = frozenset({"objective", "success", "business", "new_secret", "acceptance"})
 MAX_OWNER_QUESTIONS = 3
+# One answer settles these for the whole demand, however a model rephrases the question.
+_SINGLE_ANSWER_CATEGORIES = ("objective", "acceptance")
+# A model may mislabel an owner question as technical or empirical; its own words give it away.
+_OWNER_MARKERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (category, re.compile(pattern, re.IGNORECASE))
+    for category, pattern in (
+        ("new_secret", r"\b(?:segredos?|senhas?|credencia(?:l|is)|api[ _-]?keys?|chaves? de api)\b"),
+        ("acceptance", r"\b(?:quem (?:aprova|aceita|valida)|aceite (?:final|d[oa]))\b"),
+        ("success", r"\b(?:crit[eé]rios? de sucesso|saberemos que deu certo)\b"),
+        ("objective", r"\b(?:qual (?:[eé] )?o objetivo|objetivo d[aeo])\b"),
+        ("business", r"\b(?:regras? de neg[oó]cio|pre[cç]os?)\b"),
+    )
+)
 
 
 def _owner_question(qid: str, category: str, text: str, reason: str, labels: list[str]) -> GrillQuestion:
@@ -57,6 +75,7 @@ def _owner_question(qid: str, category: str, text: str, reason: str, labels: lis
         question=text,
         context_reason=reason,
         category=category,
+        decision_type=DecisionType.OWNER_CHOICE,
         options=[
             GrillQuestionOption(id=f"{qid}_{i + 1}", label=lab, is_recommended=(i == 0))
             for i, lab in enumerate(labels)
@@ -65,8 +84,20 @@ def _owner_question(qid: str, category: str, text: str, reason: str, labels: lis
     )
 
 
+def _owner_category(q: GrillQuestion) -> str | None:
+    """Owner category of the question, or None. The factory label never outranks an owner marker."""
+    category = q.category.strip().lower()
+    if category in OWNER_CATEGORIES:
+        return category
+    by_id = re.sub(r"^q_|_\d+$", "", q.id.strip().lower())
+    if by_id in OWNER_CATEGORIES:
+        return by_id
+    marked = next((name for name, pattern in _OWNER_MARKERS if pattern.search(q.question)), None)
+    return marked or ("business" if q.decision_type is DecisionType.OWNER_CHOICE else None)
+
+
 def filter_owner_questions(questions: list[GrillQuestion]) -> tuple[list[GrillQuestion], list[GrillQuestion]]:
-    """Split into (all owner questions, technical questions decided by the factory).
+    """Split into (all owner questions, questions the factory decides, researches or tests).
 
     MAX_OWNER_QUESTIONS limits presentation per round; it never changes ownership
     or drops a material decision from the queue.
@@ -74,9 +105,12 @@ def filter_owner_questions(questions: list[GrillQuestion]) -> tuple[list[GrillQu
     kept: list[GrillQuestion] = []
     dropped: list[GrillQuestion] = []
     for q in questions:
-        if q.category not in OWNER_CATEGORIES:
+        category = _owner_category(q)
+        if category is None:
+            q.decision_type = q.decision_type or DecisionType.REVERSIBLE_TECHNICAL
             dropped.append(q)
             continue
+        q.category, q.decision_type = category, DecisionType.OWNER_CHOICE
         if q.options and not any(o.is_recommended for o in q.options):
             q.options[0].is_recommended = True
         kept.append(q)
@@ -122,13 +156,66 @@ def advance_grill_round(session: GrillSession, answers: dict[str, str]) -> Grill
     )
 
 
-def render_adr(dropped: list[GrillQuestion]) -> str:
-    """Short ADR text for technical questions the factory decided on its own."""
-    lines = ["# ADR (decisoes tecnicas da fabrica; origem=factory_decision)"]
-    for q in dropped:
-        rec = next((o.label for o in q.options if o.is_recommended), q.options[0].label if q.options else "padrao conservador")
-        lines.append(f"- {q.question} -> {rec}")
-    return "\n".join(lines)
+def _unique_id(raw: object, fallback: str, used: set[str]) -> str:
+    """Contract-safe identifier that never collides, so no question or answer overwrites another."""
+    base = re.sub(r"[^A-Za-z0-9._-]+", "_", str(raw or "")).strip("._-")[:80] or fallback
+    candidate, n = base, 2
+    while candidate in used:
+        candidate, n = f"{base}_{n}", n + 1
+    used.add(candidate)
+    return candidate
+
+
+def _parse_model_questions(items: object) -> list[GrillQuestion]:
+    """Questions of the model reply. One without options is kept: the owner answers it by text."""
+    questions: list[GrillQuestion] = []
+    used: set[str] = set()
+    for item in items if isinstance(items, list) else []:
+        text = str(item.get("question") or "").strip()
+        if not text:
+            continue
+        option_ids: set[str] = set()
+        kind = str(item.get("decision_type") or "").strip().lower()
+        questions.append(GrillQuestion(
+            id=_unique_id(item.get("id"), "q", used),
+            question=text,
+            context_reason=str(item.get("context_reason") or ""),
+            category=str(item.get("category") or "technical"),
+            decision_type=DecisionType(kind) if kind in {t.value for t in DecisionType} else None,
+            options=[
+                GrillQuestionOption(
+                    id=_unique_id(opt.get("id"), "opt", option_ids),
+                    label=opt["label"],
+                    is_recommended=bool(opt.get("is_recommended", False)),
+                    description=opt.get("description"),
+                )
+                for opt in item.get("options") or []
+                if opt.get("label")
+            ],
+        ))
+    return questions
+
+
+def _confirmed(ticket: UserTicket) -> list[GrillDecision]:
+    """Owner decisions already answered for this demand."""
+    return [d for d in ticket.grill_decisions if d.decision_type is DecisionType.OWNER_CHOICE and d.is_answered()]
+
+
+def _is_category_confirmed(ticket: UserTicket, category: str) -> bool:
+    return any(re.fullmatch(rf"dec_q_{category}(?:_\d+)?", d.decision_id) for d in _confirmed(ticket))
+
+
+def _open_owner_questions(ticket: UserTicket, questions: list[GrillQuestion]) -> list[GrillQuestion]:
+    """Drop what the owner already confirmed and key the rest by category (``q_success``, ``q_success_2``)."""
+    asked = {normalized_question(d.question) for d in _confirmed(ticket)}
+    used = {d.decision_id.removeprefix("dec_") for d in ticket.grill_decisions}
+    still_open: list[GrillQuestion] = []
+    for q in questions:
+        single = q.category in _SINGLE_ANSWER_CATEGORIES and _is_category_confirmed(ticket, q.category)
+        if single or normalized_question(q.question) in asked:
+            continue
+        still_open.append(q.model_copy(update={"id": _unique_id(f"q_{q.category}", "q", used)}))
+    return still_open
 
 
 class ProjectDocScout:
@@ -250,6 +337,7 @@ class DemandGrillEngine:
                 ["auto: a fabrica conclui quando os testes de aceite passarem",
                  "owner: eu confirmo o resultado antes de concluir"],
             ))
+        questions = [q for q in questions if not _is_category_confirmed(ticket, q.category)]
         return GrillSession(
             ticket_id=ticket.id,
             project_id=ticket.project_id,
@@ -275,7 +363,11 @@ class DemandGrillEngine:
         system_prompt = (
             "Você é o Arquiteto Líder da Dark Factory conduzindo uma sessão de Q&A rápida (Grill) "
             "com o originador da demanda para estressar escopo, non-goals e reachability. "
-            "Formule no maximo 3 perguntas, SOMENTE ao dono do produto (objetivo, sucesso, negocio, segredo novo, aceite); nunca perguntas tecnicas. Cada pergunta DEVE conter de 2 a 3 opções "
+            "Classifique cada decisão aberta em 'decision_type': owner_choice (só o dono do produto responde: "
+            "objetivo, sucesso, negocio, segredo novo, aceite; no maximo 3), researchable_fact (a resposta existe em "
+            "documento ou codigo), reversible_technical (escolha tecnica que a fabrica pode desfazer) ou "
+            "empirical_uncertainty (ninguem sabe sem medir; as opcoes sao as alternativas a comparar). "
+            "Nao repita decisoes ja confirmadas. Cada pergunta DEVE conter de 2 a 3 opções "
             "prováveis (a melhor marcada com 'is_recommended': true). "
             "Responda APENAS em JSON estrito no formato:\n"
             "{\n"
@@ -284,7 +376,8 @@ class DemandGrillEngine:
             '      "id": "q_1",\n'
             '      "question": "...",\n'
             '      "context_reason": "...",\n'
-            '      "category": "objective|success|business|new_secret|acceptance",\n'
+            '      "decision_type": "owner_choice|researchable_fact|reversible_technical|empirical_uncertainty",\n'
+            '      "category": "objective|success|business|new_secret|acceptance|technical",\n'
             '      "options": [\n'
             '        {"id": "opt_1", "label": "...", "is_recommended": true, "description": "..."},\n'
             '        {"id": "opt_2", "label": "...", "is_recommended": false, "description": "..."}\n'
@@ -300,6 +393,8 @@ class DemandGrillEngine:
             f"- Problema: {ticket.problem_statement}\n"
             f"- Non-goals atuais: {', '.join(ticket.non_goals)}\n"
             f"- Insights da documentação do projeto: {'; '.join(doc_insights)}\n"
+            f"- Decisões já confirmadas pelo dono: "
+            f"{'; '.join(f'{d.question} -> {d.response}' for d in _confirmed(ticket)) or 'nenhuma'}\n"
         )
 
         payload = {
@@ -324,35 +419,14 @@ class DemandGrillEngine:
             raw = data.get("response", "").strip()
             parsed = _extract_json_object(raw)
 
-            questions: list[GrillQuestion] = []
-            for item in parsed.get("questions", []):
-                options = [
-                    GrillQuestionOption(
-                        id=opt.get("id", f"opt_{idx}"),
-                        label=opt.get("label", ""),
-                        is_recommended=bool(opt.get("is_recommended", False)),
-                        description=opt.get("description"),
-                    )
-                    for idx, opt in enumerate(item.get("options", []))
-                    if opt.get("label")
-                ]
-                if options:
-                    questions.append(
-                        GrillQuestion(
-                            id=item.get("id", f"q_{len(questions)+1}"),
-                            question=item.get("question", ""),
-                            context_reason=item.get("context_reason", ""),
-                            category=item.get("category", "technical"),
-                            options=options,
-                            allow_custom_input=True,
-                        )
-                    )
-
-            questions, dropped = filter_owner_questions(questions)
-            if dropped:
-                logger.info("grill: %d technical question(s) dropped\n%s", len(dropped), render_adr(dropped))
+            questions, delegated = filter_owner_questions(_parse_model_questions(parsed.get("questions")))
+            questions = _open_owner_questions(ticket, questions)
+            engine = f"ollama:{model}"
+            decisions = [factory_decision(q, engine) for q in delegated]
             if not questions:
-                return self._generate_heuristic(ticket, doc_insights)
+                return self._generate_heuristic(ticket, doc_insights).model_copy(
+                    update={"factory_decisions": decisions}
+                )
 
             active_questions, queued_questions = _paginate_owner_questions(questions)
             return GrillSession(
@@ -362,7 +436,8 @@ class DemandGrillEngine:
                 doc_insights=doc_insights,
                 questions=active_questions,
                 queued_questions=queued_questions,
-                engine_used=f"ollama:{model}",
+                factory_decisions=decisions,
+                engine_used=engine,
                 created_at=utc_now(),
             )
 
@@ -501,6 +576,7 @@ class DemandGrillEngine:
             record = build_grill_record(
                 ticket,
                 doc_insights=doc_insights,
+                decisions=ticket.grill_decisions,
                 ready_for_spec=True,
                 readiness_justification="Demanda clara pelo contexto; requisitos, escopo e non-goals delimitados.",
             )
@@ -509,52 +585,12 @@ class DemandGrillEngine:
         logger.info(f"Demand {ticket.id} has material ambiguities: {reasons}. Initiating clarifying Grill questions.")
         session = self.start_grill(ticket, force_heuristic=force_heuristic, timeout=timeout)
 
-        pending_questions: list[GrillPendingQuestion] = []
-        candidate_decisions: list[GrillDecision] = []
-
-        for q in session.all_questions:
-            pending_questions.append(
-                GrillPendingQuestion(
-                    question_id=q.id,
-                    question=q.question[:240],
-                    impact=(q.context_reason or "Define escopo e validação")[:240],
-                    depends_on_human=True,
-                )
-            )
-            alternatives = [
-                GrillAlternative(
-                    alternative_id=opt.id,
-                    label=opt.label[:240],
-                    consequence=(opt.description or opt.label)[:240],
-                )
-                for opt in q.options
-            ]
-            extras = (
-                (f"{q.id}_fallback", "Adotar padrão conservador da Dark Factory", "Mantém execução mínima segura"),
-                (f"{q.id}_fallback_b", "Resposta explicita do owner", "Sem opcao predefinida; o owner responde por texto"),
-            )
-            for alt_id, label, consequence in extras:
-                if len(alternatives) >= 2:
-                    break
-                alternatives.append(
-                    GrillAlternative(alternative_id=alt_id, label=label, consequence=consequence)
-                )
-            candidate_decisions.append(
-                GrillDecision(
-                    decision_id=f"dec_{q.id}",
-                    question=q.question[:240],
-                    alternatives=alternatives,
-                    selected_alternative_id=None,
-                    response=None,
-                    decision_source="pending_grill",
-                    is_material=True,
-                )
-            )
-
+        pending_questions = [pending_question(q) for q in session.all_questions]
+        open_decisions = [owner_decision(ticket.id, q) for q in session.all_questions]
         record = build_grill_record(
             ticket,
             doc_insights=doc_insights,
-            decisions=candidate_decisions,
+            decisions=merge_decisions(ticket.grill_decisions, [*session.factory_decisions, *open_decisions]),
             pending_questions=pending_questions,
             ready_for_spec=False,
             readiness_justification=f"Demanda aguardando esclarecimento de {len(pending_questions)} questão(ões) pelo owner.",
@@ -578,62 +614,20 @@ class DemandGrillEngine:
         session = advance_grill_round(session, answers)
         explicit_answers = dict(session.answers)
         refinement = self.refine_ticket(ticket, explicit_answers, session=session)
-        effective_answers = dict(refinement.applied_answers)
-
-        decisions: list[GrillDecision] = []
-        pending_questions: list[GrillPendingQuestion] = []
-        for q in session.all_questions:
-            ans = effective_answers.get(q.id, "").strip()
-            matched_opt = next((opt for opt in q.options if opt.id == ans or opt.label == ans), None)
-
-            alternatives = [
-                GrillAlternative(
-                    alternative_id=opt.id,
-                    label=opt.label[:240],
-                    consequence=(opt.description or opt.label)[:240],
-                )
-                for opt in q.options
-            ]
-            extras = (
-                (f"{q.id}_fallback", "Padrão conservador DarkFac", "Execução headless mínima"),
-                (f"{q.id}_fallback_b", "Resposta explicita do owner", "Sem opcao predefinida; o owner responde por texto"),
-            )
-            for alt_id, label, consequence in extras:
-                if len(alternatives) >= 2:
-                    break
-                alternatives.append(
-                    GrillAlternative(alternative_id=alt_id, label=label, consequence=consequence)
-                )
-
-            answered = bool(ans)
-            selected_id = matched_opt.id if matched_opt else None
-            source = "human_response" if answered else "pending_grill"
-            if not answered:
-                pending_questions.append(
-                    GrillPendingQuestion(
-                        question_id=q.id,
-                        question=q.question[:240],
-                        impact=(q.context_reason or "Define escopo e validação")[:240],
-                        depends_on_human=True,
-                    )
-                )
-
-            decisions.append(
-                GrillDecision(
-                    decision_id=f"dec_{q.id}",
-                    question=q.question[:240],
-                    alternatives=alternatives,
-                    selected_alternative_id=selected_id,
-                    response=ans or None,
-                    decision_source=source,
-                    is_material=True,
-                )
-            )
+        answers_by_id = refinement.applied_answers
+        owner = [owner_decision(ticket.id, q, answers_by_id.get(q.id, "")) for q in session.all_questions]
+        pending_questions = [pending_question(q) for q in session.all_questions if not answers_by_id.get(q.id)]
+        # The ticket keeps what is settled or delegated; open owner questions stay in the session.
+        kept = merge_decisions(
+            ticket.grill_decisions, [*session.factory_decisions, *(d for d in owner if d.is_answered())]
+        )
+        refined = refinement.refined_ticket.model_copy(update={"grill_decisions": kept})
+        refinement = refinement.model_copy(update={"refined_ticket": refined})
 
         grill_record = build_grill_record(
             refinement.refined_ticket,
             doc_insights=session.doc_insights,
-            decisions=decisions,
+            decisions=merge_decisions(kept, owner),
             pending_questions=pending_questions,
             ready_for_spec=not pending_questions,
             readiness_justification=(

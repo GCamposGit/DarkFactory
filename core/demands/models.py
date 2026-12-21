@@ -14,6 +14,7 @@ from core.roadmap.models import (
     RoadmapItemType,
     utc_now,
 )
+from core.workflow.contracts import DecisionType, GrillDecision
 
 TAG_USER_DEMAND = "user-demand"
 TAG_CODE_REVIEW = "code-review"
@@ -76,6 +77,9 @@ class UserTicket(BaseModel):
     suggested_files: list[str] = Field(default_factory=list)
     estimated_complexity: str = Field(default="medium")
     dependencies: list[str] = Field(default_factory=list)
+    grill_decisions: list[GrillDecision] = Field(
+        default_factory=list, description="Owner answers and factory-side decisions recorded by the Grill (USR-450)"
+    )
 
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
@@ -146,6 +150,7 @@ class GrillQuestion(BaseModel):
     category: str = Field(default="scope", description="Category: scope, non_goals, architecture, or validation")
     options: list[GrillQuestionOption] = Field(default_factory=list, description="Pre-filled probable options")
     allow_custom_input: bool = Field(default=True, description="Whether the user can write a custom answer")
+    decision_type: DecisionType | None = Field(default=None, description="Classification; None in older sessions")
 
 
 class GrillSession(BaseModel):
@@ -161,6 +166,9 @@ class GrillSession(BaseModel):
     queued_questions: list[GrillQuestion] = Field(default_factory=list, description="Material owner questions preserved for later rounds")
     resolved_questions: list[GrillQuestion] = Field(default_factory=list, description="Questions from earlier rounds retained for the audit record")
     answers: dict[str, str] = Field(default_factory=dict, description="Answers explicitly supplied by the owner")
+    factory_decisions: list[GrillDecision] = Field(
+        default_factory=list, description="Technical choices, facts and uncertainties kept out of the owner queue"
+    )
     engine_used: str = Field(default="heuristic_script")
     created_at: datetime = Field(default_factory=utc_now)
     completed_at: datetime | None = Field(default=None)

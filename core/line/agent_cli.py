@@ -219,6 +219,9 @@ class AgentResult(BaseModel):
     # True when that reason is ``length`` or ``completion_tokens`` reached the paid ceiling.
     truncated: bool = False
     cost_usd: Optional[float] = None
+    # ``True`` only when the provider/CLI reported the charge. ``False`` means a price-derived
+    # estimate; ``None`` means that no cost provenance was available.
+    cost_is_measured: Optional[bool] = None
     error_kind: ErrorKind = None
     reset_at: Optional[datetime] = None
     # Subprocess diagnostics (claude/codex/grok/antigravity). `stderr_tail` is the redacted last
@@ -2503,7 +2506,12 @@ def _run_openrouter_agent(req: AgentRequest, model: str) -> Optional[AgentResult
     record_openrouter_edits(len(edited))
     # `run_agent` grava este resultado no ModelUsageLedger com `ticket_id` e `cost_usd`: sem custo aqui o
     # teto por execucao (`run_caps.openrouter_usd`) nao enxerga o gasto do agente.
-    return result.model_copy(update={"harness": "openrouter", "model": model, "cost_usd": _openrouter_agent_cost(result, model)})
+    return result.model_copy(update={
+        "harness": "openrouter",
+        "model": model,
+        "cost_usd": _openrouter_agent_cost(result, model),
+        "cost_is_measured": False,
+    })
 
 
 def _openrouter_agent_cost(result: AgentResult, model: str) -> Optional[float]:
@@ -2602,6 +2610,7 @@ def _run_openrouter(req: AgentRequest) -> AgentResult:
         model_source="provider_reported" if response.model else "gateway_request",
         effort=str(reported_effort) if reported_effort else None,
         duration_s=duration, usage=usage, cost_usd=cost_usd,
+        cost_is_measured=response.is_measured,
         finish_reason=_finish_reason(response),
         truncated=_openrouter_truncated(response),
         execution_parameters={
@@ -2669,6 +2678,10 @@ def run_agent(req: AgentRequest) -> AgentResult:
     started_at = datetime.now(timezone.utc)
     res = runner(req)
     finished_at = datetime.now(timezone.utc)
+    if res.cost_usd is not None and res.cost_is_measured is None:
+        # Claude/Codex/Grok CLI costs come from their provider result payload. OpenRouter's two
+        # adapters set this field explicitly because one path is price-derived.
+        res = res.model_copy(update={"cost_is_measured": True})
     if token is not None and token.is_cancelled():
         # The runner's own verdict (partial output, a crash from the kill) is meaningless: the owner
         # cancelled the run, so the call is reported as `cancelled` and nothing downstream retries it.

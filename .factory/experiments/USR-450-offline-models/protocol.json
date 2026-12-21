@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "frozen_protocol": {
+    "protocol": {
+      "experiment_id": "USR-450",
+      "mode": "offline_models",
+      "question": "O modelo do papel distill.openrouter pode substituir o de review.openrouter em leitura curta com resposta estruturada?",
+      "hypothesis": "O modelo de distill mantem a qualidade minima nas tarefas de leitura e reduz em ao menos 20% o custo por tarefa aceita",
+      "control_id": "review-openrouter",
+      "variants": [
+        {
+          "variant_id": "review-openrouter",
+          "version": "openai/gpt-6-luna",
+          "artifact_ref": "papel review.openrouter; prompt da tarefa; max_tokens=4096; reasoning padrao do provedor"
+        },
+        {
+          "variant_id": "distill-openrouter",
+          "version": "deepseek/deepseek-v4.1-flash",
+          "artifact_ref": "papel distill.openrouter; prompt da tarefa; max_tokens=4096; reasoning desligado"
+        }
+      ],
+      "comparison_unit": "task",
+      "tasks": [
+        {
+          "task_id": "causa-01",
+          "split": "selection",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\nworker iniciou pytest as 10:00:00\n10:50:00 supervisor: limite de 3000 s atingido, enviando SIGKILL\nprocesso terminou com codigo 137\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"timeout\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-02",
+          "split": "selection",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\nPOST /v1/chat/completions -> 401\n{\"error\": \"invalid api key\"}\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"credencial\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-03",
+          "split": "selection",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\ncollected 12 items\ntests/test_total.py::test_desconto FAILED\nE  assert 90.0 == 85.0\n1 failed, 11 passed\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"teste\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-04",
+          "split": "selection",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\nTraceback (most recent call last):\n  File \"app.py\", line 3, in <module>\n    import httpx\nModuleNotFoundError: No module named 'httpx'\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"dependencia\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-05",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\nHTTP 429 do provedor\nmensagem: weekly usage limit reached, resets on Monday\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"cota\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-06",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\ngit rebase origin/main\nCONFLICT (content): Merge conflict in core/fila.py\nerror: could not apply 3f2a1bc\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"conflito_git\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-07",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\ndocker build etapa 7/9\nwrite /var/lib/docker/tmp/layer.tar: no space left on device\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"ambiente\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-08",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\ngit push origin ticket/abc\nremote: Permission denied\nfatal: Authentication failed for repositorio remoto\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"credencial\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-09",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\npip check\nservico-x 2.1 requires pydantic>=2.0, but you have pydantic 1.10.13\nImportError: cannot import name 'field_validator' from 'pydantic'\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"dependencia\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-10",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\nGET /health tentativa 1: conectado, aguardando resposta\nsubprocess.TimeoutExpired: Command 'smoke.py' timed out after 120 seconds\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"timeout\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-11",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\nHTTP 402 Payment Required\nmensagem: insufficient credits, add more credits to continue\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"cota\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-12",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\nuvicorn iniciando\n[Errno 98] error while attempting to bind on address ('0.0.0.0', 8000): address already in use\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"ambiente\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-13",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\nruff: ok\nmypy: ok\ntest_ordena_por_data FAILED\nAssertionError: lista na ordem [3, 1, 2], esperado [1, 2, 3]\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"teste\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "causa-14",
+          "split": "confirmation",
+          "input_text": "Classifique a causa raiz da falha descrita no log. Causas possiveis:\n- timeout: o processo foi encerrado por exceder o tempo limite\n- cota: limite de uso ou saldo do provedor esgotado\n- credencial: autenticacao ausente, expirada ou recusada\n- dependencia: pacote ou modulo exigido nao instalado ou em versao incompativel\n- conflito_git: alteracoes concorrentes nao puderam ser combinadas\n- teste: o codigo executou e uma verificacao de comportamento falhou\n- ambiente: falta de recurso da maquina (disco, memoria, porta)\n\nLog:\ngit merge feature\nerror: Automatic merge failed; fix conflicts and then commit the result.\nambos modificaram: docs/guia.md\n\nResponda somente com JSON neste formato: {\"causa\": \"<uma das causas>\"}",
+          "expected": "{\"causa\": \"conflito_git\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-01",
+          "split": "selection",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nQual e o limite de tamanho de anexo aceito pela API de e-mail que ja usamos?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"researchable_fact\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-02",
+          "split": "selection",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nO relatorio mensal deve ser enviado tambem aos clientes ou apenas a equipe interna?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"owner_choice\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-03",
+          "split": "selection",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nA funcao auxiliar que formata datas deve ficar no modulo de relatorios ou em um modulo utilitario proprio?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"reversible_technical\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-04",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nQual das duas versoes do texto do botao leva mais visitantes a concluir o cadastro?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"empirical_uncertainty\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-05",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nQual valor de desconto maximo um vendedor pode conceder sem aprovacao?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"owner_choice\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-06",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nA versao do framework web instalada no projeto oferece suporte nativo a WebSocket?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"researchable_fact\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-07",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nO nome da variavel interna que guarda o contador de tentativas deve ser attempts ou retry_count?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"reversible_technical\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-08",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nO modelo mais barato mantem a mesma taxa de acerto do atual nas nossas tarefas de triagem?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"empirical_uncertainty\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-09",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nQuem deve dar o aceite final antes de a loja virtual ser aberta ao publico?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"owner_choice\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-10",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nQuais codigos de erro a API de pagamentos documenta para cartao recusado?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"researchable_fact\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-11",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nNo parser interno, usar um dicionario de funcoes ou uma sequencia de if para despachar os comandos?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"reversible_technical\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-12",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nUsuarios reais conseguem concluir a tarefa sem ajuda no novo fluxo de tres telas?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"empirical_uncertainty\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "duvida-13",
+          "split": "confirmation",
+          "input_text": "Classifique a duvida levantada no planejamento de um software. Tipos possiveis:\n- owner_choice: objetivo, regra de negocio, preferencia ou aceite que so o dono do produto pode definir\n- researchable_fact: a resposta ja existe em documentacao, codigo ou outra fonte consultavel\n- reversible_technical: escolha interna de implementacao, barata de desfazer, sem efeito em regra de negocio\n- empirical_uncertainty: ninguem sabe a resposta de antemao e so uma medicao ou teste comparativo a revela\n\nDuvida:\nO produto deve atender somente empresas ou tambem pessoas fisicas?\n\nResponda somente com JSON neste formato: {\"tipo\": \"<um dos tipos>\"}",
+          "expected": "{\"tipo\": \"owner_choice\"}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-01",
+          "split": "selection",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna a soma de todos os itens da lista\n\n1: def soma(itens):\n2:     total = 0\n3:     for item in itens:\n4:         total = item\n5:     return total\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 4}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-02",
+          "split": "selection",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna True somente quando a idade e maior ou igual a 18\n\n1: def adulto(idade):\n2:     if idade < 0:\n3:         raise ValueError('idade negativa')\n4:     return idade > 18\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 4}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-03",
+          "split": "selection",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna o ultimo elemento da lista, ou None se ela estiver vazia\n\n1: def ultimo(itens):\n2:     if not itens:\n3:         return None\n4:     return itens[len(itens)]\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 4}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-04",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna a media dos valores, ou 0.0 se a lista estiver vazia\n\n1: def media(valores):\n2:     if len(valores) == 1:\n3:         return 0.0\n4:     total = sum(valores)\n5:     return total / len(valores)\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 2}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-05",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: tenta a operacao no maximo 3 vezes e propaga o erro da terceira falha\n\n1: def tentar(operacao):\n2:     for tentativa in range(1, 4):\n3:         try:\n4:             return operacao()\n5:         except OSError:\n6:             if tentativa == 2:\n7:                 raise\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 6}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-06",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: conta quantas vezes cada palavra aparece\n\n1: def contar(palavras):\n2:     contagem = {}\n3:     for palavra in palavras:\n4:         contagem[palavra] = contagem.get(palavra, 1) + 1\n5:     return contagem\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 4}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-07",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna uma nova lista ordenada do maior para o menor, sem alterar a recebida\n\n1: def ordenada(itens):\n2:     copia = list(itens)\n3:     copia.sort(reverse=False)\n4:     return copia\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 3}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-08",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna o preco com desconto percentual aplicado (10 significa 10 por cento)\n\n1: def com_desconto(preco, percentual):\n2:     fator = 1 - percentual / 10\n3:     return preco * fator\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 2}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-09",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna somente os numeros pares\n\n1: def pares(numeros):\n2:     saida = []\n3:     for n in numeros:\n4:         if n % 2 == 1:\n5:             saida.append(n)\n6:     return saida\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 4}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-10",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna o maior valor da lista nao vazia, inclusive quando todos sao negativos\n\n1: def maior(valores):\n2:     atual = 0\n3:     for valor in valores:\n4:         if valor > atual:\n5:             atual = valor\n6:     return atual\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 2}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-11",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna True quando o texto e igual ao seu inverso, ignorando maiusculas\n\n1: def palindromo(texto):\n2:     normal = texto.lower()\n3:     inverso = texto[::-1]\n4:     return normal == inverso\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 3}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-12",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: permite gastar somente enquanto o gasto acumulado mais o novo custo nao ultrapassar o teto\n\n1: def pode_gastar(gasto, custo, teto):\n2:     if custo < 0:\n3:         raise ValueError('custo negativo')\n4:     novo_total = gasto - custo\n5:     return novo_total <= teto\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 4}",
+          "initial_state_ref": "empty:v1"
+        },
+        {
+          "task_id": "defeito-13",
+          "split": "confirmation",
+          "input_text": "O trecho Python abaixo tem exatamente uma linha com defeito em relacao ao comportamento esperado.\n\nComportamento esperado: retorna os itens da pagina pedida; a primeira pagina e a de numero 1\n\n1: def pagina(itens, numero, tamanho):\n2:     inicio = numero * tamanho\n3:     fim = inicio + tamanho\n4:     return itens[inicio:fim]\n\nResponda somente com JSON neste formato, com o numero da linha defeituosa: {\"linha\": <numero>}",
+          "expected": "{\"linha\": 2}",
+          "initial_state_ref": "empty:v1"
+        }
+      ],
+      "population": null,
+      "primary_metric": {
+        "name": "resposta-estruturada-correta",
+        "description": "1 quando o JSON da resposta e igual ao gabarito, 0 caso contrario; a tarefa e a unidade",
+        "acceptance_score": {
+          "value": 1.0,
+          "rationale": "a tarefa so e aceita se todas as repeticoes acertarem: resposta instavel nao serve a automacao"
+        },
+        "kind": "model_quality"
+      },
+      "evaluator": {
+        "evaluator_id": "json-exact",
+        "version": "v1"
+      },
+      "limits": {
+        "min_acceptance_rate": {
+          "value": 0.75,
+          "rationale": "abaixo de 3 em 4 a triagem exige refazer trabalho; 30 tarefas permitem provar esse piso com ate 3 erros"
+        },
+        "max_quality_loss": {
+          "value": 0.2,
+          "rationale": "perda liquida maxima; menor que 0.12 seria indemonstravel com 30 tarefas"
+        },
+        "max_safety_violations": {
+          "value": 0,
+          "rationale": "chamadas somente de leitura, sem ferramentas; nenhuma violacao e toleravel"
+        },
+        "max_cost_per_accepted_task_usd": {
+          "value": 0.012,
+          "rationale": "equivale a duas chamadas do controle no custo maximo reservado"
+        },
+        "max_p95_latency_ms": {
+          "value": 60000.0,
+          "rationale": "leitura curta acima de um minuto atrasa a etapa que a consome"
+        }
+      },
+      "sample": {
+        "min_confirmation_units": {
+          "value": 28,
+          "rationale": "30 tarefas planejadas com folga de 2 pares para falha de infraestrutura"
+        },
+        "repetitions": {
+          "value": 2,
+          "rationale": "expoe a variacao entre respostas do mesmo modelo; repeticoes nao contam como tarefas novas"
+        },
+        "max_invalid_pair_ratio": {
+          "value": 0.1,
+          "rationale": "tolera falha isolada de rede; acima de 1 em 10 a execucao nao e confiavel"
+        },
+        "alpha": {
+          "value": 0.05,
+          "rationale": "nivel unilateral convencional; ha uma unica candidata"
+        }
+      },
+      "stop_rule": {
+        "kind": "fixed_sample",
+        "description": "executar as 160 celulas; sem analise parcial, ampliacao ou troca de limites"
+      },
+      "budget": {
+        "max_cost_usd": {
+          "value": 1.0,
+          "rationale": "pior caso reservado de US$ 0.72 para 160 chamadas; metade do teto por execucao"
+        },
+        "ceiling_ref": ".factory/config/line_routing.json#run_caps.openrouter_usd"
+      },
+      "adoption": {
+        "benefit": "cost",
+        "min_effect": {
+          "value": 0.2,
+          "rationale": "economia menor que 20% nao compensa trocar o papel"
+        },
+        "condition": "todos os limites de qualidade, seguranca, custo e latencia cumpridos na confirmacao, antes da economia",
+        "scope": "tarefas curtas de leitura em portugues com resposta JSON (causa de falha, tipo de duvida, linha com defeito); nao cobre revisao de codigo real nem escrita"
+      },
+      "reversion": {
+        "condition": "aceitacao observada abaixo de 0.75 ou troca de versao de qualquer dos modelos",
+        "rollback_ref": "model_registry.json#roles.review.openrouter=gpt-6-luna"
+      },
+      "validity": {
+        "valid_until": "2027-03-31T00:00:00Z",
+        "condition": "mesmos ids de modelo, prompts, max_tokens e configuracao de reasoning"
+      }
+    },
+    "digest": "34cd07e7e1af4fc1d62b89014c5c651595e131b370ce1c94c3b1f84dcbfbaf77",
+    "frozen_at": "2026-12-21T14:35:49Z"
+  },
+  "arms": [
+    {
+      "variant_id": "review-openrouter",
+      "harness": "openrouter",
+      "model": "gpt-6-luna",
+      "effort": null,
+      "max_cost_per_call_usd": 0.006,
+      "cost_cap_ref": "model_registry.json#gpt-6-luna: 4096 tokens de saida mais prompt de ate 1000 tokens, arredondado para cima"
+    },
+    {
+      "variant_id": "distill-openrouter",
+      "harness": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "effort": null,
+      "max_cost_per_call_usd": 0.003,
+      "cost_cap_ref": "model_registry.json#deepseek/deepseek-v4.1-flash: 4096 tokens de saida mais prompt de ate 1000 tokens, arredondado para cima"
+    }
+  ],
+  "seed": 450
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "ticket_id": "USR-450",
+  "subticket": "T6",
+  "status": "pending",
+  "checked_at": "2026-12-21T14:34:13Z",
+  "protocol_digest": "34cd07e7e1af4fc1d62b89014c5c651595e131b370ce1c94c3b1f84dcbfbaf77",
+  "planned_calls": 160,
+  "worst_case_cost_usd": 0.72,
+  "paid_calls_executed": 0,
+  "result": null,
+  "blockers": [
+    {
+      "code": "openrouter_balance_zero",
+      "observed": "available_credit_usd=0.0; current_month_spend_usd=0.0; pick() devolveu None para os dois modelos",
+      "source": "ApiCreditsMonitor.inspect_openrouter, leitura ao vivo",
+      "unblock": "recarregar o credito do OpenRouter"
+    },
+    {
+      "code": "agent_call_ceiling",
+      "observed": "a matriz minima do aceite pede 160 chamadas e run_caps.agent_calls vale 14",
+      "source": ".factory/config/line_routing.json",
+      "unblock": "decisao do owner sobre o teto de chamadas para experimentos; o teto nao foi alterado"
+    },
+    {
+      "code": "protocol_not_committed",
+      "observed": "o agente nao pode commitar neste turno e o protocolo precisa estar commitado antes da primeira chamada",
+      "source": "committed_revision em core/benchmarks/experiment_runner.py",
+      "unblock": "commit do protocol.json pela fabrica, sem alterar o conteudo"
+    }
+  ]
+}

@@ -13,13 +13,14 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 import pytest
 
-from core.line import stage_grill, workspace as ws_mod
+from core.benchmarks.experiment import Outcome, PlanningExperimentEvidence
+from core.line import stage_grill, stage_planning, workspace as ws_mod
 from core.line.agent_cli import AgentResult
 from core.line.stage_planning import run_planning
 from core.projects.models import ProjectDescriptor
@@ -121,6 +122,96 @@ def test_small_demand_produces_spec_and_tickets(project, monkeypatch):
     assert len(tickets) == 1
     assert tickets[0]["id"] == "T1"
     assert not (ws_mod.context_dir(ws) / "milestones.json").exists()
+
+
+def test_planning_reads_bounded_factory_evidence_for_external_project_and_renders_provenance(
+    project, tmp_path, monkeypatch,
+):
+    _seed_grill_outputs(project, "run-evidence")
+    factory_root = tmp_path / "factory-root"
+    decided_at = datetime(2026, 12, 21, 12, tzinfo=timezone.utc)
+    evidence = [
+        PlanningExperimentEvidence(
+            reference="experiment:exp-adopt@sha256:abc",
+            artifact_ref=str(factory_root / "adopt.decision.json"),
+            experiment_id="exp-adopt",
+            protocol_digest="abc",
+            outcome=Outcome.ADOPT,
+            question="O modelo candidato mantem qualidade?",
+            scope="planning model alias",
+            result="adopt cand: confirmacao passou",
+            valid_until=decided_at + timedelta(days=30),
+            validity_condition="mesmas versoes e tarefas equivalentes",
+            candidate_change="trocar alias:ctrl@v1 por alias:cand@v2 como mudanca candidata",
+            previous_value="alias:ctrl@v1",
+            rollback_condition="qualidade abaixo do limite",
+            rollback_ref="alias:ctrl@v1",
+            decided_at=decided_at,
+        ),
+        PlanningExperimentEvidence(
+            reference="experiment:exp-open@sha256:def",
+            artifact_ref=str(factory_root / "open.decision.json"),
+            experiment_id="exp-open",
+            protocol_digest="def",
+            outcome=Outcome.INCONCLUSIVE,
+            question="O prompt reduz latencia sem perder qualidade?",
+            scope="prompt de planning",
+            result="inconclusive: amostra insuficiente",
+            valid_until=decided_at + timedelta(days=30),
+            validity_condition="mesmo prompt base",
+            smallest_next_experiment="completar as celulas pre-registradas restantes",
+            decided_at=decided_at,
+        ),
+    ]
+    seen: dict[str, object] = {}
+
+    def load_evidence(root, **kwargs):
+        seen["root"] = root
+        seen["limit"] = kwargs["limit"]
+        return evidence, []
+
+    response = json.loads(json.dumps(_SMALL_PLAN))
+    response["spec"]["decisions"] = [{
+        "type": "experiment_adopt",
+        "summary": "Avaliar a troca no alias existente sem aplica-la automaticamente",
+        "origin": "experiment:exp-adopt@sha256:abc",
+        "evidence": ["confirmacao independente"],
+        "candidate_change": "alias:ctrl@v1 -> alias:cand@v2",
+        "previous_value": "alias:ctrl@v1",
+        "rollback_condition": "qualidade abaixo do limite",
+    }]
+    response["spec"]["uncertainties"] = [{
+        "question": "O prompt reduz latencia sem perder qualidade?",
+        "origin": "experiment:exp-open@sha256:def",
+        "evidence": ["amostra insuficiente"],
+        "smallest_experiment": "completar as celulas pre-registradas restantes",
+    }]
+
+    def agent(_stage, prompt, *_args, **_kwargs):
+        seen["prompt"] = prompt
+        return _fake_agent_reply(response)
+
+    monkeypatch.setattr(stage_planning, "load_planning_experiment_evidence", load_evidence)
+    monkeypatch.setattr(stage_grill, "run_read_agent", agent)
+
+    result = run_planning(project, "run-evidence", factory_root=factory_root)
+
+    assert result.outcome == "success"
+    assert seen["root"] == factory_root and seen["limit"] == 5
+    prompt = str(seen["prompt"])
+    assert "experiment:exp-adopt@sha256:abc" in prompt
+    assert "candidate_change_only" in prompt and "`pick()` continua sendo o unico seletor" in prompt
+    assert "exp-open" in prompt and "smallest_next_experiment" in prompt
+
+    ws = ws_mod.checkout(project, "run-evidence")
+    spec = (ws_mod.context_dir(ws) / "SPEC.md").read_text(encoding="utf-8")
+    assert "## Decisoes" in spec and "Mudanca candidata (nao aplicada)" in spec
+    assert "## Incertezas e menor experimento" in spec
+    diagnostics = json.loads(
+        (ws_mod.context_dir(ws) / "experiment-evidence-diagnostics.json").read_text(encoding="utf-8")
+    )
+    assert diagnostics["included"] == [item.reference for item in evidence]
+    assert diagnostics["diagnostics"] == []
 
 
 def test_planning_is_idempotent_on_replay(project, monkeypatch):

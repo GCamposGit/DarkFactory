@@ -7,6 +7,7 @@ import logging
 import os
 from pathlib import Path
 
+from core.demands.contracts_adapter import merge_decisions
 from core.demands.grill import MAX_OWNER_QUESTIONS, DemandGrillEngine
 from core.demands.models import (
     DemandInput,
@@ -72,6 +73,18 @@ def _followup_session(session: GrillSession, applied_answers: dict[str, str]) ->
     if any(question.id not in answered_ids for question in followup.all_questions):
         return followup
     return None
+
+
+def _with_stored_round(session: GrillSession, stored: GrillSession | None) -> GrillSession:
+    """Restore questions and answers a stale or trimmed client session left out."""
+    if stored is None:
+        return session
+    known = {question.id for question in session.all_questions}
+    missing = [question for question in stored.all_questions if question.id not in known]
+    return session.model_copy(update={
+        "queued_questions": [*session.queued_questions, *missing],
+        "answers": {**stored.answers, **session.answers},
+    })
 
 
 def _write_grill_sessions(store_path: Path, sessions: dict[str, GrillSession]) -> None:
@@ -172,14 +185,20 @@ class DemandsService:
         force_heuristic: bool = False,
         timeout: float | None = None,
     ) -> GrillSession:
-        """Start a clarifying Q&A grill session for a demand ticket."""
+        """Start the clarifying Q&A of a ticket, or resume it while a material question is open."""
         ticket = self.get_ticket(ticket_id)
         if not ticket:
             raise KeyError(f"Ticket '{ticket_id}' not found")
+        stored = _read_grill_sessions(self.store.path)
+        resumed = _followup_session(stored[ticket_id], {}) if ticket_id in stored else None
+        if resumed is not None:
+            return resumed
         session = self.grill_engine.start_grill(
             ticket, force_heuristic=force_heuristic, timeout=timeout
         )
-        stored = _read_grill_sessions(self.store.path)
+        decisions = merge_decisions(ticket.grill_decisions, session.factory_decisions)
+        if decisions != ticket.grill_decisions:
+            self.store.save_ticket(ticket.model_copy(update={"grill_decisions": decisions}))
         stored[session.ticket_id] = session
         _write_grill_sessions(self.store.path, stored)
         return session
@@ -196,7 +215,8 @@ class DemandsService:
         ticket = self.get_ticket(ticket_id)
         if not ticket:
             raise KeyError(f"Ticket '{ticket_id}' not found")
-        active = session if session is not None else _read_grill_sessions(self.store.path).get(ticket_id)
+        saved = _read_grill_sessions(self.store.path).get(ticket_id)
+        active = _with_stored_round(session, saved) if session is not None else saved
         record = None
         if active is None:
             result = self.grill_engine.refine_ticket(ticket, answers, session=None)
@@ -231,7 +251,8 @@ class DemandsService:
         if not ticket:
             raise KeyError(f"Ticket '{ticket_id}' not found")
         result, _record = self.settle_grill(ticket_id, answers, session=session)
-        followup = _followup_session(session, result.applied_answers) if session is not None else result.continued_session
+        open_round = result.continued_session
+        followup = _followup_session(open_round, result.applied_answers) if open_round is not None else None
         pending = followup is not None
         return result.model_copy(update={
             "status": "waiting_human" if pending else "completed",

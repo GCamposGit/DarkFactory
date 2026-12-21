@@ -180,7 +180,7 @@ Artefato ausente, vazio ou invalido levanta `StageArtifactMissing` (com `stage` 
 Nao existe mais caminho direto agente -> portao -> merge. O `run_ticket` (e o `fleet_dispatcher`, que so
 lanca `run_ticket.py <ID> --fleet`) executa os estagios em ordem e chama `require_artifact` antes de avancar:
 
-1. **INTAKE** grava `DEMAND.md`; **GRILL** grava `GRILL.md` com as decisoes do intake (G1 semantico, S6).
+1. **INTAKE** grava `DEMAND.md`; **GRILL** grava `GRILL.md` com as decisoes do intake (G1 semantico, S6), separadas por tipo, com origem e evidencia (ver `grill.md`).
    Correcao pequena (`estimate_ticket_size == small`) pula SOMENTE o GRILL.
 2. **PLAN** chama `stage_planning.run_planning` (modelo de nivel alto) e grava `SPEC.md` + `tickets.json`;
    correcao pequena grava um plano minimo (um sub-ticket igual a demanda), sem agente.

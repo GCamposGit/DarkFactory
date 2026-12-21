@@ -13,7 +13,9 @@ import sys
 import json
 import argparse
 import time
-from typing import List
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, List
 
 # Ensure UTF-8 output on Windows
 if hasattr(sys.stdout, "reconfigure"):
@@ -298,11 +300,11 @@ def cmd_tournament(args):
     from core.benchmarks.racing import SpeculativeRacingEngine
     engine = SpeculativeRacingEngine()
 
-    print(f"\n[TOURNAMENT] Running empirical tournament across top models for tier '{args.complexity}'...")
+    print(f"\n[TOURNAMENT] Running reference fixture for tier '{args.complexity}' (not paired live inference)...")
     tournament_data = engine.run_empirical_tournament(complexity=args.complexity, offline=args.offline)
 
     print("=" * 95)
-    print(" EMPIRICAL LEADERBOARD (Dark Factory Windows Environment)")
+    print(" REFERENCE FIXTURE LEADERBOARD (does not update live Elo)")
     print("=" * 95)
     header = f"{'Model ID':<30} | {'Elo Rating':<11} | {'Pass@1':<8} | {'Runs':<6} | {'Cost Spent':<11}"
     print(header)
@@ -317,7 +319,122 @@ def cmd_tournament(args):
             f"${stats['total_cost_spent']:<11.6f}"
         )
     print("=" * 95)
-    print(f"[OK] Tournament recorded. Cumulative ledger saved to .factory/benchmarks/empirical_ledger.json")
+    print("[OK] Fixture recorded separately; live empirical metrics and Elo were not updated")
+
+
+def _load_experiment_spec(path: Path) -> tuple[Any, tuple[Any, ...], int]:
+    from core.benchmarks.experiment import FrozenProtocol
+    from core.benchmarks.experiment_runner import ExperimentArm
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    frozen = FrozenProtocol.model_validate(payload["frozen_protocol"])
+    arms = tuple(ExperimentArm.model_validate(item) for item in payload["arms"])
+    return frozen, arms, int(payload.get("seed", 0))
+
+
+def _load_product_experiment_spec(path: Path) -> tuple[Any, Any, tuple[Any, ...]]:
+    from core.benchmarks.experiment import (
+        ExperimentProtocol,
+        HomologatedExperimentTool,
+        ProductExperimentReadiness,
+    )
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    protocol = ExperimentProtocol.model_validate(payload["protocol"])
+    readiness = ProductExperimentReadiness.model_validate(payload["readiness"])
+    tools = tuple(HomologatedExperimentTool.model_validate(item) for item in payload["homologated_tools"])
+    return protocol, readiness, tools
+
+
+def _emit_json(payload: Any, output: str | None = None) -> None:
+    body = json.dumps(payload, indent=2, ensure_ascii=False)
+    if output:
+        destination = Path(output)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(body + "\n", encoding="utf-8")
+    print(body)
+
+
+def cmd_experiment(args: argparse.Namespace) -> None:
+    from core.benchmarks.experiment import (
+        OnlineABImportedResult,
+        import_online_ab_result,
+        preflight_product_experiment,
+        publish_decision_record,
+    )
+    from core.benchmarks.experiment_runner import (
+        ExperimentRunner,
+        analyze_run,
+        committed_revision,
+        evaluator_for,
+        load_run_ledger,
+        summarize_run,
+    )
+
+    if args.experiment_action == "product-preflight":
+        protocol, readiness, tools = _load_product_experiment_spec(Path(args.spec))
+        preflight = preflight_product_experiment(
+            protocol,
+            readiness,
+            tools,
+            checked_at=datetime.now(UTC),
+        )
+        _emit_json(preflight.model_dump(mode="json"), args.output)
+        return
+    if args.experiment_action == "import-online":
+        protocol, readiness, tools = _load_product_experiment_spec(Path(args.spec))
+        preflight = preflight_product_experiment(
+            protocol,
+            readiness,
+            tools,
+            checked_at=datetime.now(UTC),
+        )
+        imported = OnlineABImportedResult.model_validate_json(Path(args.result).read_text(encoding="utf-8"))
+        record = import_online_ab_result(protocol, preflight, imported, tools)
+        _emit_json(record.model_dump(mode="json"), args.output)
+        return
+    if args.experiment_action == "report":
+        saved = load_run_ledger(Path(args.ledger))
+        report = summarize_run(saved)
+        if args.spec:
+            report.update(analyze_run(_load_experiment_spec(Path(args.spec))[0], saved))
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
+    frozen, arms, seed = _load_experiment_spec(Path(args.spec))
+    ledger_path = Path(args.ledger) if args.ledger else Path(".factory/benchmarks/experiments") / f"{frozen.digest}.json"
+    workspace = Path(args.workspace) if args.workspace else ledger_path.parent / f"{frozen.digest}.cells"
+    runner = ExperimentRunner(
+        frozen,
+        arms,
+        ledger_path=ledger_path,
+        workspace_root=workspace,
+        seed=seed,
+        evaluator=evaluator_for(frozen),
+        protocol_commit=committed_revision(Path(args.spec)) if args.experiment_action == "execute" else None,
+    )
+    if args.experiment_action == "validate":
+        print(json.dumps({
+            "valid": True,
+            "protocol_digest": frozen.digest,
+            "execution_digest": runner.execution_digest,
+            "planned_cells": runner.planned_cells,
+        }, indent=2))
+        return
+    ledger = runner.run()
+    report = summarize_run(ledger)
+    if ledger.observations:
+        decision_path = publish_decision_record(
+            frozen,
+            ledger.observations,
+            decided_at=datetime.now(UTC),
+        )
+        report["decision_ref"] = f"experiment:{frozen.protocol.experiment_id}@sha256:{frozen.digest}"
+        report["decision_artifact"] = str(decision_path)
+    else:
+        report["decision_ref"] = None
+        report["decision_artifact"] = None
+    print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
 def print_domain_frontier_table(models: List[ModelBenchmarkEntry], domain: str = "coding"):
@@ -432,7 +549,10 @@ def main():
     race_p.add_argument("--complexity", default="high", choices=["low", "medium", "high", "critical"])
     race_p.add_argument("--offline", action="store_true", help="Execute in local Ollama cluster ($0 cost)")
 
-    tourn_p = subparsers.add_parser("tournament", help="Run empirical tournament and update Elo ratings")
+    tourn_p = subparsers.add_parser(
+        "tournament",
+        help="Run the reference fixture (no paired inference and no live Elo update)",
+    )
     tourn_p.add_argument("--complexity", default="high", choices=["low", "medium", "high", "critical"])
     tourn_p.add_argument("--offline", action="store_true", help="Execute in local Ollama cluster")
 
@@ -440,6 +560,32 @@ def main():
     rec_p.add_argument("--task-type", default="coding", choices=["coding", "architecture", "research", "review", "scout"])
     rec_p.add_argument("--complexity", default="medium", choices=["low", "medium", "high", "critical"])
     rec_p.add_argument("--offline", action="store_true", help="Select only local Ollama models ($0 cost)")
+
+    experiment_p = subparsers.add_parser(
+        "experiment", help="Validate, execute or report a pre-registered paired experiment",
+    )
+    experiment_actions = experiment_p.add_subparsers(dest="experiment_action", required=True)
+    for action in ("validate", "execute"):
+        action_p = experiment_actions.add_parser(action)
+        action_p.add_argument("--spec", required=True, help="Frozen protocol and pinned arm routes (JSON)")
+        action_p.add_argument("--ledger", help="Resumable run ledger path")
+        action_p.add_argument("--workspace", help="Root for isolated per-cell workspaces")
+    report_p = experiment_actions.add_parser("report")
+    report_p.add_argument("--ledger", required=True, help="Completed or partial run ledger path")
+    report_p.add_argument("--spec", help="Frozen spec; also recomputes the decision from the saved cells")
+    preflight_p = experiment_actions.add_parser(
+        "product-preflight",
+        help="Check product experiment prerequisites without production effects",
+    )
+    preflight_p.add_argument("--spec", required=True, help="Product protocol, readiness and tool registry (JSON)")
+    preflight_p.add_argument("--output", help="Optional path for the auditable preflight record")
+    import_p = experiment_actions.add_parser(
+        "import-online",
+        help="Import statistics emitted by a homologated online experimentation tool",
+    )
+    import_p.add_argument("--spec", required=True, help="Product protocol, readiness and tool registry (JSON)")
+    import_p.add_argument("--result", required=True, help="Opaque result exported by the homologated tool")
+    import_p.add_argument("--output", help="Optional path for the validated import record")
 
     args = parser.parse_args()
 
@@ -467,6 +613,8 @@ def main():
         cmd_tournament(args)
     elif args.command == "recommend":
         cmd_recommend(args)
+    elif args.command == "experiment":
+        cmd_experiment(args)
     else:
         parser.print_help()
 
