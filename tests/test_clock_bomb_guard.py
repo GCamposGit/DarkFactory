@@ -84,6 +84,8 @@ CLOCK_BOMB_EXCEPTIONS: dict[str, str] = {
     "tests/line/test_operational_context.py": "campos 'generated_at' e 'audited_at' de payloads sinteticos comparados verbatim em test_operational_context; nao sao comparados ao relogio real",
     "tests/test_model_execution_audit_usr471.py": "campos 'started_at'/'finished_at' de amostras sinteticas usados apenas para calcular latencia/ordenacao relativa; nunca comparados ao relogio real",
     "tests/test_gateway_probe_usr505.py": "collected_at e metadata sintetica de write_snapshot, armazenada e comparada verbatim sem leitura ou comparacao com relogio real",
+    "tests/line/test_stage_planning.py": "decided_at/valid_until preenchem evidencia devolvida por um load_planning_experiment_evidence substituido no teste; stage_planning so serializa valid_until, a comparacao de validade vive no loader real",
+    "tests/test_product_experiment.py": "NOW e passado como checked_at= em todo preflight_product_experiment e so e gravado em imported_at/valid_until; nenhum caminho exercitado le o relogio real",
 }
 
 

@@ -150,8 +150,20 @@ class GrillAlternative(ContractModel):
     consequence: ShortText
 
 
+class DecisionType(str, Enum):
+    """Who or what can settle a Grill decision (USR-450)."""
+
+    OWNER_CHOICE = "owner_choice"
+    RESEARCHABLE_FACT = "researchable_fact"
+    REVERSIBLE_TECHNICAL = "reversible_technical"
+    EMPIRICAL_UNCERTAINTY = "empirical_uncertainty"
+
+
 class GrillDecision(ContractModel):
+    """One Grill decision. ``decision_source`` is its origin; records without a type are owner choices."""
+
     decision_id: Identifier
+    decision_type: DecisionType = DecisionType.OWNER_CHOICE
     question: LongText
     alternatives: list[GrillAlternative] = Field(..., min_length=2)
     selected_alternative_id: Identifier | None = None
@@ -159,6 +171,8 @@ class GrillDecision(ContractModel):
     decision_source: ShortText
     is_material: bool = True
     reused_decision_ref: Identifier | None = None
+    evidence_refs: list[ShortText] = Field(default_factory=list)
+    validity: ShortText | None = Field(default=None, description="Until when, or under which condition, it holds")
 
     def is_answered(self) -> bool:
         has_selection = self.selected_alternative_id is not None
@@ -173,6 +187,9 @@ class GrillDecision(ContractModel):
         _ensure_unique(alternative_ids, "alternative IDs")
         if self.selected_alternative_id and self.selected_alternative_id not in alternative_ids:
             raise ValueError("selected alternative must belong to alternatives")
+        needs_evidence = self.decision_type in (DecisionType.RESEARCHABLE_FACT, DecisionType.EMPIRICAL_UNCERTAINTY)
+        if needs_evidence and self.is_answered() and not (self.evidence_refs or self.reused_decision_ref):
+            raise ValueError(f"a settled {self.decision_type.value} requires evidence")
         return self
 
 

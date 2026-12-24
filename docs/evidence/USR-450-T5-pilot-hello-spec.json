@@ -1,0 +1,123 @@
+{
+  "protocol": {
+    "experiment_id": "usr-450-pilot-hello-online-readiness",
+    "mode": "online_ab",
+    "question": "O pilot-hello esta pronto para comparar online uma variante de saudacao?",
+    "hypothesis": "A variante melhora a conclusao da tarefa pelo efeito minimo sem regressao dos limites",
+    "control_id": "current",
+    "variants": [
+      {
+        "variant_id": "current",
+        "version": "registry-2026-12-21",
+        "artifact_ref": "project:pilot-hello@main"
+      },
+      {
+        "variant_id": "candidate",
+        "version": "prototype-only-v1",
+        "artifact_ref": "proposal:pilot-hello-greeting-v1"
+      }
+    ],
+    "comparison_unit": "population_unit",
+    "tasks": [],
+    "population": {
+      "description": "visitantes elegiveis do pilot-hello, se trafego e instrumentacao vierem a existir",
+      "assignment_unit": "visitante",
+      "selection_size": 100,
+      "confirmation_size": 900
+    },
+    "primary_metric": {
+      "name": "conclusao-da-tarefa",
+      "description": "proporcao de unidades que concluem a tarefa pre-registrada",
+      "acceptance_score": {
+        "value": 0.8,
+        "rationale": "limite tecnico configuravel deste preflight, nao resultado observado"
+      },
+      "kind": "business_outcome_rate"
+    },
+    "evaluator": {
+      "evaluator_id": "external-online-tool",
+      "version": "unavailable"
+    },
+    "limits": {
+      "min_acceptance_rate": {
+        "value": 0.8,
+        "rationale": "nao aceitar queda material na conclusao"
+      },
+      "max_quality_loss": {
+        "value": 0.02,
+        "rationale": "limite conservador para a tarefa principal"
+      },
+      "max_safety_violations": {
+        "value": 0,
+        "rationale": "produto simples nao autoriza violacao de seguranca"
+      },
+      "max_cost_per_accepted_task_usd": {
+        "value": 0.1,
+        "rationale": "teto hipotetico sujeito ao orcamento vigente"
+      },
+      "max_p95_latency_ms": {
+        "value": 1000,
+        "rationale": "limite tecnico da interacao simples"
+      }
+    },
+    "sample": {
+      "min_confirmation_units": {
+        "value": 900,
+        "rationale": "amostra pre-registrada; viabilidade ainda precisa ser comprovada"
+      },
+      "repetitions": {
+        "value": 1,
+        "rationale": "uma alocacao persistente por unidade"
+      },
+      "max_invalid_pair_ratio": {
+        "value": 0.01,
+        "rationale": "instrumentacao online deve ter perda pequena"
+      },
+      "alpha": {
+        "value": 0.05,
+        "rationale": "parametro exportado pela ferramenta, nao calculado pela fabrica"
+      }
+    },
+    "stop_rule": {
+      "kind": "fixed_sample",
+      "description": "parar somente na amostra pre-registrada"
+    },
+    "budget": {
+      "max_cost_usd": {
+        "value": 10,
+        "rationale": "nao amplia o teto vigente e requer saldo observado antes de executar"
+      },
+      "ceiling_ref": "docs/FASE_ATUAL.md#orcamento"
+    },
+    "adoption": {
+      "benefit": "quality",
+      "min_effect": {
+        "value": 0.02,
+        "rationale": "efeito minimo pre-registrado para justificar mudanca"
+      },
+      "condition": "ferramenta homologada exporta efeito e incerteza sem violar limites",
+      "scope": "somente a variante de saudacao do pilot-hello"
+    },
+    "reversion": {
+      "condition": "qualquer limite regredir na validade declarada",
+      "rollback_ref": "project:pilot-hello@main"
+    },
+    "validity": {
+      "valid_until": "2027-01-31T23:59:59Z",
+      "condition": "mesma feature, populacao, instrumentacao e versoes"
+    }
+  },
+  "readiness": {
+    "project_id": "pilot-hello",
+    "project_registry_ref": ".factory/projects.json#pilot-hello",
+    "tool_id": null,
+    "tool_version": null,
+    "instrumentation_ref": null,
+    "available_population": null,
+    "population_evidence_ref": null,
+    "authorization_ref": null,
+    "available_budget_usd": null,
+    "budget_evidence_ref": null
+  },
+  "homologated_tools": []
+}

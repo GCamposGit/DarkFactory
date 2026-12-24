@@ -1,0 +1,90 @@
+{
+  "experiment_id": "usr-450-pilot-hello-online-readiness",
+  "protocol_digest": "bb619d5179ca8ca1250a81ff44374b9ea3f70774936fa8704b0521700e653b34",
+  "project_id": "pilot-hello",
+  "mode": "online_ab",
+  "tool_id": null,
+  "tool_version": null,
+  "status": "not_viable",
+  "checks": [
+    {
+      "code": "project_registered",
+      "satisfied": true,
+      "detail": "projeto consta no registro da fabrica",
+      "evidence_ref": ".factory/projects.json#pilot-hello"
+    },
+    {
+      "code": "homologated_tool",
+      "satisfied": false,
+      "detail": "ferramenta e versao constam no registro homologado com licenca, validacao e adapter",
+      "evidence_ref": null
+    },
+    {
+      "code": "tool_license",
+      "satisfied": false,
+      "detail": "licenca do artefato exato foi referenciada",
+      "evidence_ref": null
+    },
+    {
+      "code": "validated_sdk",
+      "satisfied": false,
+      "detail": "SDK e import adapter foram validados",
+      "evidence_ref": null
+    },
+    {
+      "code": "instrumentation",
+      "satisfied": false,
+      "detail": "exposicao, unidade e metrica possuem instrumentacao verificavel",
+      "evidence_ref": null
+    },
+    {
+      "code": "hypothesis",
+      "satisfied": true,
+      "detail": "hipotese foi pre-registrada",
+      "evidence_ref": "protocol:usr-450-pilot-hello-online-readiness"
+    },
+    {
+      "code": "minimum_effect",
+      "satisfied": true,
+      "detail": "efeito minimo de adocao e maior que zero",
+      "evidence_ref": "protocol:usr-450-pilot-hello-online-readiness#adoption.min_effect"
+    },
+    {
+      "code": "feasible_sample",
+      "satisfied": false,
+      "detail": "populacao observada cobre as 1000 unidades pre-registradas",
+      "evidence_ref": null
+    },
+    {
+      "code": "stopping_rule",
+      "satisfied": true,
+      "detail": "regra de parada fixa foi pre-registrada",
+      "evidence_ref": "protocol:usr-450-pilot-hello-online-readiness#stop_rule"
+    },
+    {
+      "code": "authorization",
+      "satisfied": false,
+      "detail": "autorizacao para alocar trafego foi referenciada",
+      "evidence_ref": null
+    },
+    {
+      "code": "budget",
+      "satisfied": false,
+      "detail": "orcamento observado cobre o teto pre-registrado",
+      "evidence_ref": null
+    }
+  ],
+  "missing": [
+    "homologated_tool",
+    "tool_license",
+    "validated_sdk",
+    "instrumentation",
+    "feasible_sample",
+    "authorization",
+    "budget"
+  ],
+  "alternative_mode": "prototype",
+  "alternative_reason": "validar a tarefa no menor prototipo sem alocar trafego de producao",
+  "production_effects_executed": false,
+  "checked_at": "2026-12-21T14:31:30.300249Z"
+}

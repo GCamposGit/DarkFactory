@@ -27,6 +27,9 @@ ALLOWLIST_PREFIXES: tuple[str, ...] = (
     # Historical evidence/actor labels are not active model-selection inputs.
     ".factory/demands/demands.json",
     ".factory/owner_actions/owner_actions.json",
+    # Experiment protocols frozen by digest: the exact ids are the object under test, and pick() never
+    # reads them to select a route.
+    ".factory/experiments/",
     "core/models/registry.py",
     "scripts/model_id_census.py",
     "docs/proposals/",

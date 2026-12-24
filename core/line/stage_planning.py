@@ -20,12 +20,17 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
 
+from core.benchmarks.experiment import (
+    Outcome,
+    PlanningExperimentEvidence,
+    load_planning_experiment_evidence,
+)
 from core.line import diagnostics, stage_grill, workspace
 from core.line.human import HumanRequest, request_human_help
 from core.line.route_wait import RouteWaiter
@@ -42,7 +47,10 @@ _SPEC_FILE = "SPEC.md"
 _TICKETS_FILE = "tickets.json"
 _MILESTONES_FILE = "milestones.json"
 _DEMAND_FILE = "DEMAND.md"
+_EXPERIMENT_DIAGNOSTICS_FILE = "experiment-evidence-diagnostics.json"
 MAX_REPROMPTS = 1
+MAX_EXPERIMENT_EVIDENCE = 5
+MAX_EXPERIMENT_PROMPT_CHARS = 8_000
 
 # A grill job can be `succeeded` in the control store while `DEMAND.md`/`GRILL.md` are not on the run's
 # branch (observed 2026-10-07: runs whose grill was finished by `scripts/cloud_e2e_task.py`, which never
@@ -57,12 +65,35 @@ MAX_GRILL_RESCHEDULES = 1
 # --------------------------------------------------------------------------
 
 
+class PlanningDecision(BaseModel):
+    """An explicit plan choice with provenance; absence keeps legacy plans valid."""
+
+    type: str = Field(min_length=1)
+    summary: str = Field(min_length=1)
+    origin: str = Field(min_length=1)
+    evidence: list[str] = Field(min_length=1)
+    candidate_change: str = ""
+    previous_value: str = ""
+    rollback_condition: str = ""
+
+
+class PlanningUncertainty(BaseModel):
+    """Open empirical question and the smallest experiment that could change the plan."""
+
+    question: str = Field(min_length=1)
+    origin: str = Field(min_length=1)
+    evidence: list[str] = Field(min_length=1)
+    smallest_experiment: str = Field(min_length=1)
+
+
 class PlanningSpec(BaseModel):
     objective: str = Field(min_length=1)
     out_of_scope: list[str] = Field(default_factory=list)
     design: str = ""
     files_to_touch: list[str] = Field(default_factory=list)
     risks: list[str] = Field(default_factory=list)
+    decisions: list[PlanningDecision] = Field(default_factory=list)
+    uncertainties: list[PlanningUncertainty] = Field(default_factory=list)
 
 
 class PlanningTicket(BaseModel):
@@ -138,6 +169,69 @@ def _render_commands(project: ProjectDescriptor, repo_dir: Path) -> str:
     return "\n".join(lines) if lines else "(nenhum comando configurado)"
 
 
+def _clip(value: object, limit: int = 360) -> str:
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _render_experiment_evidence(items: list[PlanningExperimentEvidence]) -> str:
+    """Render a bounded, declarative context; it is never a routing/config mutation."""
+
+    if not items:
+        return "(nenhuma decisao empirica valida disponivel)"
+    compact: list[dict[str, str]] = []
+    for item in items[:MAX_EXPERIMENT_EVIDENCE]:
+        row = {
+            "reference": item.reference,
+            "scope": _clip(item.scope),
+            "outcome": item.outcome.value,
+            "result": _clip(item.result),
+            "valid_until": item.valid_until.isoformat(),
+            "validity_condition": _clip(item.validity_condition),
+        }
+        if item.outcome is Outcome.ADOPT:
+            row.update({
+                "candidate_change_only": _clip(item.candidate_change),
+                "previous_value": _clip(item.previous_value),
+                "rollback_condition": _clip(item.rollback_condition),
+                "rollback_ref": _clip(item.rollback_ref),
+            })
+        elif item.outcome is Outcome.INCONCLUSIVE:
+            row.update({
+                "uncertainty": _clip(item.question),
+                "smallest_next_experiment": _clip(item.smallest_next_experiment),
+            })
+        compact.append(row)
+    rendered = json.dumps(compact, ensure_ascii=False, indent=2)
+    return rendered[:MAX_EXPERIMENT_PROMPT_CHARS]
+
+
+def _collect_experiment_evidence(
+    ws: workspace.RunWorkspace, factory_root: Optional[Path], now: Optional[datetime]
+) -> list[PlanningExperimentEvidence]:
+    """Load verified decisions and record beside the SPEC why any artifact was ignored."""
+
+    if now is not None and now.tzinfo is None:
+        now = now.replace(tzinfo=UTC)
+    evidence, diagnostics_found = load_planning_experiment_evidence(
+        factory_root, now=now, limit=MAX_EXPERIMENT_EVIDENCE,
+    )
+    workspace.write_context(
+        ws,
+        _EXPERIMENT_DIAGNOSTICS_FILE,
+        json.dumps(
+            {
+                "schema_version": 1,
+                "included": [item.reference for item in evidence],
+                "diagnostics": [item.model_dump(mode="json") for item in diagnostics_found],
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+    )
+    return evidence
+
+
 def _render_spec_markdown(spec: PlanningSpec) -> str:
     lines = ["# SPEC", "", "## Objetivo", spec.objective, ""]
     lines.append("## Fora de escopo")
@@ -160,6 +254,35 @@ def _render_spec_markdown(spec: PlanningSpec) -> str:
         lines.extend(f"- {item}" for item in spec.risks)
     else:
         lines.append("- (nenhum risco relevante identificado)")
+    lines.append("")
+    lines.append("## Decisoes")
+    if spec.decisions:
+        for decision in spec.decisions:
+            lines.extend((
+                f"- **{decision.type}**: {decision.summary}",
+                f"  - Origem: {decision.origin}",
+                f"  - Evidencia: {'; '.join(decision.evidence)}",
+            ))
+            if decision.candidate_change:
+                lines.append(f"  - Mudanca candidata (nao aplicada): {decision.candidate_change}")
+            if decision.previous_value:
+                lines.append(f"  - Valor anterior: {decision.previous_value}")
+            if decision.rollback_condition:
+                lines.append(f"  - Condicao de reversao: {decision.rollback_condition}")
+    else:
+        lines.append("- (nenhuma decisao adicional registrada)")
+    lines.append("")
+    lines.append("## Incertezas e menor experimento")
+    if spec.uncertainties:
+        for uncertainty in spec.uncertainties:
+            lines.extend((
+                f"- **{uncertainty.question}**",
+                f"  - Origem: {uncertainty.origin}",
+                f"  - Evidencia: {'; '.join(uncertainty.evidence)}",
+                f"  - Menor experimento: {uncertainty.smallest_experiment}",
+            ))
+    else:
+        lines.append("- (nenhuma incerteza empirica registrada)")
     lines.append("")
     return "\n".join(lines)
 
@@ -266,6 +389,7 @@ def run_planning(
     human_requester: Optional[HumanRequester] = None,
     ws: Optional[workspace.RunWorkspace] = None,
     repo_dir: Optional[Path] = None,
+    factory_root: Optional[Path] = None,
     publish: bool = True,
 ) -> StageResult:
     """Run (or reuse) the planning stage for `run_id`.
@@ -310,6 +434,7 @@ def run_planning(
 
     commands_text = _render_commands(project, repo)
     lessons_text = read_lessons(repo) or "(nenhuma)"
+    experiment_evidence = _collect_experiment_evidence(ws, factory_root, now)
 
     base_prompt = render_prompt(
         load_prompt("planning.md"),
@@ -317,6 +442,7 @@ def run_planning(
         grill=grill_text,
         commands=commands_text,
         lessons=lessons_text,
+        experiment_evidence=_render_experiment_evidence(experiment_evidence),
     )
 
     plan: Optional[PlanningPlan] = None

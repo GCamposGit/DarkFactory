@@ -37,6 +37,7 @@ from core.line.stages import (
     require_artifact,
 )
 from core.paths import state_root
+from core.workflow.contracts import DecisionType, GrillDecision
 
 DEMAND_FILE = "DEMAND.md"
 GRILL_FILE = "GRILL.md"
@@ -217,6 +218,48 @@ def reset_keeping_plan(ws: workspace.RunWorkspace) -> None:
             entry.unlink(missing_ok=True)
 
 
+_DECISION_SECTIONS: tuple[tuple[DecisionType, str, str], ...] = (
+    (DecisionType.OWNER_CHOICE, "Escolhas do owner", "PENDENTE: aguarda resposta explicita do owner"),
+    (DecisionType.RESEARCHABLE_FACT, "Fatos pesquisaveis", "PENDENTE: pesquisar e citar a fonte"),
+    (DecisionType.REVERSIBLE_TECHNICAL, "Decisoes tecnicas reversiveis", "PENDENTE: a fabrica decide"),
+    (
+        DecisionType.EMPIRICAL_UNCERTAINTY, "Incertezas empiricas",
+        "PENDENTE A EXPERIMENTAR: nenhuma preferencia escolhida; use o menor experimento capaz de mudar a decisao",
+    ),
+)
+
+
+def _decision_lines(decision: GrillDecision, pending: str) -> list[str]:
+    labels = {a.alternative_id: a.label for a in decision.alternatives}
+    answered = decision.is_answered()
+    outcome = decision.response or labels.get(decision.selected_alternative_id or "") or decision.reused_decision_ref
+    lines = [
+        f"- {' '.join(decision.question.split())}",
+        f"  - Decisao: {' '.join(str(outcome).split()) if answered else pending}",
+    ]
+    if not answered:
+        lines.append("  - Alternativas: " + "; ".join(labels.values()))
+    lines.append(f"  - Origem: {decision.decision_source}")
+    lines.append(f"  - Evidencia: {', '.join(decision.evidence_refs) or '(nenhuma registrada)'}")
+    if decision.validity:
+        lines.append(f"  - Validade: {decision.validity}")
+    return lines
+
+
+def _decision_sections(decisions: list[GrillDecision]) -> list[str]:
+    """Grill decisions grouped by type, so planning never reads an open question as a choice."""
+    lines = ["", "## Decisoes"]
+    if not decisions:
+        return [*lines, "- (nenhuma registrada pelo Grill)"]
+    for kind, title, pending in _DECISION_SECTIONS:
+        group = [d for d in decisions if d.decision_type is kind]
+        if group:
+            lines += ["", f"### {title}"]
+        for decision in group:
+            lines += _decision_lines(decision, pending)
+    return lines
+
+
 def write_grill(ws: workspace.RunWorkspace, ticket: Any) -> None:
     """Decisions already taken at intake (G1 semantico, S6) that bound planning."""
     lines = [f"# Grill de {ticket.id}", "", "## Fora de escopo"]
@@ -225,6 +268,7 @@ def write_grill(ws: workspace.RunWorkspace, ticket: Any) -> None:
     lines.extend(f"- {j}" for j in getattr(ticket, "core_journey", None) or ["(nao informada)"])
     lines += ["", "## Arquivos sugeridos"]
     lines.extend(f"- {f}" for f in getattr(ticket, "suggested_files", None) or ["(a definir no planejamento)"])
+    lines += _decision_sections(list(getattr(ticket, "grill_decisions", None) or []))
     workspace.write_context(ws, GRILL_FILE, "\n".join(lines) + "\n")
 
 
