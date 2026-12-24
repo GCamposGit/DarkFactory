@@ -509,11 +509,11 @@ def test_security_probe_missing_or_non_applicable_evidence_never_invents_finding
     assert clean.outcome == QualityOutcome.SUCCESS_NO_FINDINGS and clean.findings == []
 
 
-def _telemetry_run(run_id, timestamp, cost, latency, retries=None):
+def _telemetry_run(run_id, timestamp, cost, latency, retries=None, success=True, tokens=100):
     metadata = {} if retries is None else {"retry_count": retries}
     return {
-        "id": run_id, "timestamp": timestamp, "cost_usd": cost,
-        "latency_ms": latency, "metadata": metadata,
+        "id": run_id, "timestamp": timestamp, "cost_usd": cost, "latency_ms": latency,
+        "success": success, "output_tokens": tokens, "metadata": metadata,
     }
 
 
@@ -529,7 +529,7 @@ def test_efficiency_probe_reports_observed_cost_time_and_retry_deviations():
 
     assert result.outcome == QualityOutcome.SUCCESS_WITH_FINDINGS
     assert result.coverage_checked == result.coverage_total == 3
-    assert {finding.target for finding in result.findings} == {"cost_usd", "latency_ms", "metadata.retry_count"}
+    assert {finding.target for finding in result.findings} == {"cost_usd", "latency_ms/output_tokens", "metadata.retry_count"}
     assert all("series=[b1,b2,r1,r2]" in finding.reference for finding in result.findings)
     assert all("baseline_" in finding.reference and "recent_" in finding.reference for finding in result.findings)
     assert result.cost_usd == 0 and result.inference_calls == 0
@@ -547,8 +547,47 @@ def test_efficiency_probe_latency_ignores_outlier_runs_but_catches_shift():
         _telemetry_run(f"r{i}", str(i + 3), 1.0, 300, 0) for i in range(3)
     ]
     findings = quality_cycle.efficiency_probe(_context("efficiency"), runs=shifted).findings
-    assert [f.target for f in findings] == ["latency_ms"]
-    assert "baseline_median=100" in findings[0].reference
+    assert [f.target for f in findings] == ["latency_ms/output_tokens"]
+    assert "baseline_median=1;" in findings[0].reference
+    assert "mediana recente de latency_ms/output_tokens" in findings[0].criteria[0]
+
+
+def test_efficiency_probe_time_ignores_timeouts_and_reports_exclusions():
+    runs = [
+        _telemetry_run("b1", "1", 1.0, 100, 0), _telemetry_run("b2", "2", 1.0, 100, 0),
+        _telemetry_run("r1", "3", 1.0, 100, 0), _telemetry_run("r2", "4", 1.0, 100, 0),
+        _telemetry_run("r3", "5", 1.0, 9_000_000, 0, success=False, tokens=0),
+    ]
+    result = quality_cycle.efficiency_probe(_context("efficiency"), runs=runs)
+    assert result.findings == [] and result.outcome == QualityOutcome.SUCCESS_NO_FINDINGS
+    assert any("baseline=0 recent=1" in ref for ref in result.evidence_refs)
+
+
+def test_efficiency_probe_few_eligible_runs_marks_latency_missing_and_real_shift_is_found():
+    runs = [
+        _telemetry_run("b1", "1", 1.0, 100, 0), _telemetry_run("b2", "2", 1.0, 100, 0, success=False),
+        _telemetry_run("r1", "3", 1.0, 100, 0), _telemetry_run("r2", "4", 1.0, 100, 0),
+    ]
+    result = quality_cycle.efficiency_probe(_context("efficiency"), runs=runs)
+    assert result.outcome == QualityOutcome.PARTIAL
+    assert result.deferral_reason == "latency_telemetry_missing"
+
+    slower = [_telemetry_run(f"b{i}", str(i), 1.0, 100, 0) for i in range(3)] + [
+        _telemetry_run(f"r{i}", str(i + 3), 1.0, 160, 0) for i in range(3)
+    ]
+    assert [f.target for f in quality_cycle.efficiency_probe(_context("efficiency"), runs=slower).findings] == [
+        "latency_ms/output_tokens"
+    ]
+
+
+def test_efficiency_probe_truncation_keeps_newest_runs_in_order():
+    latencies = [100] * 6 + [100, 100, 300, 300]
+    runs = [_telemetry_run(f"x{i}", f"{i:02d}", 1.0, v, 0) for i, v in enumerate(latencies)]
+    result = quality_cycle.efficiency_probe(_context("efficiency", max_items=4), runs=runs)
+    assert result.outcome == QualityOutcome.PARTIAL
+    assert "evidence_context_limit" in result.deferral_reason
+    assert [f.target for f in result.findings] == ["latency_ms/output_tokens"]
+    assert "series=[x6,x7,x8,x9]" in result.findings[0].reference
 
 
 def test_efficiency_probe_insufficient_series_is_not_applicable_and_missing_retries_is_partial():
@@ -587,3 +626,35 @@ def test_round_fails_closed_when_collector_exceeds_context_or_cost_policy(store)
     assert cost_result.record["status"] == "failed"
     assert cost_result.record["deferral_reason"] == "policy_budget_exceeded"
     assert cost_result.record["budget_exceeded"] and cost_result.record["findings"] == []
+
+
+def test_efficiency_deviation_across_rounds_dedups_by_metric_and_keeps_cost_separate(store):
+    queue = FakeQueue()
+
+    def round_findings(prefix, start):
+        runs = [_telemetry_run(f"{prefix}b{i}", f"{start + i:03d}", 1.0, 100, 0) for i in range(3)] + [
+            _telemetry_run(f"{prefix}r{i}", f"{start + 3 + i:03d}", 5.0, 400, 0) for i in range(3)
+        ]
+        return quality_cycle.efficiency_probe(_context("efficiency"), runs=runs).findings
+
+    first, second = round_findings("a", 0), round_findings("c", 100)
+    assert first[0].reference != second[0].reference
+    assert {f.dedup_ref for f in first} == {f.dedup_ref for f in second}
+    assert all("series" not in f.dedup_ref and "baseline" not in f.dedup_ref for f in first)
+    out1 = admit_findings(store, queue, "darkfac", "efficiency", first, QualityPolicy(), "w1", T0)
+    assert len(queue.tickets) == 2 and {o["action"] for o in out1} == {"created"}
+    out2 = admit_findings(store, queue, "darkfac", "efficiency", second, QualityPolicy(), "w2", T0 + timedelta(hours=1))
+    assert {o["action"] for o in out2} == {"updated"} and len(queue.tickets) == len(out1)
+    assert any("series=[a" in t.problem_statement for t in queue.tickets.values())
+
+    from core.roadmap.models import DeliveryStatus
+    for tid, t in list(queue.tickets.items()):
+        queue.tickets[tid] = t.model_copy(update={"status": DeliveryStatus.COMPLETED})
+    out3 = admit_findings(store, queue, "darkfac", "efficiency", second, QualityPolicy(), "w3", T0 + timedelta(hours=2))
+    assert {o["action"] for o in out3} == {"reopened"} and len(queue.tickets) == len(out1)
+
+
+def test_finding_key_without_dedup_ref_is_unchanged():
+    import hashlib
+    blob = "|".join(("darkfac", "security", FINDING.target or FINDING.reference, FINDING.reference))
+    assert finding_key("darkfac", "security", FINDING) == hashlib.sha256(blob.encode()).hexdigest()[:20]

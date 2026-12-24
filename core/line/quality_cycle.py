@@ -76,6 +76,7 @@ class QualityFinding(BaseModel):
     title: str = Field(min_length=1)
     reference: str = Field(min_length=1)
     target: str = Field(default="", description="What the finding is about (file, package, metric); part of the dedup key")
+    dedup_ref: str = Field(default="", description="Stable id used instead of the reference in the dedup key")
     criteria: list[str] = Field(default_factory=list)
     severity: str = "medium"
 
@@ -412,8 +413,8 @@ class TicketSink(Protocol):
 
 
 def finding_key(project_id: str, domain: str, finding: QualityFinding) -> str:
-    """Dedup key of a finding: same project, domain, target and reference -> same ticket."""
-    blob = "|".join((project_id, domain, finding.target or finding.reference, finding.reference))
+    """Dedup key of a finding: same project, domain, target and reference (or dedup_ref) -> same ticket."""
+    blob = "|".join((project_id, domain, finding.target or finding.reference, finding.dedup_ref or finding.reference))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:20]
 
 
@@ -857,6 +858,24 @@ def _median(records: Sequence[Mapping[str, Any]], field: str) -> float:
     return values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
 
 
+_TIME_METRIC = "latency_ms/output_tokens"
+
+
+def _timed_runs(records: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Execucoes concluidas com tokens de saida: unicas em que ms por token tem significado."""
+    return [
+        record for record in records
+        if record.get("success") is True and float(record.get("output_tokens") or 0) > 0
+    ]
+
+
+def _per_token(records: Sequence[Mapping[str, Any]]) -> list[dict[str, float]]:
+    return [
+        {"ms": float(record.get("latency_ms") or 0.0) / float(record["output_tokens"])}
+        for record in records
+    ]
+
+
 def _retry_mean(records: Sequence[Mapping[str, Any]]) -> float | None:
     values = [_metadata(record).get("retry_count") for record in records]
     if not values or any(not isinstance(value, (int, float)) for value in values):
@@ -903,9 +922,10 @@ def efficiency_probe(
         if context.project_id == "darkfac" or _metadata(record).get("project_id") == context.project_id
     ]
     project_runs.sort(key=lambda record: str(record.get("timestamp") or ""))
-    selected, truncated, context_chars = _bounded_records(
-        project_runs, context.max_evidence_items, context.max_context_chars
+    newest_first, truncated, context_chars = _bounded_records(
+        project_runs[::-1], context.max_evidence_items, context.max_context_chars
     )
+    selected = newest_first[::-1]
     if len(selected) < 4:
         return CollectorResult(
             outcome=QualityOutcome.NOT_APPLICABLE,
@@ -917,9 +937,16 @@ def efficiency_probe(
         )
     midpoint = len(selected) // 2
     baseline, recent = selected[:midpoint], selected[midpoint:]
+    baseline_ok, recent_ok = _timed_runs(baseline), _timed_runs(recent)
+    time_ok = len(baseline_ok) >= 2 and len(recent_ok) >= 2
     metrics: list[tuple[str, str, float | None, float | None, str]] = [
         ("cost", "cost_usd", _mean(baseline, "cost_usd"), _mean(recent, "cost_usd"), "mean"),
-        ("time", "latency_ms", _median(baseline, "latency_ms"), _median(recent, "latency_ms"), "median"),
+        (
+            "time", _TIME_METRIC,
+            _median(_per_token(baseline_ok), "ms") if time_ok else None,
+            _median(_per_token(recent_ok), "ms") if time_ok else None,
+            "median",
+        ),
         ("retries", "metadata.retry_count", _retry_mean(baseline), _retry_mean(recent), "mean"),
     ]
     checked = 0
@@ -939,9 +966,10 @@ def efficiency_probe(
                     f"baseline_{stat}={old:.6g}; recent_{stat}={new:.6g}; threshold_ratio={context.deviation_ratio:g}"
                 ),
                 target=field,
+                dedup_ref=f"efficiency:{label}:{field}",
                 severity="medium",
                 criteria=[
-                    f"Reduzir a media recente de {field} abaixo de {context.deviation_ratio:g}x a linha de base.",
+                    f"Reduzir a {'mediana' if stat == 'median' else 'media'} recente de {field} abaixo de {context.deviation_ratio:g}x a linha de base.",
                     f"Rechecar a mesma serie na origem {source_ref}.",
                 ],
             )
@@ -953,7 +981,9 @@ def efficiency_probe(
     reasons = []
     if truncated:
         reasons.append("evidence_context_limit")
-    if checked < len(metrics):
+    if not time_ok:
+        reasons.append("latency_telemetry_missing")
+    if metrics[2][2] is None or metrics[2][3] is None:
         reasons.append("retry_telemetry_missing")
     return CollectorResult(
         outcome=outcome,
@@ -964,7 +994,11 @@ def efficiency_probe(
         inference_calls=0,
         context_chars=context_chars,
         deferral_reason=",".join(reasons) or None,
-        evidence_refs=[source_ref],
+        evidence_refs=[
+            source_ref,
+            f"latency_excluded_failures baseline={len(baseline) - len(baseline_ok)} "
+            f"recent={len(recent) - len(recent_ok)}",
+        ],
     )
 
 
@@ -1001,7 +1035,7 @@ def _efficiency_inputs() -> Mapping[str, str]:
 DEFAULT_COLLECTORS: dict[str, DomainCollector] = {
     "docs": DomainCollector(documentation_probe, version="docs-sync-v1"),
     "security": DomainCollector(security_probe, version="advisory-applicability-v1", inputs=_security_inputs),
-    "efficiency": DomainCollector(efficiency_probe, version="telemetry-regression-v1", inputs=_efficiency_inputs),
+    "efficiency": DomainCollector(efficiency_probe, version="telemetry-regression-v2", inputs=_efficiency_inputs),
 }
 
 
