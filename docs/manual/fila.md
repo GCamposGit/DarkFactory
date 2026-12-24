@@ -63,6 +63,28 @@ de ID vale o control store, exceto quando o ledger já marca o ticket como `comp
 `cancelled`. Se o control store estiver inacessível, a leitura cai para o `demands.json`.
 Com `DARKFAC_DEMANDS_PATH` definida, só o arquivo indicado é lido.
 
+`DemandsStore.get_ticket(id)` faz leitura de uma linha só (`queue_store.get_ticket`), sem
+listar a fila inteira. Com `strict=True` (e em `list_tickets(strict=True)`), um store
+inacessível levanta `ControlStoreUnavailableError` em vez de cair para o arquivo.
+
+O Hub lê sempre em modo estrito (USR-449 T1): `GET /api/demands/tickets/<id>` devolve 200 para
+um ticket que está no control store, na mesma rodada em que ele foi registrado e sem depender de
+snapshot do `demands.json`. A rota devolve 404 só quando o id não está nem na fila nem no ledger.
+Se o store cair, `GET /api/demands/tickets[/<id>]` devolve 503 com
+`detail.code = "control_store_unavailable"` e registra o erro no log `darkhub.api.demands`;
+o `/status <id>` do Telegram responde "fila indisponível". Leitores da frota (despachante,
+`run_ticket.py`) continuam com o fallback para o arquivo.
+
+Consumidores reais da fila, mapeados no USR-449 T1: `run_ticket.py --create --queue-only`, o
+intake do Telegram e do Hub (`_register_in_canonical_queue`) gravam via
+`queue_store.register_ticket`; o despachante (`fleet_dispatcher`) lê via
+`queue_store.list_queue_tickets`; `BacklogFeeder`, `run_ticket.py`, a entrega
+(`core.git.autonomy`) e o Hub leem via `DemandsStore`/`queue_store.get_ticket`.
+Causa provável do 404 relatado no baseline: uma falha do store tratada como lista vazia, com o
+ticket ainda ausente do `demands.json`. Com o Hub no sha `56739c9e`, ele já lia a fila
+(USR-578..593, que estão só no control store, respondiam 200 em 24/12); a correção fecha o
+mascaramento da falha.
+
 ## Resolver para entrega (USR-424)
 
 `queue_store.get_ticket(ticket_id)` devolve o `UserTicket` da control store.
@@ -312,3 +334,5 @@ Demandas podem carregar `priority` numérico. O intake autônomo do Hub encaminh
 A leitura de um ticket (`queue_store.get_ticket`) consulta uma unica linha no control store e levanta `ControlStoreUnavailableError` quando o store configurado esta inacessivel, distinguindo falha de ticket ausente (`None`); `demands cli complete` sai com codigo 3 nesse caso.
 
 O DarkHub so lista um job `grill` como bloqueio do owner quando as evidencias `grill_question_count` (> 0) e `grill_deadline` estao presentes; Grill `waiting_human` sem sessao de perguntas nao aparece como pendencia (o sweep o retoma, ver `motor.md`).
+
+Rodadas do ciclo de qualidade continua ficam em `quality_runs` no mesmo control store (`claim_quality_run`, `finish_quality_run`, `list_quality_runs`); ver `qualidade_continua.md`.

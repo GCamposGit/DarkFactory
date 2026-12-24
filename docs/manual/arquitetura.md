@@ -153,3 +153,10 @@ Sem sessao, o Hub remoto mostra "Modo leitura" no rodape. Tocar nele ja chama `P
 - `_OFF_LINE_STATUSES` inclui `validating` alem de `implementing` e `in_progress`.
 
 O control store registra `parent_run_id` (vindo de `depends_on` no intake). Run filho de pai `failed`/`cancelled` nasce `cancelled` com causa `parent_run_terminal:<pai>:<status>`; filho de pai ainda aberto nasce com job `waiting_dependency`. A liberacao de filhos e o claim/finish de jobs eram do worker da nuvem, aposentado: a frota executa tickets por reserva (`reserve_cycle`) e o store nao tem mais `claim`, `finish`, `heartbeat` de job, `reconcile` nem outbox de leitura.
+
+## Rodadas de qualidade continua (USR-449)
+
+O control store (SQLite e PostgreSQL) guarda `quality_runs` (`project_id`, `domain`, `due_key`, `status`,
+`payload`). `claim_quality_run` insere a rodada como `running` ou retoma uma `running` com lease vencido,
+de forma atomica; `finish_quality_run` grava o resultado; `list_quality_runs` devolve as mais recentes.
+Regras do ciclo em `qualidade_continua.md`.

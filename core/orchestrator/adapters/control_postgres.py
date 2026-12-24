@@ -198,6 +198,18 @@ CREATE TABLE IF NOT EXISTS owner_actions (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS quality_runs (
+    project_id VARCHAR(160) NOT NULL,
+    domain VARCHAR(32) NOT NULL,
+    due_key VARCHAR(160) NOT NULL,
+    status VARCHAR(32) NOT NULL,
+    payload JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (project_id, domain, due_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_quality_runs_recent ON quality_runs (project_id, domain, updated_at);
+
 CREATE TABLE IF NOT EXISTS fleet_reservations (
     reservation_id VARCHAR(160) PRIMARY KEY,
     project_id VARCHAR(160) NOT NULL,
@@ -709,6 +721,65 @@ class PostgresControlStore:
         except Exception as exc:
             raise StoreUnavailableError(f"PostgreSQL list_owner_actions failed: {exc}") from exc
 
+
+    def claim_quality_run(
+        self, project_id: str, domain: str, due_key: str, payload: dict[str, Any], now: datetime, stale_before: datetime
+    ) -> bool:
+        """Atomically claim one due quality round (USR-449); see the SQLite twin."""
+        if self.mock_mode:
+            return self._backend.claim_quality_run(project_id, domain, due_key, payload, now, stale_before)
+        body = json.dumps(payload, ensure_ascii=False)
+        try:
+            with self._connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO quality_runs (project_id, domain, due_key, status, payload, updated_at) "
+                        "VALUES (%s, %s, %s, 'running', %s::jsonb, %s) ON CONFLICT DO NOTHING",
+                        (project_id, domain, due_key, body, now.astimezone(UTC)),
+                    )
+                    claimed = bool(cur.rowcount)
+                    if not claimed:
+                        cur.execute(
+                            "UPDATE quality_runs SET payload = %s::jsonb, updated_at = %s WHERE project_id = %s "
+                            "AND domain = %s AND due_key = %s AND status = 'running' AND updated_at < %s",
+                            (body, now.astimezone(UTC), project_id, domain, due_key, stale_before.astimezone(UTC)),
+                        )
+                        claimed = bool(cur.rowcount)
+                conn.commit()
+                return claimed
+        except Exception as exc:
+            raise StoreUnavailableError(f"PostgreSQL claim_quality_run failed: {exc}") from exc
+
+    def finish_quality_run(
+        self, project_id: str, domain: str, due_key: str, status: str, payload: dict[str, Any], now: datetime
+    ) -> None:
+        if self.mock_mode:
+            return self._backend.finish_quality_run(project_id, domain, due_key, status, payload, now)
+        try:
+            with self._connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE quality_runs SET status = %s, payload = %s::jsonb, updated_at = %s "
+                        "WHERE project_id = %s AND domain = %s AND due_key = %s",
+                        (status, json.dumps(payload, ensure_ascii=False), now.astimezone(UTC), project_id, domain, due_key),
+                    )
+                conn.commit()
+        except Exception as exc:
+            raise StoreUnavailableError(f"PostgreSQL finish_quality_run failed: {exc}") from exc
+
+    def list_quality_runs(self, project_id: str, domain: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+        if self.mock_mode:
+            return self._backend.list_quality_runs(project_id, domain, limit)
+        sql, params = "SELECT payload::text FROM quality_runs WHERE project_id = %s", [project_id]
+        if domain:
+            sql, params = sql + " AND domain = %s", [*params, domain]
+        try:
+            with self._connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(sql + " ORDER BY updated_at DESC LIMIT %s", (*params, limit))
+                    return [json.loads(row[0]) for row in cur.fetchall()]
+        except Exception as exc:
+            raise StoreUnavailableError(f"PostgreSQL list_quality_runs failed: {exc}") from exc
 
     def find_job(self, run_id: str, stage: str, status: str | None = None) -> JobKey | None:
         """The highest-iteration job for `(run_id, stage)`, optionally filtered by `status`."""

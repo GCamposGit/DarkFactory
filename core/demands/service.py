@@ -163,10 +163,18 @@ class DemandsService:
         self,
         project_id: str | None = None,
         status: DeliveryStatus | None = None,
+        *,
+        strict: bool = False,
     ) -> list[UserTicket]:
+        """``strict`` raises ``ControlStoreUnavailableError`` instead of serving the ledger file alone."""
+        if strict:
+            return self.store.list_tickets(project_id=project_id, status=status, strict=True)
         return self.store.list_tickets(project_id=project_id, status=status)
 
-    def get_ticket(self, ticket_id: str) -> UserTicket | None:
+    def get_ticket(self, ticket_id: str, *, strict: bool = False) -> UserTicket | None:
+        """``strict`` raises ``ControlStoreUnavailableError`` instead of reporting an outage as ``None``."""
+        if strict:
+            return self.store.get_ticket(ticket_id, strict=True)
         return self.store.get_ticket(ticket_id)
 
     def update_ticket_status(

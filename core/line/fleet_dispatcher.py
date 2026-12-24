@@ -2884,6 +2884,7 @@ def _run_dispatcher(args: argparse.Namespace, argv: Optional[list[str]], log_dir
     from core.demands import snapshot_task
     from core.line.sentinel import maybe_run_sentinel
     from core.line.fleet_canary import tick as fleet_canary_tick
+    from core.line.quality_cycle import maybe_tick as quality_tick
     from core.notifications.daily_digest import maybe_send_due
     from core.usage.sync_task import publish_once
 
@@ -2895,6 +2896,13 @@ def _run_dispatcher(args: argparse.Namespace, argv: Optional[list[str]], log_dir
             except Exception:  # noqa: BLE001 - um gancho diario nunca impede os demais
                 logger.exception("gancho diario %s falhou", getattr(hook, "__qualname__", hook))
 
+    def recurring_hooks() -> None:
+        """Sentinela (45 min) e ciclo de qualidade continua (USR-449; due/claim persistidos no store)."""
+        try:
+            maybe_run_sentinel()
+        finally:
+            quality_tick()
+
     recovery_value = args.recovery_tickets[0] if args.recovery_tickets else ""
     recovery = tuple(t.strip() for t in recovery_value.split(",") if t.strip())
     from core.line.fleet_policy import DEFAULT_CONFIG_PATH
@@ -2904,7 +2912,7 @@ def _run_dispatcher(args: argparse.Namespace, argv: Optional[list[str]], log_dir
                                         recovery_tickets=recovery,
                                         policy_path=DEFAULT_CONFIG_PATH), dry_run=args.dry_run,
                         digest_hook=None if args.resume_only else daily_hooks,
-                        sentinel_hook=None if args.resume_only else maybe_run_sentinel,
+                        sentinel_hook=None if args.resume_only else recurring_hooks,
                         orphan_worktree_cleanup_hook=scheduled_cleanup_hook(log_dir),
                         usage_hook=publish_once,
                         busy_ids_loader=running_fleet_tickets, busy_hosts_loader=running_fleet_hosts,
