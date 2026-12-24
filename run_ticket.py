@@ -4649,12 +4649,14 @@ def _clean_worktree_failure_reason(workspace: TicketWorkspace) -> Optional[str]:
     return None
 
 
-def _archive_empty_build(workspace: TicketWorkspace, rws: Any) -> bool:
+def _archive_empty_build(ticket: UserTicket, workspace: TicketWorkspace, rws: Any) -> bool:
     """Set aside a BUILD checkpoint that describes work this worktree does not have; True when done.
 
     `build_evidence_mismatch` protects unexplained implementation. A checkpoint written by this host for
     this very worktree, which is provably clean and has no commit of its own, protects nothing: holding the
     ticket only repeats the same refusal forever (USR-449 17x, PH-26 8x). The file is kept as `.orphaned`.
+    A worktree is also empty right after its merge: when the base already cites the ticket, nothing is
+    archived, so delivered work is never rebuilt and the coordination receipt offers to close it.
     """
     import socket
 
@@ -4669,6 +4671,7 @@ def _archive_empty_build(workspace: TicketWorkspace, rws: Any) -> bool:
         or raw.get("host") != socket.gethostname()
         or not _is_git_worktree(workspace.path)
         or _clean_worktree_failure_reason(workspace) is not None
+        or _merged_ticket_sha(ticket.id, _review_base_branch(ticket), workspace.path) is not None
     ):
         return False
     os.replace(path, path.with_name(path.name + ".orphaned"))
@@ -4703,12 +4706,12 @@ def _stage_plan(
             rws, _build_candidate_digest(ticket.id, workspace.path, project_id=ticket.project_id), str(workspace.path)
         )
     except ticket_engine.BuildEvidenceMismatch as exc:
-        if not _archive_empty_build(workspace, rws):
+        if not _archive_empty_build(ticket, workspace, rws):
             return _stage_build_evidence_mismatch(args, ticket, workspace, progress, str(exc))
         resumed = None
     if resumed is not None and resumed.tickets_done and resumed.tickets_done == [
         item.id for item in ticket_engine.plan_tickets(rws)
-    ] and _archive_empty_build(workspace, rws):
+    ] and _archive_empty_build(ticket, workspace, rws):
         resumed = None
     if resumed is not None:
         try:
