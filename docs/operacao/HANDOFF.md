@@ -1,6 +1,6 @@
 # Handoff operacional
 
-Versao: 24
+Versao: 25
 Atualizado em: 2026-12-24 (Claude Code, holds falsos da frota)
 
 ## Estado em 24/12 (ler primeiro)
@@ -19,6 +19,15 @@ Atualizado em: 2026-12-24 (Claude Code, holds falsos da frota)
   coordenação acha entrega de produto; a varredura limpa worktrees de produtos; retentativa horária do Desktop
   desligado não ocupa mais `recent_failures`.
 - Desktop e Grokbox estão fora do ar. O Desktop não segura a frota.
+- **Depois do `#1020` (deploy feito, CI do `main` verde):**
+  - `PH-26` fechado com prova no pilot-hello.
+  - `USR-449` voltou a andar no Notebook com BUILD real, a partir da fatia 1.
+  - `USR-450` entrou como entrega **parcial** no `#1021`: grill por evidência e protocolo de experimentos. O critério
+    de comparação real pareada não foi cumprido (OpenRouter sem saldo; 160 chamadas contra o teto de 14 por run).
+    O ticket está em `waiting_human` pela `OA-107`, e o `USR-451` continua dependendo dele.
+- **Gargalo aberto: o portão afetado no Notebook.** Os 1.089 testes do `#1021` levaram 40 s no CI Ubuntu; no
+  Notebook, o mesmo ticket estourou em 949 s. O teto de 900 s (`DARKFAC_AFFECTED_MAX_SECONDS`) mata a suíte sem nenhum teste falho, e diffs grandes
+  (1.000 testes ou mais) ficam em laço de timeout. Trocar o critério do portão é decisão do owner.
 
 ## Estado em 07/12 (ler primeiro)
 
