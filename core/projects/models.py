@@ -127,6 +127,62 @@ class SmokeCheck(BaseModel):
     expect_text: Optional[str] = Field(default=None, description="Optional substring expected in the response body")
 
 
+class QualityDomainPolicy(BaseModel):
+    """One continuous-quality domain of a project (USR-449)."""
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(default=True, description="Admit new rounds of this domain")
+    cadence_hours: float = Field(
+        default=24.0, gt=0, description="Evidence validity; a round is due once evidence is older than this"
+    )
+    max_cost_usd: float = Field(
+        default=0.0, ge=0, description="Spend ceiling per round; 0 = only free/local checks (no new spend)"
+    )
+    max_retries_per_window: int = Field(default=2, ge=0, description="Retries of a failed/waiting round per window")
+    max_evidence_items: int = Field(
+        default=200,
+        ge=1,
+        le=500,
+        description="Maximum source observations admitted into one deterministic collector/model context",
+    )
+    max_context_chars: int = Field(
+        default=24_000,
+        ge=1_000,
+        le=200_000,
+        description="Hard ceiling for any model context assembled by a domain collector",
+    )
+    deviation_ratio: float = Field(
+        default=1.5,
+        gt=1.0,
+        description="Recent/baseline ratio that qualifies an efficiency regression",
+    )
+
+
+def _default_quality_domains() -> dict[str, QualityDomainPolicy]:
+    # Cheap daily consolidation of advisories/telemetry; weekly documentation gap review.
+    return {
+        "security": QualityDomainPolicy(cadence_hours=24.0),
+        "efficiency": QualityDomainPolicy(cadence_hours=24.0),
+        "docs": QualityDomainPolicy(cadence_hours=168.0),
+    }
+
+
+class QualityPolicy(BaseModel):
+    """Per-project continuous-quality policy (USR-449). Disabling never deletes evidence or tickets."""
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(default=True, description="Master switch for new quality admissions")
+    running_lease_minutes: float = Field(
+        default=60.0, gt=0, description="A 'running' round older than this is resumable by another host"
+    )
+    domains: dict[str, QualityDomainPolicy] = Field(default_factory=_default_quality_domains)
+
+    def domain(self, name: str) -> QualityDomainPolicy | None:
+        """Effective policy of ``name``; ``None`` when the domain or the whole cycle is disabled."""
+        policy = self.domains.get(name)
+        return policy if self.enabled and policy is not None and policy.enabled else None
+
+
 class ProjectDescriptor(BaseModel):
     """Canonical model for a project managed by Dark Factory."""
     id: str = Field(..., min_length=2, max_length=64, description="Unique project slug identifier")
@@ -167,6 +223,9 @@ class ProjectDescriptor(BaseModel):
     )
     requires_commercial_acceptance: bool = Field(
         default=False, description="Blocks automatic deploy until commercial/business acceptance is given"
+    )
+    quality: QualityPolicy = Field(
+        default_factory=QualityPolicy, description="Continuous-quality cycle policy (USR-449)"
     )
 
     @field_validator("commands", mode="before")

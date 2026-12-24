@@ -214,7 +214,14 @@ class DemandsStore:
         self,
         project_id: str | None = None,
         status: DeliveryStatus | None = None,
+        *,
+        strict: bool = False,
     ) -> list[UserTicket]:
+        """Ledger rows merged with the control-store queue.
+
+        ``strict`` raises ``ControlStoreUnavailableError`` when the queue is configured but
+        unreadable, instead of returning the file rows alone.
+        """
         with self._lock:
             raw_items = self._read_raw()
             tickets: list[UserTicket] = []
@@ -228,30 +235,56 @@ class DemandsStore:
                     tickets.append(ticket)
                 except Exception as exc:
                     logger.warning(f"Skipping corrupted demand row in {self.path}: {exc}")
-            tickets = self._with_control_queue(tickets, project_id, status)
+            tickets = self._with_control_queue(tickets, project_id, status, strict=strict)
             return sorted(tickets, key=lambda t: t.id)
 
+    def _reads_control_queue(self) -> bool:
+        """USR-343: only the project ledger (no ``DARKFAC_DEMANDS_PATH`` override) merges the queue."""
+        from core.demands import queue_store
+
+        return not os.environ.get("DARKFAC_DEMANDS_PATH") and queue_store.is_default_ledger(self.path)
+
     def _with_control_queue(
-        self, tickets: list[UserTicket], project_id: str | None, status: DeliveryStatus | None
+        self,
+        tickets: list[UserTicket],
+        project_id: str | None,
+        status: DeliveryStatus | None,
+        *,
+        strict: bool = False,
     ) -> list[UserTicket]:
         """USR-343: the control store is read first for the project ledger; demands.json is the fallback."""
         from core.demands import queue_store
 
-        if os.environ.get("DARKFAC_DEMANDS_PATH") or not queue_store.is_default_ledger(self.path):
+        if not self._reads_control_queue():
             return tickets
-        merged = queue_store.merge_tickets(tickets, queue_store.list_queue_tickets())
+        queued = queue_store.list_queue_tickets(strict=True) if strict else queue_store.list_queue_tickets()
+        merged = queue_store.merge_tickets(tickets, queued)
         return [
             t for t in merged
             if (not project_id or t.project_id == project_id) and (not status or t.status == status)
         ]
 
-    def get_ticket(self, ticket_id: str) -> UserTicket | None:
+    def get_ticket(self, ticket_id: str, *, strict: bool = False) -> UserTicket | None:
+        """Single-row read: the ledger row merged with the control-store row (same rule as ``list_tickets``).
+
+        USR-449 T1: one indexed queue lookup instead of listing the whole queue. An unreadable queue
+        falls back to the ledger row, unless ``strict``: then ``ControlStoreUnavailableError`` is
+        raised, so an outage is never reported as an absent ticket.
+        """
+        from core.demands import queue_store
+
         with self._lock:
-            tickets = self.list_tickets()
-            for ticket in tickets:
-                if ticket.id == ticket_id:
-                    return ticket
-            return None
+            local = self._file_ticket(ticket_id)
+            if not self._reads_control_queue():
+                return local
+            try:
+                queued = queue_store.get_ticket(ticket_id)
+            except queue_store.ControlStoreUnavailableError as exc:
+                if strict:
+                    raise
+                logger.warning("%s; get_ticket falls back to the ledger file", exc)
+                queued = None
+            return _choose_delivery_row(local, queued)
 
     def materialize_ticket(self, ticket_id: str) -> UserTicket | None:
         """Copy the durable-queue ticket into this store under the same id, once."""

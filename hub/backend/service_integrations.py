@@ -207,7 +207,13 @@ class IntegrationsMixin:
 
         def _handle_status(ticket_id: Optional[str]) -> Dict[str, Any]:
             if ticket_id:
-                ticket = self.get_demand_ticket(ticket_id)
+                from core.demands.queue_store import ControlStoreUnavailableError
+
+                try:
+                    ticket = self.get_demand_ticket(ticket_id)
+                except ControlStoreUnavailableError:
+                    logger.error("Telegram status: demand queue unavailable reading %s", ticket_id)
+                    return {"summary": f"Fila de demandas indisponível agora; não foi possível ler '{ticket_id}'."}
                 if ticket:
                     return {"summary": f"Ticket {ticket.id}: status={ticket.status.value}, title={ticket.title}"}
                 return {"summary": f"Ticket '{ticket_id}' não encontrado no backlog."}

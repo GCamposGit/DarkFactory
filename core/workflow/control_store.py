@@ -39,6 +39,19 @@ RUN_OPEN_JOB_STATUSES: tuple[str, ...] = ("pending", "running", "waiting_human",
 _RUN_OPEN_JOB_STATUSES_SQL = ", ".join(f"'{s}'" for s in RUN_OPEN_JOB_STATUSES)
 
 
+# Continuous-quality rounds (USR-449, core.line.quality_cycle): one row per (project, domain, due_key).
+_QUALITY_RUNS_DDL = """
+CREATE TABLE IF NOT EXISTS quality_runs (
+    project_id TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    due_key TEXT NOT NULL,
+    status TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, domain, due_key)
+);
+CREATE INDEX IF NOT EXISTS idx_quality_runs_recent ON quality_runs (project_id, domain, updated_at);
+"""
 
 
 class ControlStore(Protocol):
@@ -394,7 +407,7 @@ class SQLiteControlStore:
 
                 CREATE INDEX IF NOT EXISTS idx_fleet_reservations_expiry 
                     ON fleet_reservations (expires_at, status);
-                """
+                """ + _QUALITY_RUNS_DDL
             )
             self._migrate_jobs_columns(conn)
             self._migrate_runs_columns(conn)
@@ -752,6 +765,45 @@ class SQLiteControlStore:
         with self._connect() as conn:
             return [json.loads(r["payload"]) for r in conn.execute("SELECT payload FROM owner_actions ORDER BY action_id")]
 
+
+    def claim_quality_run(
+        self, project_id: str, domain: str, due_key: str, payload: dict[str, Any], now: datetime, stale_before: datetime
+    ) -> bool:
+        """Atomically claim one due quality round (USR-449): new key, or a `running` row whose lease went stale."""
+        body = json.dumps(payload, ensure_ascii=False)
+        with self._connect() as conn:
+            cur = conn.execute(
+                "INSERT INTO quality_runs (project_id, domain, due_key, status, payload, updated_at) "
+                "VALUES (?, ?, ?, 'running', ?, ?) ON CONFLICT(project_id, domain, due_key) DO NOTHING",
+                (project_id, domain, due_key, body, now.isoformat()),
+            )
+            if cur.rowcount:
+                return True
+            cur = conn.execute(
+                "UPDATE quality_runs SET payload = ?, updated_at = ? WHERE project_id = ? AND domain = ? "
+                "AND due_key = ? AND status = 'running' AND updated_at < ?",
+                (body, now.isoformat(), project_id, domain, due_key, stale_before.isoformat()),
+            )
+            return bool(cur.rowcount)
+
+    def finish_quality_run(
+        self, project_id: str, domain: str, due_key: str, status: str, payload: dict[str, Any], now: datetime
+    ) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE quality_runs SET status = ?, payload = ?, updated_at = ? "
+                "WHERE project_id = ? AND domain = ? AND due_key = ?",
+                (status, json.dumps(payload, ensure_ascii=False), now.isoformat(), project_id, domain, due_key),
+            )
+
+    def list_quality_runs(self, project_id: str, domain: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+        """Most recent quality rounds first (raw payloads)."""
+        sql, params = "SELECT payload FROM quality_runs WHERE project_id = ?", [project_id]
+        if domain:
+            sql, params = sql + " AND domain = ?", [*params, domain]
+        with self._connect() as conn:
+            rows = conn.execute(sql + " ORDER BY updated_at DESC LIMIT ?", (*params, limit))
+            return [json.loads(r["payload"]) for r in rows]
 
     def find_job(self, run_id: str, stage: str, status: str | None = None) -> JobKey | None:
         """The highest-iteration job for `(run_id, stage)`, optionally filtered by `status`.

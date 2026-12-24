@@ -50,8 +50,12 @@ def register_ticket(ticket: UserTicket, *, source: str | None = None) -> UserTic
     return ticket
 
 
-def list_queue_tickets() -> list[UserTicket]:
-    """Tickets held by the control store; ``[]`` when it does not exist yet or is unreachable."""
+def list_queue_tickets(*, strict: bool = False) -> list[UserTicket]:
+    """Tickets held by the control store; ``[]`` when it does not exist yet.
+
+    An unreachable store yields ``[]`` (readers fall back to demands.json) unless ``strict``, which
+    raises ``ControlStoreUnavailableError`` so an API never serves a file snapshot as the queue.
+    """
     from core.paths import state_root
 
     if not os.environ.get("DARKFAC_HF02_DATABASE_URL") and not (state_root() / "control.db").exists():
@@ -59,6 +63,8 @@ def list_queue_tickets() -> list[UserTicket]:
     try:
         rows = control_store().list_tickets()
     except Exception as exc:  # noqa: BLE001 - readers fall back to demands.json
+        if strict:
+            raise ControlStoreUnavailableError(f"control store unavailable listing tickets: {exc}") from exc
         logger.warning("Control store unavailable for the ticket queue (%s); using demands.json", exc)
         return []
     tickets: list[UserTicket] = []

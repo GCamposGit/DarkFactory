@@ -691,3 +691,57 @@ def test_complete_requires_sha_on_origin_main_and_closes_with_proof(queue_env, m
     with pytest.raises(queue_env["queue"].ControlStoreUnavailableError):
         queue_env["queue"].get_ticket("USR-447")
     assert cli.complete_ticket("USR-447", "deadbeef", "ev", git=fake_git(True, True)) == 3
+
+
+def test_hub_demand_read_is_live_from_queue_and_outage_is_503(queue_env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """USR-449 T1: queue row readable in the same round, absent id 404, store outage 503 (never 404/file)."""
+    queue = queue_env["queue"]
+    root = queue_env["root"] / "repo"
+    factory = root / ".factory"
+    ledger = factory / "demands" / "demands.json"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text(json.dumps([_queued_ticket("USR-7001", title="So no arquivo").model_dump(mode="json")]), encoding="utf-8")
+    monkeypatch.setenv("DARKFAC_PROJECT_ROOT", str(root))
+
+    hub = HubService(data_dir=factory)
+    assert hub.demands_store.path.resolve() == ledger.resolve()
+    app.dependency_overrides[get_hub_service] = lambda: hub
+    try:
+        client = TestClient(app)
+        queue.register_ticket(_queued_ticket("USR-7002", title="So na fila"))
+        monkeypatch.setattr(queue, "list_queue_tickets", _forbid_list_queue)  # single-row lookup only
+
+        live = client.get("/api/demands/tickets/USR-7002")
+        assert live.status_code == 200 and live.json()["title"] == "So na fila"
+        assert client.get("/api/demands/tickets/USR-7001").status_code == 200
+        missing = client.get("/api/demands/tickets/USR-7999")
+        assert missing.status_code == 404
+        monkeypatch.setattr(queue, "list_queue_tickets", queue_store_list_original)
+        assert {"USR-7001", "USR-7002"} <= {t["id"] for t in client.get("/api/demands/tickets").json()}
+
+        monkeypatch.setattr(queue, "control_store", lambda: _BrokenControlStore())
+        for url in ("/api/demands/tickets/USR-7001", "/api/demands/tickets/USR-7999", "/api/demands/tickets"):
+            down = client.get(url)
+            assert down.status_code == 503, url
+            assert down.json()["detail"]["code"] == "control_store_unavailable"
+        # Non-strict readers (fleet, run_ticket) keep the ledger fallback.
+        assert hub.demands_store.get_ticket("USR-7001").title == "So no arquivo"
+        with pytest.raises(queue.ControlStoreUnavailableError):
+            hub.demands_store.get_ticket("USR-7001", strict=True)
+    finally:
+        app.dependency_overrides.clear()
+
+
+from core.demands.queue_store import list_queue_tickets as queue_store_list_original  # noqa: E402
+
+
+def _forbid_list_queue(*_args: object, **_kwargs: object) -> list[UserTicket]:
+    raise AssertionError("get_ticket must not list the whole queue")
+
+
+class _BrokenControlStore:
+    def get_ticket(self, ticket_id: str) -> None:
+        raise RuntimeError("connection refused")
+
+    def list_tickets(self, project_id: str | None = None) -> list[dict]:
+        raise RuntimeError("connection refused")

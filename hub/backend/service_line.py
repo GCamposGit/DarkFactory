@@ -355,13 +355,20 @@ class LineDemandsMixin:
         project_id: Optional[str] = None,
         status: Optional[str] = None,
     ) -> List[UserTicket]:
-        """List user demands filtered by project and status."""
+        """List user demands filtered by project and status, read live from the control store.
+
+        Raises ``ControlStoreUnavailableError`` when the queue is unreadable (never a file-only list).
+        """
         stat_enum = DeliveryStatus(status) if status else None
-        return self.demands_service.list_tickets(project_id=project_id, status=stat_enum)
+        return self.demands_service.list_tickets(project_id=project_id, status=stat_enum, strict=True)
 
     def get_demand_ticket(self, ticket_id: str) -> Optional[UserTicket]:
-        """Retrieve a single user demand ticket."""
-        return self.demands_service.get_ticket(ticket_id)
+        """Retrieve a single user demand ticket, read live from the control store (USR-449 T1).
+
+        ``None`` only for an id absent from both the queue and the ledger; an unreadable queue
+        raises ``ControlStoreUnavailableError``.
+        """
+        return self.demands_service.get_ticket(ticket_id, strict=True)
 
     def update_demand_ticket_status(
         self,

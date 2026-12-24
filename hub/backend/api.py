@@ -4,6 +4,7 @@ FastAPI REST API router for DarkHub.
 
 import asyncio
 import json
+import logging
 import os
 import secrets
 import time
@@ -102,6 +103,7 @@ from core.roadmap.models import (
     RoadmapSourceDocument,
 )
 from core.roadmap.store import RoadmapUnavailableError
+from core.demands.queue_store import ControlStoreUnavailableError
 from core.demands.models import (
     DemandInput,
     DemandSpecificationGuidance,
@@ -122,6 +124,7 @@ from hub.backend.service_migrations import apply_service_migrations
 
 from core.usage.refresh_requests import RefreshRequest, RefreshRequestUpdate
 router = APIRouter(prefix="/api", tags=["DarkHub API"])
+_demands_logger = logging.getLogger("darkhub.api.demands")
 roadmap_router = APIRouter(prefix="/projects", tags=["Operational Roadmap"])
 
 # Dependency Injection for HubService singleton
@@ -1191,6 +1194,16 @@ def create_demand_ticket(
     return service.create_demand_ticket(payload)
 
 
+def _control_store_unavailable(operation: str, exc: ControlStoreUnavailableError) -> HTTPException:
+    """USR-449 T1: an unreadable demand queue is a structured 503, never a 404 or a file-only answer."""
+    cause = type(exc.__cause__).__name__ if exc.__cause__ is not None else type(exc).__name__
+    _demands_logger.error("demand queue unavailable during %s (%s)", operation, cause)
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail={"code": "control_store_unavailable", "operation": operation, "cause": cause},
+    )
+
+
 @router.get("/demands/tickets", response_model=List[UserTicket])
 def list_demand_tickets(
     project_id: Optional[str] = Query(default=None),
@@ -1198,7 +1211,10 @@ def list_demand_tickets(
     service: HubService = Depends(get_hub_service),
 ) -> List[UserTicket]:
     """List user demand tickets in the backlog."""
-    return service.list_demand_tickets(project_id=project_id, status=status)
+    try:
+        return service.list_demand_tickets(project_id=project_id, status=status)
+    except ControlStoreUnavailableError as exc:
+        raise _control_store_unavailable("list_demand_tickets", exc) from exc
 
 
 @router.get("/demands/tickets/{ticket_id}", response_model=UserTicket)
@@ -1206,8 +1222,11 @@ def get_demand_ticket(
     ticket_id: str,
     service: HubService = Depends(get_hub_service),
 ) -> UserTicket:
-    """Retrieve details for a single demand ticket."""
-    ticket = service.get_demand_ticket(ticket_id)
+    """Retrieve details for a single demand ticket (404 only when the id is absent from the queue and ledger)."""
+    try:
+        ticket = service.get_demand_ticket(ticket_id)
+    except ControlStoreUnavailableError as exc:
+        raise _control_store_unavailable("get_demand_ticket", exc) from exc
     if not ticket:
         raise HTTPException(status_code=404, detail=f"Demand ticket '{ticket_id}' not found")
     return ticket

@@ -183,6 +183,10 @@ esta prova; esta nota só evita que uma mudança neles pareça não documentada.
 `docs/manual/frota.md` e `docs/manual/roteamento.md` para o contrato completo (elegibilidade de
 host, auditoria de modelo e o recibo único `core.line.operational_context`).
 
+Os endpoints `GET /api/demands/tickets` e `GET /api/demands/tickets/{id}` leem a fila persistente ao
+vivo. ID ausente continua `404`; falha do control store e `503 control_store_unavailable`, nunca lista
+de snapshot ou ausencia inventada. O contrato operacional completo fica em `docs/manual/fila.md`.
+
 ## Prontidao de segredos do piloto (USR-279 T4)
 
 O produto real que fecha a prova da V0 e o piloto da mansaodolago.com (seção acima do
