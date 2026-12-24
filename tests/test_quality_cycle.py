@@ -580,6 +580,16 @@ def test_efficiency_probe_few_eligible_runs_marks_latency_missing_and_real_shift
     ]
 
 
+def test_efficiency_probe_longer_outputs_do_not_count_as_latency_regression():
+    # USR-596: latency_ms bruta dobra porque as saidas ficaram 2x maiores; ms por token e estavel.
+    runs = [_telemetry_run(f"b{i}", str(i), 1.0, 1000, 0, tokens=100) for i in range(3)] + [
+        _telemetry_run(f"r{i}", str(i + 3), 1.0, 2200, 0, tokens=200) for i in range(3)
+    ]
+    result = quality_cycle.efficiency_probe(_context("efficiency"), runs=runs)
+    assert result.findings == []
+    assert result.outcome == QualityOutcome.SUCCESS_NO_FINDINGS
+
+
 def test_efficiency_probe_truncation_keeps_newest_runs_in_order():
     latencies = [100] * 6 + [100, 100, 300, 300]
     runs = [_telemetry_run(f"x{i}", f"{i:02d}", 1.0, v, 0) for i, v in enumerate(latencies)]
