@@ -155,6 +155,19 @@ def _pr_stalls(runner: Runner) -> list[dict[str, Any]]:
     return stalls
 
 
+def _project_repo(project_id: str) -> tuple[list[str], str]:
+    """Git arguments selecting the project's checkout, and its remote base branch."""
+    if project_id == "darkfac":
+        return [], "origin/main"
+    from core.projects.registry import get_project_registry
+
+    project = get_project_registry().get_project(project_id)
+    path = project.resolve_path() if project is not None else None
+    if path is None:
+        raise ValueError(f"project_checkout_unknown:{project_id}")
+    return ["-C", str(path)], f"origin/{project.default_branch}"
+
+
 def _hold_stalls(runner: Runner) -> list[dict[str, Any]]:
     try:
         from core.line.admission_store import AdmissionStore
@@ -165,9 +178,11 @@ def _hold_stalls(runner: Runner) -> list[dict[str, Any]]:
     stalls: list[dict[str, Any]] = []
     for hold in holds:
         ticket_id = str(hold.get("ticket_id") or "")
+        project = str(hold.get("project_id") or "darkfac")
         try:
-            rows = runner(["git", "log", "origin/main", "-F", f"--grep=[{ticket_id}]", "--format=%H%x09%s"])
-        except (OSError, subprocess.SubprocessError) as exc:
+            repo, base = _project_repo(project)
+            rows = runner(["git", *repo, "log", base, "-F", f"--grep=[{ticket_id}]", "--format=%H%x09%s"])
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
             stalls.append(_unavailable("git_log", exc))
             stalls.append({"kind": "hold", "ticket_id": ticket_id, "cause": hold.get("cause")})
             continue
@@ -197,9 +212,13 @@ def _stall_action(stalls: list[dict[str, Any]]) -> str | None:
         if stall["kind"] == "hold_already_delivered":
             return (f"Conferir o aceite de {stall['ticket_id']} contra o diff de {stall['sha'][:8]}; se cumprido: "
                     f"python -m core.demands.cli complete "
-                    f"{stall['ticket_id']} --sha {stall['sha']} --evidence \"<texto>\"")
+                    f"{stall['ticket_id']} --sha {stall['sha']} --evidence \"<texto>\""
+                    + (f" --project {stall['project_id']}" if stall.get("project_id") not in (None, "darkfac") else ""))
+    holds = [f"{s['ticket_id']} ({s.get('cause')})" for s in stalls if s["kind"] == "hold"]
     for stall in stalls:
         if stall["kind"] == "dispatcher_blocked_with_free_host":
+            if holds:
+                return f"Fila parada por hold: tratar a causa de {', '.join(holds)}."
             return "Despachante bloqueado com host livre: diagnosticar recent_failures do estado."
     for stall in stalls:
         if stall["kind"] == "deploy_convergence_exhausted":

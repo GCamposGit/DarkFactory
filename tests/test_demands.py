@@ -666,6 +666,22 @@ def test_complete_requires_sha_on_origin_main_and_closes_with_proof(queue_env, m
     assert done.status == DeliveryStatus.COMPLETED and "deadbeef" in done.delivery_evidence
     assert reset == [("darkfac", "USR-447")]
 
+    # A product ticket is proven in the product's repository, never in DarkFac's.
+    seen: list[list[str]] = []
+    queue_env["queue"].register_ticket(_queued_ticket("PH-26").model_copy(update={"project_id": "pilot-hello"}))
+    monkeypatch.setattr("core.projects.registry.get_project_registry", lambda: SimpleNamespace(
+        get_project=lambda pid: SimpleNamespace(id=pid, default_branch="trunk") if pid == "pilot-hello" else None))
+    monkeypatch.setattr("core.projects.ticket_execution.project_checkout", lambda _p: "/repo/pilot")
+
+    def product_git(argv: list[str]) -> SimpleNamespace:
+        seen.append(argv)
+        return SimpleNamespace(returncode=0, stdout="deadbeef\n")
+
+    assert cli.complete_ticket("PH-26", "deadbeef", "ev", "desconhecido", git=product_git) == 2 and not seen
+    assert cli.complete_ticket("PH-26", "deadbeef", "ev", "pilot-hello", git=product_git) == 0
+    assert all(argv[:2] == ["-C", "/repo/pilot"] for argv in seen) and seen[1][-1] == "origin/trunk"
+    assert queue_env["queue"].get_ticket("PH-26").status == DeliveryStatus.COMPLETED
+
     # USR-565: single-row lookup distinguishes absent from unreachable store.
     assert queue_env["queue"].get_ticket("USR-000") is None
     monkeypatch.setattr(

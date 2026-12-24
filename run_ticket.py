@@ -1395,10 +1395,14 @@ def _invoke_fix_agent(
 # while diagnosing USR-249's own delivery: a concurrent worktree held the lock for the full window,
 # leaving `discovered_count=0` with no code-level failure to fix.
 # A `TimeoutExpired` traceback inside a failing test is NOT here: that is a test failure (EC-02).
-_GATE_TIMEOUT_MARKERS = ("(timeout exceeded)", "[SUITE_LOCK] timed out")
+_GATE_TIMEOUT_RE = re.compile(
+    r"^\s*(?:\[STEP_FAIL\] .*\(timeout exceeded\)|\[SUITE_LOCK\] timed out)", re.MULTILINE
+)
 # `core/harness/affected.py` prints this (any `phase=`, collection or execution) when pytest hit the step
-# budget and exits 124; it is always infra, even with zero tests discovered.
-_GATE_STEP_TIMEOUT_MARKER = "[STEP_TIMEOUT]"
+# budget and exits 124; it is always infra, even with zero tests discovered. Both patterns match only at
+# line start: this repo has parametrized test ids containing the marker text, and the gate lists them, so a
+# plain substring search turned two real test failures into a gate_timeout hold (USR-450, 24/12).
+_GATE_STEP_TIMEOUT_RE = re.compile(r"^\s*\[STEP_TIMEOUT\]", re.MULTILINE)
 # Remote-worker loss markers are infra only when the output carries no real pytest failure: if the
 # worker dropped and the local fallback then ran and reprovou a real test, that is fixable by the agent.
 # `[SUITE_LOCK] acquired slot`/`waiting` also appear in normal runs and are NOT infra signals.
@@ -1417,12 +1421,12 @@ def _gate_failure_is_timeout(gate_res: Any) -> bool:
     if getattr(gate_res, "timed_out", False):
         return True
     combined = f"{gate_res.stdout}\n{gate_res.stderr}"
-    if _GATE_STEP_TIMEOUT_MARKER in combined:
+    if _GATE_STEP_TIMEOUT_RE.search(combined):
         return True
     payload = _parse_harness_result(combined)
     if payload and payload.get("discovered_count", 0) > 0:
         return 124 in (payload.get("exit_codes") or {}).values()
-    if any(marker in combined for marker in _GATE_TIMEOUT_MARKERS):
+    if _GATE_TIMEOUT_RE.search(combined):
         return True
     if any(marker in combined for marker in _GATE_REMOTE_INFRA_MARKERS):
         return _PYTEST_REAL_FAILURE_RE.search(combined) is None
@@ -2844,6 +2848,13 @@ def _deliver_external_project(
                 merge=not project.requires_commercial_acceptance, kind="implementation",
                 project_id=ticket.project_id,
             )
+    if delivery.ok and delivery.action == "no_changes" and not project.requires_commercial_acceptance:
+        # An earlier attempt merged and then failed (e.g. network during smoke). Nothing is left to push, but
+        # smoke and closing the ticket still are; without a merged commit this is not a delivery at all.
+        delivery.merge_sha = _merged_ticket_sha(ticket.id, project.default_branch, git_mgr.root)
+        if not delivery.merge_sha:
+            delivery.ok = False
+            delivery.message = f"Nothing to deliver and no commit cites [{ticket.id}] on origin/{project.default_branch}."
     if delivery.ok and delivery.merge_sha and project.deploy is not None:
         progress.phase("deploy", "running", f"deploy pós-merge do projeto {project.id}")
         release_error, smoke_ran = _release_external_project(
@@ -2873,6 +2884,17 @@ def _deliver_external_project(
     if parked is not None:
         return parked, smoke_ran
     return delivery, smoke_ran
+
+
+def _merged_ticket_sha(ticket_id: str, base: str, cwd: Path) -> Optional[str]:
+    """Newest commit on ``origin/<base>`` whose subject cites ``[ticket_id]``, or None."""
+    from core.git.autonomy import _run_git
+
+    log = _run_git(["log", f"origin/{base}", "-F", f"--grep=[{ticket_id}]", "--format=%H%x09%s"], cwd=cwd)
+    if log.returncode != 0:
+        return None
+    rows = (line.partition("\t") for line in (log.stdout or "").splitlines())
+    return next((sha for sha, _tab, subject in rows if f"[{ticket_id}]" in subject), None)
 
 
 def _smoke_merged_external(project: Any, merge_sha: str) -> Optional[str]:
@@ -4627,6 +4649,36 @@ def _clean_worktree_failure_reason(workspace: TicketWorkspace) -> Optional[str]:
     return None
 
 
+def _archive_empty_build(workspace: TicketWorkspace, rws: Any) -> bool:
+    """Set aside a BUILD checkpoint that describes work this worktree does not have; True when done.
+
+    `build_evidence_mismatch` protects unexplained implementation. A checkpoint written by this host for
+    this very worktree, which is provably clean and has no commit of its own, protects nothing: holding the
+    ticket only repeats the same refusal forever (USR-449 17x, PH-26 8x). The file is kept as `.orphaned`.
+    """
+    import socket
+
+    path = ticket_engine.workspace.context_dir(rws) / ticket_engine.BUILD_FILE
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if (
+        not isinstance(raw, dict)
+        or raw.get("worktree") != str(workspace.path)
+        or raw.get("host") != socket.gethostname()
+        or not _is_git_worktree(workspace.path)
+        or _clean_worktree_failure_reason(workspace) is not None
+    ):
+        return False
+    os.replace(path, path.with_name(path.name + ".orphaned"))
+    logger.warning(
+        "BUILD preservado sem trabalho na worktree limpa; BUILD reiniciado: ticket=%s fatias=%s worktree=%s",
+        rws.run_id, raw.get("tickets_done"), workspace.path,
+    )
+    return True
+
+
 def _stage_plan(
     args: argparse.Namespace,
     ticket: UserTicket,
@@ -4651,7 +4703,13 @@ def _stage_plan(
             rws, _build_candidate_digest(ticket.id, workspace.path, project_id=ticket.project_id), str(workspace.path)
         )
     except ticket_engine.BuildEvidenceMismatch as exc:
-        return _stage_build_evidence_mismatch(args, ticket, workspace, progress, str(exc))
+        if not _archive_empty_build(workspace, rws):
+            return _stage_build_evidence_mismatch(args, ticket, workspace, progress, str(exc))
+        resumed = None
+    if resumed is not None and resumed.tickets_done and resumed.tickets_done == [
+        item.id for item in ticket_engine.plan_tickets(rws)
+    ] and _archive_empty_build(workspace, rws):
+        resumed = None
     if resumed is not None:
         try:
             for stage in (Stage.INTAKE, Stage.PLAN, Stage.RESEARCH):

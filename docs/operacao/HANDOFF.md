@@ -1,7 +1,24 @@
 # Handoff operacional
 
-Versao: 23
-Atualizado em: 2026-12-07 (Claude Code, impasse da frota resolvido e simulações sintéticas)
+Versao: 24
+Atualizado em: 2026-12-24 (Claude Code, holds falsos da frota)
+
+## Estado em 24/12 (ler primeiro)
+
+- **A linha básica está saudável:** canário verde em 19 dos 21 dias em que rodou (29/11 a 24/12) e CI do `main` verde.
+- **A fila da própria fábrica estava parada com o Notebook livre**, por três holds que não refletiam a causa real:
+  - `PH-26`: entregue em 22/12 (pilot-hello PR #26). O merge entrou, o smoke caiu por rede no PyPI, e a retomada
+    declarou sucesso sem smoke e sem fechar o ticket. A frota o relançou até o hold (8 falhas).
+  - `USR-449`: o BUILD marcava 6 de 6 fatias prontas numa worktree vazia; 17 recusas `build_evidence_mismatch`.
+    O PR #846 (núcleo da fatia 1) foi fechado sem merge: o ticket **não** está entregue.
+  - `USR-450`: 4,5 mil linhas prontas e dois testes reais falhando (`test_model_id_ratchet_usr185` e
+    `test_clock_bomb_guard`). O portão os leu como timeout porque ids de teste contêm `[STEP_TIMEOUT]`, e o agente
+    de correção nunca foi chamado. `USR-451` depende dele.
+- Correções no mesmo PR: classificador de timeout ancorado no início da linha; retomada externa roda smoke e fecha o
+  ticket; checkpoint sobre worktree vazia recomeça o BUILD; `complete --project` prova no repo do produto; recibo de
+  coordenação acha entrega de produto; a varredura limpa worktrees de produtos; retentativa horária do Desktop
+  desligado não ocupa mais `recent_failures`.
+- Desktop e Grokbox estão fora do ar. O Desktop não segura a frota.
 
 ## Estado em 07/12 (ler primeiro)
 

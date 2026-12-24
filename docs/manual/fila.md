@@ -124,6 +124,7 @@ nesse metodo.
 ## Fechar entrega com prova (USR-539)
 
 `python -m core.demands.cli complete USR-447 --sha <sha> --evidence "<texto>" [--project darkfac]` fecha um ticket cujo commit já está no main. Faz `git fetch -q origin` e recusa com código 2 se o sha não for ancestral de `origin/main` ou se nenhum commit do intervalo citar `[USR-447]`. Se passar, grava `completed` com `delivery_evidence` iniciado pelo sha e libera hold e orçamento (`AdmissionStore.reset_budget`).
+Para ticket de produto, passe `--project <id>`: a prova é feita no checkout e na branch padrão do próprio produto.
 
 ## Limpeza ao encerrar ticket (USR-500)
 

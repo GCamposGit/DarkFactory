@@ -132,6 +132,10 @@ chamar o agente. Plano invalido ou de outra demanda replaneja como antes, e tick
 
 Na retomada, PLAN, RESEARCH, candidato e worktree precisam continuar iguais. A lista concluida precisa ser um prefixo exato do plano; a esteira pula esse prefixo e executa so as fatias restantes na mesma worktree. Alteracao local depois do ultimo checkpoint, plano trocado, arquivo de progresso ilegivel ou identificadores fora de ordem falham com `build_evidence_mismatch` e preservam os artefatos para diagnostico.
 
+Excecao: se o checkpoint foi gravado por este host para esta mesma worktree, e ela esta limpa e sem commit proprio, nao ha trabalho a proteger. `_archive_empty_build` guarda o arquivo como `progress.json.orphaned`, mantem o plano e recomeca o BUILD. Isso vale tambem quando todas as fatias constam como concluidas e a worktree esta vazia.
+
+Entrega externa retomada depois do merge (por exemplo, o smoke caiu por rede) nao tem mais commit para enviar. A esteira procura em `origin/<base>` o commit cujo titulo cita `[ID]`, roda o smoke nele e fecha o ticket. Sem esse commit, a entrega falha em vez de declarar sucesso.
+
 Checkpoint legado so migra automaticamente se comprovar que todas as fatias do plano atual ja estao concluidas, na mesma ordem. Plano legado valido sem progresso pode ser adotado se a worktree nao tiver alteracao de implementacao. Estado parcial sem prova nao e resetado.
 
 Se `SPEC.md`, `tickets.json` ou `progress.json` estiverem ausentes e a worktree tiver diff fora do ledger ou commits alem da base, a retomada falha fechada antes de `reset` ou novo PLAN. Sem prova de candidato e plano, os arquivos e commits preservados nao viram uma tentativa nova.
