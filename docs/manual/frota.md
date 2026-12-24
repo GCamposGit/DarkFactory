@@ -334,7 +334,9 @@ remotos. Assim o portão recusa uma worktree candidata suja.
 Como o filho roda do checkout compartilhado, `node_sync` e a sincronização pós-merge (`GitAutonomyManager._cleanup`) adiam o fast-forward enquanto
 houver `run_ticket.py` da frota em voo (`running_fleet_runs`), com `logger.warning`
 (`fleet_runs_in_flight=...`); o próximo ciclo tenta de novo. Dois `gate_timeout` seguidos no mesmo
-`main_sha` colocam o ticket em hold com causa `gate_timeout_repeated`. Uma worktree preservada só é
+`main_sha` colocam o ticket em hold com causa `gate_timeout_repeated`. Os marcadores de timeout
+(`[STEP_TIMEOUT]`, `(timeout exceeded)`, `[SUITE_LOCK] timed out`) só contam no início da linha: ids de
+teste que contêm esse texto não transformam falha de teste em timeout. Uma worktree preservada só é
 reaproveitada se a base registrada em `branch.<ticket>.darkfacbase` for a base atual do projeto, e o
 `progress.json` órfão só é arquivado pelo host que o gravou (`host`). Worktree legada sem `darkfacbase` só é reaproveitada se todos os commits após a base citarem o ID do ticket. O despachante entrega ao filho o registro selecionado em `STATE_ROOT/runs/<ID>.dispatch_ticket.json` (`DARKFAC_DISPATCH_TICKET`), que o intake prefere ao ledger local.
 
@@ -391,7 +393,9 @@ O dispatcher de frota, iniciado pela tarefa persistente `DarkFac-Fleet-Dispatche
 checkout principal, chama `scripts/cleanup_orphan_worktrees.py` pelo seu gancho de manutenção.
 O processo de manutenção roda em paralelo aos ciclos e registra a saída em
 `orphan-worktree-cleanup.log` no diretório de logs do despachante. Uma trava do
-sistema operacional impede duas varreduras simultâneas no checkout. O estado persistente
+sistema operacional impede duas varreduras simultâneas no checkout. A varredura visita também o
+checkout local de cada produto que tenha registro em `.factory/runs/cleanup_pending`, exceto produtos
+com aceite comercial. O estado persistente
 fica em `.factory/runs/orphan_worktree_cleanup.json`, com `status`, `last_attempt_at`,
 `failure_count`, `next_attempt_at` e `last_failure` quando aplicável. Uma exceção na
 varredura grava `status=failed` e agenda nova tentativa em `next_attempt_at` com backoff

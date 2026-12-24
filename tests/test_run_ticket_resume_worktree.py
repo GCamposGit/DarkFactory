@@ -727,6 +727,43 @@ def test_build_resume_fails_closed_when_candidate_evidence_diverges(
     assert progress_path.read_text(encoding="utf-8") == progress_before  # canonical artifact untouched
     assert ticket_workspace.list_worktrees(repo.local)  # sanity: still a healthy repo
 
+
+@pytest.mark.parametrize("host, digest, merged, restarted", [
+    (None, "current", False, True),      # USR-449: every slice "done", worktree empty
+    (None, "f" * 64, False, True),       # the candidate moved, worktree empty
+    (None, "f" * 64, True, False),       # PH-26: empty because it was merged; never rebuild it
+    ("outro-host", "f" * 64, False, False),  # the work may live on the host that wrote the checkpoint
+])
+def test_build_checkpoint_over_an_empty_worktree_restarts_instead_of_holding(
+    repo: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, host: Any, digest: str, merged: bool,
+    restarted: bool,
+) -> None:
+    from core.line import workspace as line_workspace
+
+    ticket, ws, rws, _ran = _resume_setup(repo, monkeypatch, done=[])
+    _write_skipped_research(rws)
+    done = [item.id for item in run_ticket.ticket_engine.plan_tickets(rws)]
+    current = run_ticket._build_candidate_digest(ticket.id, ws.path)
+    run_ticket.ticket_engine.write_build(
+        rws, "openrouter", done, plan_digest=run_ticket.ticket_engine.plan_digest(rws),
+        candidate_digest=current if digest == "current" else digest, worktree=str(ws.path),
+    )
+    progress_path = line_workspace.context_dir(rws) / "progress.json"
+    if host:
+        raw = json.loads(progress_path.read_text(encoding="utf-8"))
+        progress_path.write_text(json.dumps({**raw, "host": host}), encoding="utf-8")
+    monkeypatch.setattr(run_ticket, "_refuse_plan_outside_host_contract", lambda *a, **k: None)
+    if merged:
+        monkeypatch.setattr(run_ticket, "_merged_ticket_sha", lambda *_a: "a" * 40)
+    refused: list[str] = []
+    monkeypatch.setattr(run_ticket, "_stage_build_evidence_mismatch", lambda *a: refused.append(a[-1]) or 1)
+
+    code = run_ticket._stage_plan(_args(), ticket, ws, {"harness": "grok"}, _progress())
+
+    assert (code, bool(refused)) == ((None, False) if restarted else (1, True))
+    assert json.loads(progress_path.read_text(encoding="utf-8"))["tickets_done"] == ([] if restarted else done)
+    assert progress_path.with_name("progress.json.orphaned").is_file() is restarted
+
 # ---------------------------------------------------------------------------
 # USR-447: a relaunch resumes at the right stage (plan and finished slices are kept)
 # ---------------------------------------------------------------------------

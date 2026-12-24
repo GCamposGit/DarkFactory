@@ -801,6 +801,16 @@ def test_gate_remote_busy_timeout_requeues_without_agent_or_local_fallback(
     assert not run_ticket._gate_failure_is_timeout(BoundedProcessResult(
         stdout=real_failure + "\n(timeout exceeded)", stderr="", returncode=1, duration_s=1.0,
     ))
+    # USR-450: the gate lists the ids of THIS file, which carry the markers in the middle of the line.
+    listed_ids = (
+        "tests/test_x.py::test_gate_timeout[[STEP_TIMEOUT] affected tests phase=execution\\n]\n"
+        "tests/test_x.py::test_gate_timeout[[STEP_FAIL] unit (timeout exceeded)\\n]\n"
+        "FAILED tests/test_y.py::test_real - AssertionError\n"
+    )
+    for tail in ("", real_failure):
+        assert not run_ticket._gate_failure_is_timeout(BoundedProcessResult(
+            stdout=listed_ids + tail, stderr="", returncode=1, duration_s=572.7,
+        ))
 
     ga = run_ticket.gate_ram
     with patch("run_ticket.PROJECT_ROOT", repo), \

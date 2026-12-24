@@ -457,3 +457,34 @@ def test_summary_errors_complete_sweep_on_daily_cadence(tmp_path: Path) -> None:
     assert state["failure_count"] == 0
     assert not scheduler.schedule_due(tmp_path, start + timedelta(hours=1))
 
+
+
+def test_managed_sweep_visits_only_products_with_a_pending_cleanup_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PH-20..26 stayed on disk: their cleanup records live in the product repository."""
+    from core.git import orphan_worktree_cleanup as module
+
+    def project(name: str, *, pending: bool = True, accept: bool = False) -> SimpleNamespace:
+        path = tmp_path / name
+        (path / ".git").mkdir(parents=True)
+        if pending:
+            record = path / ticket_workspace.CLEANUP_PENDING_RELATIVE / "a.json"
+            record.parent.mkdir(parents=True)
+            record.write_text(json.dumps({"path": str(path / "wt")}), encoding="utf-8")
+        return SimpleNamespace(id=name, requires_commercial_acceptance=accept, resolve_path=lambda: path)
+
+    projects = [project("darkfac"), project("pilot"), project("pessoal", pending=False), project("cliente", accept=True)]
+    monkeypatch.setattr("core.projects.registry.get_project_registry", lambda: SimpleNamespace(list_projects=lambda: projects))
+    visited: list[str] = []
+
+    def fake(root: Path) -> sweep.CleanupSummary:
+        visited.append(root.name)
+        return sweep.CleanupSummary(removed=1, metrics={"probes": 1.0})
+
+    monkeypatch.setattr(module, "sweep_orphan_worktrees", fake)
+
+    summary = module.sweep_managed_checkouts(tmp_path / "darkfac")
+
+    assert visited == ["darkfac", "pilot"]
+    assert summary.removed == 2 and summary.metrics == {"probes": 2.0}

@@ -4252,7 +4252,10 @@ def test_deploy_exit_3_switches_to_bounded_convergence_recovery_with_backoff_and
     assert e.d.pending_deploy is True
     assert node_sync.load_pending_convergence()["expected_sha"] == sha
     assert json.loads(path.read_text(encoding="utf-8"))[sha]["recovery_exhausted"] is True
-    assert [f["reason"] for f in e.d.failures].count("convergence_recovery_exhausted") == 1
+    reasons = [f["reason"] for f in e.d.failures]
+    assert reasons.count("convergence_recovery_exhausted") == 1
+    # The hourly retries past the ceiling must not push real failures out of the bounded history.
+    assert reasons.count("convergence_recovery_exit:1") == fd.CONVERGENCE_RECOVERY_MAX_ATTEMPTS
 
 
 def test_superseded_deferral_reopens_full_deploy_for_the_new_head(tmp_path: Path, monkeypatch):

@@ -119,6 +119,17 @@ def test_hold_already_delivered_is_detected_and_other_holds_stay_holds(tmp_path,
     assert {"kind": "hold", "ticket_id": "USR-448", "cause": "ci"} in receipt.stalls
     assert "complete USR-447 --sha abc123" in receipt.first_action
 
+    # PH-26: a product hold is looked up in the product's repository and closed with its project id.
+    monkeypatch.setattr(coordination, "_project_repo", lambda pid: (["-C", "/repo"], "origin/main"))
+    product = [{"project_id": "pilot-hello", "ticket_id": "PH-26", "cause": "x"}]
+    monkeypatch.setattr("core.line.admission_store.AdmissionStore.ticket_holds", lambda self: product)
+    receipt = coordination.coordinate(
+        harness="codex",
+        runner=lambda argv: "[]" if argv[0] == "gh" else ("def456\tfeat: x [PH-26]\n" if "/repo" in argv else ""),
+    )
+    assert "complete PH-26 --sha def456" in receipt.first_action
+    assert receipt.first_action.endswith("--project pilot-hello")
+
 
 def test_unavailable_sources_do_not_break_the_receipt(tmp_path, monkeypatch):
     _stalled_env(tmp_path, monkeypatch, [{"project_id": "darkfac", "ticket_id": "USR-447", "cause": "x"}])

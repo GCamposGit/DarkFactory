@@ -130,6 +130,33 @@ def sweep_orphan_worktrees(
     return summary
 
 
+def sweep_managed_checkouts(root: Path = REPO_ROOT) -> CleanupSummary:
+    """Sweep DarkFac and the local checkout of every product it delivers autonomously.
+
+    A product worktree still held by its own delivery process stays behind, and its
+    ``cleanup_pending`` record lives in the product repository, which no other sweep visits.
+    Only checkouts with such a record are swept; products under commercial acceptance never are.
+    """
+    from core.projects.registry import get_project_registry
+
+    total = sweep_orphan_worktrees(root)
+    for project in get_project_registry().list_projects():
+        path = project.resolve_path()
+        if (
+            project.id == "darkfac" or project.requires_commercial_acceptance
+            or path is None or not (path / ".git").is_dir() or path.resolve() == root.resolve()
+            or not ticket_workspace.list_cleanup_pending(path)
+        ):
+            continue
+        part = sweep_orphan_worktrees(path)
+        for name in ("removed", "blocked", "ignored", "errors"):
+            setattr(total, name, getattr(total, name) + getattr(part, name))
+        total.details.extend(part.details)
+        for name, value in part.metrics.items():
+            total.metrics[name] = total.metrics.get(name, 0.0) + value
+    return total
+
+
 def _process_sweep_entry(
     index: int,
     entry: Mapping[str, str],
@@ -349,7 +376,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--scheduled", action="store_true", help="honor the persistent daily schedule guard")
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    summary = maybe_run_scheduled(args.root, force=not args.scheduled)
+    summary = maybe_run_scheduled(args.root, sweep_fn=sweep_managed_checkouts, force=not args.scheduled)
     if summary is None:
         print(json.dumps({"status": "skipped", "reason": "not_due_or_already_running"}))
         return 0
@@ -364,5 +391,6 @@ __all__ = [
     "SWEEP_INTERVAL",
     "main",
     "maybe_run_scheduled",
+    "sweep_managed_checkouts",
     "sweep_orphan_worktrees",
 ]

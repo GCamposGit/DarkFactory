@@ -156,6 +156,30 @@ def test_commercial_acceptance_reexecution_is_idempotent(queue, tmp_path) -> Non
     assert again.delivery_evidence.splitlines().count(PR_URL) == 1
 
 
+@pytest.mark.parametrize("merged", [True, False])
+def test_retry_after_merge_runs_smoke_and_closes_only_with_a_merged_commit(
+    queue, tmp_path, monkeypatch, merged: bool,
+) -> None:
+    """PH-26: the merge landed, smoke died on the network, and the retry said SUCCESS without closing."""
+    ticket = _ticket()
+    queue.register_ticket(ticket)
+    log = f"{'b' * 40}\tfix: cita [{ticket.id}0]\n" + (f"{'a' * 40}\tfeat: x [{ticket.id}] (#26)\n" if merged else "")
+    monkeypatch.setattr("core.git.autonomy._run_git", lambda args, **_k: SimpleNamespace(
+        returncode=0, stdout=log if args[0] == "log" else "", stderr=""))
+    smoked: list[str] = []
+    monkeypatch.setattr(run_ticket, "_smoke_merged_external", lambda _p, sha: smoked.append(sha))
+    project = _project(accept=False)
+    project.commands.smoke, project.path = ["pytest"], str(tmp_path)
+    git = _Git(_report(action="no_changes", pr_url=None))
+    git.root = tmp_path  # type: ignore[attr-defined]
+
+    report, smoke_ran = _deliver(git, ticket, tmp_path, project)
+
+    assert (report.ok, smoke_ran, smoked) == (merged, merged, ["a" * 40] if merged else [])
+    expected = DeliveryStatus.COMPLETED if merged else DeliveryStatus.PLANNED
+    assert queue.get_ticket(ticket.id).status == expected
+
+
 def test_missing_queue_row_is_created_as_waiting_human(queue, tmp_path) -> None:
     ticket = _ticket()
 

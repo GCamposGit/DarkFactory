@@ -99,17 +99,30 @@ def _git(argv: list[str]) -> subprocess.CompletedProcess[str]:
 
 def complete_ticket(ticket_id: str, sha: str, evidence: str, project: str = "darkfac",
                     git: Callable[[list[str]], subprocess.CompletedProcess[str]] = _git) -> int:
-    """Close ``ticket_id`` only when ``sha`` is on origin/main and its range cites the ticket."""
+    """Close ``ticket_id`` only when ``sha`` is on the project's origin base and its range cites the ticket."""
     from core.demands.queue_store import ControlStoreUnavailableError, get_ticket, register_ticket
     from core.line.admission_store import AdmissionStore
 
-    git(["fetch", "-q", "origin"])
-    if git(["merge-base", "--is-ancestor", sha, "origin/main"]).returncode != 0:
-        print(f"[RECUSA] {sha} nao e ancestral de origin/main.", file=sys.stderr)
+    base, prefix = "origin/main", []
+    if project != "darkfac":  # the proof lives in the product's own repository
+        from core.projects.registry import get_project_registry
+        from core.projects.ticket_execution import ProjectExecutionError, project_checkout
+
+        descriptor = get_project_registry().get_project(project)
+        try:
+            if descriptor is None:
+                raise ProjectExecutionError(f"projeto {project} nao cadastrado")
+            base, prefix = f"origin/{descriptor.default_branch}", ["-C", str(project_checkout(descriptor))]
+        except ProjectExecutionError as exc:
+            print(f"[RECUSA] {exc}", file=sys.stderr)
+            return 2
+    git([*prefix, "fetch", "-q", "origin"])
+    if git([*prefix, "merge-base", "--is-ancestor", sha, base]).returncode != 0:
+        print(f"[RECUSA] {sha} nao e ancestral de {base}.", file=sys.stderr)
         return 2
-    cited = git(["log", "-F", f"--grep=[{ticket_id}]", "--format=%H", f"{sha}~50..{sha}"])
+    cited = git([*prefix, "log", "-F", f"--grep=[{ticket_id}]", "--format=%H", f"{sha}~50..{sha}"])
     if cited.returncode != 0 or not cited.stdout.strip():
-        cited = git(["log", "-F", f"--grep=[{ticket_id}]", "--format=%H", "-n1", sha])
+        cited = git([*prefix, "log", "-F", f"--grep=[{ticket_id}]", "--format=%H", "-n1", sha])
     if cited.returncode != 0 or not cited.stdout.strip():
         print(f"[RECUSA] nenhum commit ate {sha} cita [{ticket_id}].", file=sys.stderr)
         return 2

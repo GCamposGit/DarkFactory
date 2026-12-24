@@ -1681,7 +1681,8 @@ class FleetDispatcher:
         )
         records[sha] = record
         self._save_deferrals(records)
-        self._note_failure(recovery_rc, f"convergence_recovery_exit:{recovery_rc}")
+        if not record.get("recovery_exhausted"):  # ja avisado: a retentativa horaria so vai para o log
+            self._note_failure(recovery_rc, f"convergence_recovery_exit:{recovery_rc}")
         logger.error(
             "Recuperacao de convergencia falhou ou ficou sem prova: exit_code=%s tentativa=%s/%s",
             recovery_rc, attempts, CONVERGENCE_RECOVERY_MAX_ATTEMPTS,
