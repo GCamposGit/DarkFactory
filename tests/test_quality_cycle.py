@@ -531,8 +531,24 @@ def test_efficiency_probe_reports_observed_cost_time_and_retry_deviations():
     assert result.coverage_checked == result.coverage_total == 3
     assert {finding.target for finding in result.findings} == {"cost_usd", "latency_ms", "metadata.retry_count"}
     assert all("series=[b1,b2,r1,r2]" in finding.reference for finding in result.findings)
-    assert all("baseline_mean=" in finding.reference and "recent_mean=" in finding.reference for finding in result.findings)
+    assert all("baseline_" in finding.reference and "recent_" in finding.reference for finding in result.findings)
     assert result.cost_usd == 0 and result.inference_calls == 0
+
+
+def test_efficiency_probe_latency_ignores_outlier_runs_but_catches_shift():
+    outlier = [
+        _telemetry_run("b1", "1", 1.0, 100, 0), _telemetry_run("b2", "2", 1.0, 100, 0),
+        _telemetry_run("r1", "3", 1.0, 100, 0), _telemetry_run("r2", "4", 1.0, 100, 0),
+        _telemetry_run("r3", "5", 1.0, 100, 0), _telemetry_run("r4", "6", 1.0, 9_000_000, 0),
+    ]
+    assert quality_cycle.efficiency_probe(_context("efficiency"), runs=outlier).findings == []
+
+    shifted = [_telemetry_run(f"b{i}", str(i), 1.0, 100, 0) for i in range(3)] + [
+        _telemetry_run(f"r{i}", str(i + 3), 1.0, 300, 0) for i in range(3)
+    ]
+    findings = quality_cycle.efficiency_probe(_context("efficiency"), runs=shifted).findings
+    assert [f.target for f in findings] == ["latency_ms"]
+    assert "baseline_median=100" in findings[0].reference
 
 
 def test_efficiency_probe_insufficient_series_is_not_applicable_and_missing_retries_is_partial():

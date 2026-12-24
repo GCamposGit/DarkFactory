@@ -850,6 +850,13 @@ def _mean(records: Sequence[Mapping[str, Any]], field: str) -> float:
     return sum(float(record.get(field) or 0.0) for record in records) / len(records)
 
 
+def _median(records: Sequence[Mapping[str, Any]], field: str) -> float:
+    """Mediana robusta: latencias de agentes tem cauda longa e a media gera desvio falso."""
+    values = sorted(float(record.get(field) or 0.0) for record in records)
+    middle = len(values) // 2
+    return values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
+
+
 def _retry_mean(records: Sequence[Mapping[str, Any]]) -> float | None:
     values = [_metadata(record).get("retry_count") for record in records]
     if not values or any(not isinstance(value, (int, float)) for value in values):
@@ -910,15 +917,15 @@ def efficiency_probe(
         )
     midpoint = len(selected) // 2
     baseline, recent = selected[:midpoint], selected[midpoint:]
-    metrics: list[tuple[str, str, float | None, float | None]] = [
-        ("cost", "cost_usd", _mean(baseline, "cost_usd"), _mean(recent, "cost_usd")),
-        ("time", "latency_ms", _mean(baseline, "latency_ms"), _mean(recent, "latency_ms")),
-        ("retries", "metadata.retry_count", _retry_mean(baseline), _retry_mean(recent)),
+    metrics: list[tuple[str, str, float | None, float | None, str]] = [
+        ("cost", "cost_usd", _mean(baseline, "cost_usd"), _mean(recent, "cost_usd"), "mean"),
+        ("time", "latency_ms", _median(baseline, "latency_ms"), _median(recent, "latency_ms"), "median"),
+        ("retries", "metadata.retry_count", _retry_mean(baseline), _retry_mean(recent), "mean"),
     ]
     checked = 0
     findings: list[QualityFinding] = []
     series_ids = ",".join(str(record.get("id") or record.get("timestamp") or "unknown") for record in selected)
-    for label, field, old, new in metrics:
+    for label, field, old, new, stat in metrics:
         if old is None or new is None:
             continue
         checked += 1
@@ -929,7 +936,7 @@ def efficiency_probe(
                 title=f"Desvio de eficiencia em {label}: {old:.4g} -> {new:.4g}",
                 reference=(
                     f"telemetry={source_ref}; series=[{series_ids}]; metric={field}; "
-                    f"baseline_mean={old:.6g}; recent_mean={new:.6g}; threshold_ratio={context.deviation_ratio:g}"
+                    f"baseline_{stat}={old:.6g}; recent_{stat}={new:.6g}; threshold_ratio={context.deviation_ratio:g}"
                 ),
                 target=field,
                 severity="medium",
