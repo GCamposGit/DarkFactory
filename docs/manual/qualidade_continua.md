@@ -103,7 +103,7 @@ passada (`tick`) percorre os dominios habilitados do projeto `darkfac`:
 - o digest inclui a arvore do codigo (`HEAD^{tree}`), `AGENTS.md`, `requirements*.txt`,
   `line_routing.json`, os insumos proprios do coletor (ex.: versao do feed de advisories) e a versao do
   coletor. Os coletores padrao sao `docs-sync-v1`, `advisory-applicability-v1` e
-  `telemetry-regression-v1`; fonte real ausente e explicitada no resultado, nunca convertida em sucesso
+  `telemetry-regression-v2`; fonte real ausente e explicitada no resultado, nunca convertida em sucesso
   ou achado inventado.
 
 ## Achados na fila unica
@@ -136,3 +136,13 @@ Set-Location C:\dev\DarkFac; python -m core.line.quality_cycle status --project 
 Set-Location C:\dev\DarkFac; python -m core.line.quality_cycle due --project darkfac --domain docs --digest <sha>
 Set-Location C:\dev\DarkFac; python -m core.line.quality_cycle tick --project darkfac
 ```
+
+## Sonda de eficiencia (`telemetry-regression-v2`)
+
+- **Janela**: quando `max_context_chars` ou `max_evidence_items` trunca a serie, ficam as execucoes mais recentes, em ordem cronologica; a rodada segue `partial` com `evidence_context_limit`.
+- **Tempo**: mediana de `latency_ms / output_tokens` em cada metade da janela, so com execucoes concluidas (`success`) e `output_tokens > 0`. Timeouts e falhas sem tokens nao geram achado; `evidence_refs` informa quantas foram excluidas em cada metade (`latency_excluded_failures baseline=N recent=M`).
+- **Cobertura**: com menos de 2 execucoes elegiveis em alguma metade, o tempo nao conta como verificado e o motivo inclui `latency_telemetry_missing`. `retry_telemetry_missing` aparece somente quando faltam retries.
+- **Custo e retries**: continuam calculados sobre todas as execucoes da janela.
+- **Rechecagem USR-595** (somente leitura, 42 IDs em `.factory/telemetry.db`): media de `latency_ms` das execucoes concluidas em 1,46x a base (< 1,5x) e nenhum achado na nova metrica (1,03x). A media com falhas incluidas segue em 1,85x por ser historico imutavel.
+
+- **Chave de dedup**: `QualityFinding.dedup_ref` (opcional) substitui a referencia na chave `projeto|dominio|alvo|referencia`. Sem ele a chave e identica a anterior (documentacao e seguranca nao mudam). A sonda de eficiencia usa `efficiency:<rotulo>:<metrica>`, sem IDs de serie nem valores; o mesmo desvio em janelas diferentes atualiza (ou reabre, se concluido) um unico ticket, e custo e tempo seguem em tickets separados. A referencia completa com os IDs da serie fica no problema do ticket.
