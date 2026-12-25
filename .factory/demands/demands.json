@@ -33,6 +33,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T21:49:22.314311Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -71,6 +72,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-15T16:25:13.208701Z",
     "updated_at": "2026-10-08T16:00:00Z"
   },
@@ -105,6 +107,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T13:49:37.262164Z",
     "updated_at": "2026-11-24T13:49:37.262164Z"
   },
@@ -139,6 +142,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T13:51:51.730715Z",
     "updated_at": "2026-11-24T13:51:51.730715Z"
   },
@@ -173,6 +177,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T14:02:52.985911Z",
     "updated_at": "2026-11-24T14:02:52.985911Z"
   },
@@ -216,6 +221,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-29T13:00:48.474233Z",
     "updated_at": "2026-11-29T21:38:43.895403Z"
   },
@@ -259,6 +265,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-29T13:23:12.273994Z",
     "updated_at": "2026-11-29T21:38:43.895403Z"
   },
@@ -302,6 +309,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-29T13:26:46.284388Z",
     "updated_at": "2026-11-29T13:41:45.144989Z"
   },
@@ -345,6 +353,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-29T13:26:58.415173Z",
     "updated_at": "2026-11-29T13:32:37.667633Z"
   },
@@ -388,6 +397,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-29T13:42:48.361120Z",
     "updated_at": "2026-11-29T13:47:03.675053Z"
   },
@@ -431,6 +441,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-29T21:38:43.895403Z",
     "updated_at": "2026-11-29T22:54:26.038511Z"
   },
@@ -463,6 +474,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-29T21:38:43.895403Z",
     "updated_at": "2026-11-29T21:42:36.579738Z"
   },
@@ -506,6 +518,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-30T09:00:47.889925Z",
     "updated_at": "2026-11-30T09:05:04.355656Z"
   },
@@ -549,6 +562,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-05T09:00:57.600036Z",
     "updated_at": "2026-12-05T09:07:55.235573Z"
   },
@@ -592,6 +606,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-06T09:00:25.740680Z",
     "updated_at": "2026-12-07T13:32:38.163120Z"
   },
@@ -635,6 +650,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-07T09:00:24.485807Z",
     "updated_at": "2026-12-07T13:46:48.064816Z"
   },
@@ -678,6 +694,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-07T13:08:44.160399Z",
     "updated_at": "2026-12-07T13:54:02.506664Z"
   },
@@ -721,6 +738,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-08T09:00:50.473784Z",
     "updated_at": "2026-12-08T09:05:21.035953Z"
   },
@@ -764,6 +782,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-09T09:00:27.721237Z",
     "updated_at": "2026-12-09T09:04:36.618227Z"
   },
@@ -807,6 +826,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-11T13:51:42.164271Z",
     "updated_at": "2026-12-11T14:01:52.100811Z"
   },
@@ -850,6 +870,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-12T09:00:20.856976Z",
     "updated_at": "2026-12-12T09:09:35.882793Z"
   },
@@ -893,6 +914,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-13T09:01:00.408957Z",
     "updated_at": "2026-12-13T09:05:48.463178Z"
   },
@@ -936,6 +958,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-14T09:00:32.733627Z",
     "updated_at": "2026-12-14T09:08:50.482121Z"
   },
@@ -979,6 +1002,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-15T09:00:20.415304Z",
     "updated_at": "2026-12-15T09:04:56.240267Z"
   },
@@ -1022,6 +1046,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-16T09:00:23.945389Z",
     "updated_at": "2026-12-16T09:07:19.573599Z"
   },
@@ -1065,6 +1090,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-17T09:00:29.649317Z",
     "updated_at": "2026-12-17T09:07:28.903748Z"
   },
@@ -1108,6 +1134,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-18T09:00:34.875052Z",
     "updated_at": "2026-12-18T09:07:29.381550Z"
   },
@@ -1151,6 +1178,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-19T09:01:08.216176Z",
     "updated_at": "2026-12-19T09:10:41.919983Z"
   },
@@ -1194,6 +1222,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-20T09:01:09.346460Z",
     "updated_at": "2026-12-20T09:05:57.715352Z"
   },
@@ -1237,6 +1266,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-21T09:00:21.071965Z",
     "updated_at": "2026-12-21T09:05:10.557304Z"
   },
@@ -1246,8 +1276,8 @@
     "priority": 0,
     "title": "Canario da frota 2026-12-22: registrar o dia em CANARY.md",
     "origin": "user",
-    "status": "planned",
-    "delivery_evidence": null,
+    "status": "completed",
+    "delivery_evidence": "00132e9123e50af67bc3b174d4f5fe0bd614829a PR pilot-hello #26 mesclado em 22/12; linha 2026-12-22 em CANARY.md no main; canarios PH-27 e PH-28 verdes sobre esse commit",
     "item_type": "feature",
     "lifecycle_stage": "execution",
     "horizon": "now",
@@ -1280,6 +1310,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-22T09:00:18.391052Z",
     "updated_at": "2026-12-22T09:00:18.391052Z"
   },
@@ -1323,8 +1354,53 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-23T09:01:03.734226Z",
     "updated_at": "2026-12-23T09:07:01.571261Z"
+  },
+  {
+    "id": "PH-28",
+    "project_id": "pilot-hello",
+    "priority": 0,
+    "title": "Canario da frota 2026-12-24: registrar o dia em CANARY.md",
+    "origin": "user",
+    "status": "completed",
+    "delivery_evidence": "cf7d965e087fa61da2b952731b7e1bc031e8be11:merged (https://github.com/GCamposGit/pilot-hello/pull/28)",
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand",
+      "fleet-canary",
+      "feature"
+    ],
+    "express_causes": [],
+    "problem_statement": "pilot-hello (canario diario da frota, 2026-12-24): acrescente a linha `- 2026-12-24` ao final de CANARY.md na raiz do repositorio. Se o arquivo nao existir, crie-o com o titulo `# Canario da frota` e a linha. Criterios de aceite: (1) so CANARY.md muda; (2) os testes existentes continuam passando; (3) nenhuma dependencia nova.",
+    "core_journey": [
+      "1. O usuário solicita a operação relacionada a: Canario da frota 2026-12-24: registrar o dia em CANARY.md",
+      "2. O sistema executa a regra de negócio headless e emite o resultado esperado",
+      "3. A interface do DarkHub reflete o estado atualizado com sucesso"
+    ],
+    "non_goals": [
+      "Não adicionar dependências externas pesadas sem necessidade estrita",
+      "Não modificar modelos de dados ou arquivos fora do escopo desta demanda",
+      "Não acoplar lógica de negócios diretamente à apresentação gráfica"
+    ],
+    "reachability_contract": "python -m pytest tests/test_canario_da_frota_2026_12_24_re.py -v",
+    "acceptance_criteria": [
+      "A funcionalidade descrita em 'Canario da frota 2026-12-24: registrar o dia em CANARY.md' opera sem erros sintáticos ou de tipos.",
+      "Validação headless executada com sucesso via `python -m pytest tests/test_canario_da_frota_2026_12_24_re.py -v`.",
+      "O status e histórico do ticket são atualizados no backlog da Dark Factory."
+    ],
+    "suggested_files": [
+      "core/canario_da_frota_2026_12_24_re/service.py",
+      "tests/test_canario_da_frota_2026_12_24_re.py"
+    ],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "grill_decisions": [],
+    "created_at": "2026-12-24T09:00:23.881921Z",
+    "updated_at": "2026-12-24T09:06:43.846317Z"
   },
   {
     "id": "USR-01",
@@ -1372,6 +1448,7 @@
     "dependencies": [
       "USR-18"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-08T23:48:00.323995Z",
     "updated_at": "2026-09-08T22:00:00Z"
   },
@@ -1416,6 +1493,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-06T23:01:03.548591Z",
     "updated_at": "2026-09-07T01:46:08.663519Z"
   },
@@ -1461,6 +1539,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T23:30:00Z",
     "updated_at": "2026-10-09T05:10:00Z"
   },
@@ -1501,6 +1580,7 @@
     ],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T23:30:00Z",
     "updated_at": "2026-10-03T17:49:44Z"
   },
@@ -1542,6 +1622,7 @@
     "dependencies": [
       "USR-100"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T23:30:00Z",
     "updated_at": "2026-10-03T18:25:22Z"
   },
@@ -1585,6 +1666,7 @@
     "dependencies": [
       "USR-86"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-01T07:00:00Z",
     "updated_at": "2026-10-01T13:04:17.770067Z"
   },
@@ -1626,6 +1708,7 @@
     "dependencies": [
       "USR-103"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-01T07:00:00Z",
     "updated_at": "2026-10-01T14:04:40.477027Z"
   },
@@ -1668,6 +1751,7 @@
       "USR-86",
       "USR-87"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-01T07:00:00Z",
     "updated_at": "2026-10-04T11:58:06.710966Z"
   },
@@ -1709,6 +1793,7 @@
     "dependencies": [
       "USR-87"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-01T07:00:00Z",
     "updated_at": "2026-10-04T11:58:06.710966Z"
   },
@@ -1754,6 +1839,7 @@
     ],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T09:30:00Z",
     "updated_at": "2026-10-01T09:30:00Z"
   },
@@ -1794,6 +1880,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T10:30:39.461763Z",
     "updated_at": "2026-10-01T13:08:52.219553Z"
   },
@@ -1834,6 +1921,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T10:31:19.702331Z",
     "updated_at": "2026-10-01T13:57:29.562041Z"
   },
@@ -1869,6 +1957,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T11:08:50.916654Z",
     "updated_at": "2026-10-05T21:04:16.997729Z"
   },
@@ -1901,6 +1990,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T12:01:19.416762Z",
     "updated_at": "2026-10-08T00:10:00Z"
   },
@@ -1933,6 +2023,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T12:01:55.341233Z",
     "updated_at": "2026-10-01T17:11:00Z"
   },
@@ -1965,6 +2056,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T12:02:27.409844Z",
     "updated_at": "2026-10-02T23:05:49.007379Z"
   },
@@ -2000,6 +2092,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T12:48:23.835466Z",
     "updated_at": "2026-10-01T12:48:23.835466Z"
   },
@@ -2032,6 +2125,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T12:55:19.726914Z",
     "updated_at": "2026-10-04T21:16:02.062467Z"
   },
@@ -2066,6 +2160,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T13:18:43.247706Z",
     "updated_at": "2026-10-01T13:18:43.247706Z"
   },
@@ -2101,6 +2196,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T14:08:39.191606Z",
     "updated_at": "2026-10-02T22:46:43.419806Z"
   },
@@ -2135,6 +2231,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T14:10:54.865673Z",
     "updated_at": "2026-10-01T14:10:54.865673Z"
   },
@@ -2168,6 +2265,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T14:14:43.505704Z",
     "updated_at": "2026-10-04T09:59:15.138665Z"
   },
@@ -2213,6 +2311,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-06T23:43:27.948805Z",
     "updated_at": "2026-09-07T01:59:00Z"
   },
@@ -2246,6 +2345,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T17:53:33.261046Z",
     "updated_at": "2026-10-01T18:11:27.530148Z"
   },
@@ -2278,6 +2378,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T18:25:51.031851Z",
     "updated_at": "2026-10-06T01:10:39.851562Z"
   },
@@ -2310,6 +2411,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T19:23:22.112430Z",
     "updated_at": "2026-10-06T01:58:47.565680Z"
   },
@@ -2344,6 +2446,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T07:58:51.923675Z",
     "updated_at": "2026-10-03T09:34:35.286143Z"
   },
@@ -2376,6 +2479,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T09:58:05.460008Z",
     "updated_at": "2026-10-05T14:16:00.773295Z"
   },
@@ -2408,6 +2512,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T10:00:35.033805Z",
     "updated_at": "2026-10-05T15:27:14.340898Z"
   },
@@ -2440,6 +2545,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T10:03:35.187704Z",
     "updated_at": "2026-10-04T09:59:15.138665Z"
   },
@@ -2476,6 +2582,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T21:22:02.611051Z",
     "updated_at": "2026-10-07T19:55:00Z"
   },
@@ -2513,6 +2620,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T21:22:03.378432Z",
     "updated_at": "2026-10-06T02:46:42.659202Z"
   },
@@ -2558,6 +2666,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-07T02:25:02.316930Z",
     "updated_at": "2026-09-07T02:48:00Z"
   },
@@ -2596,6 +2705,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T21:22:04.570755Z",
     "updated_at": "2026-10-06T03:24:43.127883Z"
   },
@@ -2633,6 +2743,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T21:22:05.340099Z",
     "updated_at": "2026-10-07T08:21:01Z"
   },
@@ -2670,6 +2781,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T21:22:06.956814Z",
     "updated_at": "2026-10-07T08:21:01Z"
   },
@@ -2707,6 +2819,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T21:22:07.830066Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -2745,6 +2858,7 @@
     ],
     "estimated_complexity": "large",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-03T21:26:22.640747Z",
     "updated_at": "2026-10-08T23:33:32.256499Z"
   },
@@ -2784,6 +2898,7 @@
     ],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-04T08:18:40.458904Z",
     "updated_at": "2026-10-19T19:28:16.078552Z"
   },
@@ -2818,6 +2933,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-04T16:10:50.278897Z",
     "updated_at": "2026-10-04T17:06:54.366326Z"
   },
@@ -2850,6 +2966,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-04T16:41:52.618358Z",
     "updated_at": "2026-10-04T17:26:37.364046Z"
   },
@@ -2882,6 +2999,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-04T16:41:55.282304Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -2914,6 +3032,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-04T17:06:34.784102Z",
     "updated_at": "2026-10-08T16:00:00Z"
   },
@@ -2946,6 +3065,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-04T17:56:24.512760Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -2978,6 +3098,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-04T20:01:20.786789Z",
     "updated_at": "2026-10-05T22:38:00.081633Z"
   },
@@ -3009,6 +3130,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-05T15:14:42.915940Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -3040,6 +3162,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-05T15:20:46.396815Z",
     "updated_at": "2026-10-05T22:38:00.081633Z"
   },
@@ -3071,6 +3194,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-05T22:05:56.766870Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -3103,6 +3227,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-05T22:42:41.687764Z",
     "updated_at": "2026-10-08T16:00:00Z"
   },
@@ -3135,6 +3260,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-06T21:38:54.371899Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -3167,6 +3293,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-07T10:14:17.702233Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -3212,6 +3339,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-08T03:12:48.051694Z",
     "updated_at": "2026-09-08T04:27:00Z"
   },
@@ -3244,6 +3372,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-07T17:54:35.645358Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -3276,6 +3405,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-07T20:06:28.291051Z",
     "updated_at": "2026-10-08T09:40:00Z"
   },
@@ -3308,6 +3438,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:37.178111Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -3340,6 +3471,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:38.505002Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -3372,6 +3504,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:39.452144Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -3404,6 +3537,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:40.376953Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -3436,6 +3570,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:41.311802Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -3469,6 +3604,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:42.299317Z",
     "updated_at": "2026-10-19T19:28:16.135057Z"
   },
@@ -3501,6 +3637,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:43.291078Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -3533,6 +3670,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:44.247047Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -3582,6 +3720,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-08T13:38:00Z",
     "updated_at": "2026-09-08T13:44:00Z"
   },
@@ -3614,6 +3753,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T13:38:45.039386Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -3648,6 +3788,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T14:09:14.155266Z",
     "updated_at": "2026-10-10T11:30:00Z"
   },
@@ -3680,6 +3821,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T15:25:09.313300Z",
     "updated_at": "2026-10-09T04:30:00Z"
   },
@@ -3712,6 +3854,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T17:58:05.189744Z",
     "updated_at": "2026-10-09T04:30:00Z"
   },
@@ -3744,6 +3887,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T19:30:14.568988Z",
     "updated_at": "2026-10-08T23:30:00Z"
   },
@@ -3776,6 +3920,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T19:30:15.159255Z",
     "updated_at": "2026-10-08T23:30:00Z"
   },
@@ -3808,6 +3953,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T19:30:15.889542Z",
     "updated_at": "2026-10-08T23:30:00Z"
   },
@@ -3842,6 +3988,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T20:36:51.432814Z",
     "updated_at": "2026-10-09T02:00:00Z"
   },
@@ -3875,6 +4022,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T20:38:02.644959Z",
     "updated_at": "2026-10-11T08:56:18.131817Z"
   },
@@ -3916,6 +4064,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-08T13:38:00Z",
     "updated_at": "2026-09-26T15:23:07.880157Z"
   },
@@ -3950,6 +4099,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T21:01:19.062511Z",
     "updated_at": "2026-10-24T13:58:11.592695Z"
   },
@@ -3984,6 +4134,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T21:01:20.172392Z",
     "updated_at": "2026-10-24T16:40:25.037551Z"
   },
@@ -4019,6 +4170,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T21:01:21.366941Z",
     "updated_at": "2026-10-24T15:55:22.149322Z"
   },
@@ -4054,6 +4206,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T21:01:22.461000Z",
     "updated_at": "2026-10-24T15:13:41.014472Z"
   },
@@ -4089,6 +4242,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T21:01:23.668336Z",
     "updated_at": "2026-10-24T18:07:22.845157Z"
   },
@@ -4119,6 +4273,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T21:05:53.366213Z",
     "updated_at": "2026-10-09T21:40:00Z"
   },
@@ -4155,6 +4310,7 @@
     "dependencies": [
       "USR-162"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-08T21:53:17.795560Z",
     "updated_at": "2026-10-19T19:28:16.096997Z"
   },
@@ -4192,6 +4348,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T21:57:36.426364Z",
     "updated_at": "2026-10-20T10:31:25.791520Z"
   },
@@ -4226,6 +4383,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T22:27:27.403290Z",
     "updated_at": "2026-10-12T21:06:04.173155Z"
   },
@@ -4259,6 +4417,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-08T22:35:17.003386Z",
     "updated_at": "2026-10-15T19:35:59.399523Z"
   },
@@ -4307,6 +4466,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-08T13:38:00Z",
     "updated_at": "2026-09-08T18:24:00Z"
   },
@@ -4339,6 +4499,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T00:36:38.722571Z",
     "updated_at": "2026-10-09T21:40:00Z"
   },
@@ -4371,6 +4532,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T04:30:00Z",
     "updated_at": "2026-10-10T11:30:00Z"
   },
@@ -4403,6 +4565,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T04:30:00Z",
     "updated_at": "2026-10-09T21:40:00Z"
   },
@@ -4436,6 +4599,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T04:30:00Z",
     "updated_at": "2026-10-12T21:06:04.186412Z"
   },
@@ -4468,6 +4632,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T05:10:00Z",
     "updated_at": "2026-10-09T06:30:00Z"
   },
@@ -4510,6 +4675,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T07:01:39.369233Z",
     "updated_at": "2026-10-22T00:21:20.802247Z"
   },
@@ -4543,6 +4709,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T06:30:00Z",
     "updated_at": "2026-10-12T21:06:04.199923Z"
   },
@@ -4578,6 +4745,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T21:40:00Z",
     "updated_at": "2026-10-10T15:41:19.404131Z"
   },
@@ -4613,6 +4781,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T21:40:00Z",
     "updated_at": "2026-10-12T06:42:24.761308Z"
   },
@@ -4646,6 +4815,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T19:55:30.373070Z",
     "updated_at": "2026-10-10T19:44:39.177958Z"
   },
@@ -4684,6 +4854,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T22:20:00Z",
     "updated_at": "2026-10-10T00:10:00Z"
   },
@@ -4716,6 +4887,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T20:03:42.173856Z",
     "updated_at": "2026-10-10T20:41:03.249177Z"
   },
@@ -4749,6 +4921,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T20:05:27.909170Z",
     "updated_at": "2026-10-15T22:41:17.996115Z"
   },
@@ -4781,6 +4954,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-09T20:37:48.707823Z",
     "updated_at": "2026-10-10T21:09:28.484611Z"
   },
@@ -4814,6 +4988,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T00:10:00Z",
     "updated_at": "2026-10-16T15:55:03.145972Z"
   },
@@ -4847,6 +5022,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T00:10:00Z",
     "updated_at": "2026-10-19T06:11:19.390747Z"
   },
@@ -4881,6 +5057,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T00:40:00Z",
     "updated_at": "2026-10-12T10:05:15.180053Z"
   },
@@ -4913,6 +5090,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T11:30:00Z",
     "updated_at": "2026-10-10T12:30:00Z"
   },
@@ -4945,6 +5123,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T09:53:10.279361Z",
     "updated_at": "2026-10-11T09:29:52.712920Z"
   },
@@ -4978,6 +5157,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T10:12:38.427434Z",
     "updated_at": "2026-10-19T19:28:16.116516Z"
   },
@@ -5011,6 +5191,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T13:51:44.721619Z",
     "updated_at": "2026-10-12T02:20:16.811056Z"
   },
@@ -5043,6 +5224,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T13:56:25.564629Z",
     "updated_at": "2026-10-11T10:34:47.744243Z"
   },
@@ -5076,6 +5258,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T13:59:57.757825Z",
     "updated_at": "2026-10-19T12:49:30.844222Z"
   },
@@ -5110,6 +5293,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:28:04.177236Z",
     "updated_at": "2026-10-10T22:29:37.947441Z"
   },
@@ -5165,6 +5349,7 @@
       "USR-235",
       "USR-236"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:53:37.888426Z",
     "updated_at": "2026-10-11T17:49:17.206876Z"
   },
@@ -5218,6 +5403,7 @@
       "USR-339",
       "USR-348"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:53:42.327437Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -5266,6 +5452,7 @@
     ],
     "estimated_complexity": "high",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:53:47.851829Z",
     "updated_at": "2026-10-20T15:49:54.144960Z"
   },
@@ -5312,6 +5499,7 @@
     "dependencies": [
       "USR-208"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:53:54.302042Z",
     "updated_at": "2026-10-20T11:20:34.306341Z"
   },
@@ -5351,6 +5539,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:53:59.431274Z",
     "updated_at": "2026-10-18T06:29:10.261012Z"
   },
@@ -5392,6 +5581,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:54:05.373313Z",
     "updated_at": "2026-10-19T17:04:52.782667Z"
   },
@@ -5433,6 +5623,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:54:12.116107Z",
     "updated_at": "2026-10-18T10:23:40.332321Z"
   },
@@ -5473,6 +5664,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:54:15.953502Z",
     "updated_at": "2026-10-18T07:20:03.051549Z"
   },
@@ -5508,6 +5700,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T14:59:59.181594Z",
     "updated_at": "2026-10-12T00:42:05.343404Z"
   },
@@ -5551,6 +5744,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T15:10:25.550364Z",
     "updated_at": "2026-10-19T08:03:05.766761Z"
   },
@@ -5591,6 +5785,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T15:10:25.606987Z",
     "updated_at": "2026-10-19T06:16:11.792364Z"
   },
@@ -5635,6 +5830,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T15:10:25.644411Z",
     "updated_at": "2026-10-19T07:07:26.633552Z"
   },
@@ -5677,6 +5873,7 @@
     "dependencies": [
       "USR-217"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-10T15:10:25.683672Z",
     "updated_at": "2026-10-19T14:24:10.554377Z"
   },
@@ -5719,6 +5916,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T15:10:25.720813Z",
     "updated_at": "2026-10-19T13:47:11.280773Z"
   },
@@ -5760,6 +5958,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T15:10:25.757956Z",
     "updated_at": "2026-10-19T12:04:09.708008Z"
   },
@@ -5795,6 +5994,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T18:33:56.375232Z",
     "updated_at": "2026-10-11T17:49:17.206876Z"
   },
@@ -5828,6 +6028,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T18:34:47.416295Z",
     "updated_at": "2026-10-14T08:23:38.794472Z"
   },
@@ -5860,6 +6061,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T18:46:56.288810Z",
     "updated_at": "2026-10-11T18:58:51.757495Z"
   },
@@ -5893,6 +6095,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T21:29:13.790197Z",
     "updated_at": "2026-10-11T20:37:50.588315Z"
   },
@@ -5926,6 +6129,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-10T22:46:08.951489Z",
     "updated_at": "2026-10-11T22:30:08.710347Z"
   },
@@ -5961,6 +6165,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T05:38:59.241192Z",
     "updated_at": "2026-10-20T11:19:21.630316Z"
   },
@@ -5994,6 +6199,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T05:39:04.963655Z",
     "updated_at": "2026-10-20T11:49:33.525715Z"
   },
@@ -6029,6 +6235,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T05:45:09.817800Z",
     "updated_at": "2026-10-20T14:31:01.775988Z"
   },
@@ -6060,6 +6267,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T07:29:42.477385Z",
     "updated_at": "2026-10-11T08:12:19.000961Z"
   },
@@ -6093,6 +6301,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T09:13:33.461163Z",
     "updated_at": "2026-10-11T10:02:17.823383Z"
   },
@@ -6127,6 +6336,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T09:53:42.317104Z",
     "updated_at": "2026-10-11T19:42:47.103582Z"
   },
@@ -6166,6 +6376,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T20:27:26.404985Z",
     "updated_at": "2026-10-19T05:14:14.141767Z"
   },
@@ -6206,6 +6417,7 @@
     "dependencies": [
       "USR-232"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-11T20:27:26.550305Z",
     "updated_at": "2026-10-19T07:45:27.825745Z"
   },
@@ -6247,6 +6459,7 @@
     "dependencies": [
       "USR-232"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-11T20:27:26.592368Z",
     "updated_at": "2026-10-19T08:36:09.640872Z"
   },
@@ -6288,6 +6501,7 @@
     "dependencies": [
       "USR-232"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-11T20:27:26.701115Z",
     "updated_at": "2026-10-19T11:15:56.307955Z"
   },
@@ -6326,6 +6540,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T20:27:26.753647Z",
     "updated_at": "2026-10-19T04:58:38.570779Z"
   },
@@ -6369,6 +6584,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T17:49:17.206876Z",
     "updated_at": "2026-10-11T23:36:01.001990Z"
   },
@@ -6404,6 +6620,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T20:27:42.065018Z",
     "updated_at": "2026-10-14T03:15:12.482418Z"
   },
@@ -6439,6 +6656,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T20:27:57.158166Z",
     "updated_at": "2026-10-18T09:48:20.278920Z"
   },
@@ -6475,6 +6693,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T17:32:33.046439Z",
     "updated_at": "2026-10-11T17:41:04.398223Z"
   },
@@ -6508,6 +6727,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T23:53:05.729651Z",
     "updated_at": "2026-10-18T13:47:12.089059Z"
   },
@@ -6540,6 +6760,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T23:53:10.723816Z",
     "updated_at": "2026-10-18T20:29:41.125845Z"
   },
@@ -6572,6 +6793,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-11T23:53:16.657703Z",
     "updated_at": "2026-10-19T19:28:16.154099Z"
   },
@@ -6605,6 +6827,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-12T01:41:30.643038Z",
     "updated_at": "2026-10-12T04:14:00.359542Z"
   },
@@ -6643,6 +6866,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-12T06:47:09.786311Z",
     "updated_at": "2026-10-14T10:26:34.949920Z"
   },
@@ -6682,6 +6906,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-12T06:47:19.417120Z",
     "updated_at": "2026-10-14T13:02:54.540965Z"
   },
@@ -6719,6 +6944,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-12T11:06:09.271100Z",
     "updated_at": "2026-10-14T06:14:22.622033Z"
   },
@@ -6757,6 +6983,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-12T11:45:43.602209Z",
     "updated_at": "2026-10-14T04:25:35.790722Z"
   },
@@ -6790,6 +7017,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-13T00:30:06.532856Z",
     "updated_at": "2026-10-18T05:40:10.276173Z"
   },
@@ -6830,6 +7058,7 @@
       "USR-359",
       "USR-344"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-13T00:30:14.404999Z",
     "updated_at": "2026-10-23T20:17:26.578187Z"
   },
@@ -6867,6 +7096,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-14T06:35:19.129693Z",
     "updated_at": "2026-10-15T01:53:45.402589Z"
   },
@@ -6903,6 +7133,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-14T09:13:11.666648Z",
     "updated_at": "2026-10-14T11:53:18.619453Z"
   },
@@ -6938,6 +7169,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-14T14:34:44.509055Z",
     "updated_at": "2026-10-15T01:53:45.415593Z"
   },
@@ -6980,6 +7212,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-14T17:38:12.364718Z",
     "updated_at": "2026-10-15T23:52:19.150494Z"
   },
@@ -7016,6 +7249,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-14T18:17:48.400065Z",
     "updated_at": "2026-10-15T01:53:45.428104Z"
   },
@@ -7051,6 +7285,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-14T19:55:44.648189Z",
     "updated_at": "2026-10-14T21:43:07.757205Z"
   },
@@ -7086,6 +7321,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-15T01:53:51.147904Z",
     "updated_at": "2026-10-15T02:25:58.097540Z"
   },
@@ -7122,6 +7358,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-15T01:53:56.344293Z",
     "updated_at": "2026-10-15T18:56:40.051545Z"
   },
@@ -7157,6 +7394,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-15T07:58:00.991659Z",
     "updated_at": "2026-10-15T18:07:31.217013Z"
   },
@@ -7192,6 +7430,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-15T21:13:51.932769Z",
     "updated_at": "2026-10-16T03:49:38.120520Z"
   },
@@ -7231,6 +7470,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-15T21:14:03.900067Z",
     "updated_at": "2026-10-18T03:28:13.539086Z"
   },
@@ -7265,6 +7505,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T12:28:35.457480Z",
     "updated_at": "2026-10-16T12:58:29.055703Z"
   },
@@ -7302,6 +7543,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T12:36:20.495866Z",
     "updated_at": "2026-10-19T00:58:33.870637Z"
   },
@@ -7334,6 +7576,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T12:43:20.920483Z",
     "updated_at": "2026-10-18T15:36:05.122497Z"
   },
@@ -7367,6 +7610,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T12:47:18.616711Z",
     "updated_at": "2026-10-17T09:37:16.162187Z"
   },
@@ -7403,6 +7647,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:25:54.709796Z",
     "updated_at": "2026-10-16T15:31:46.384040Z"
   },
@@ -7440,6 +7685,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:26:06.126657Z",
     "updated_at": "2026-10-20T14:27:43.165451Z"
   },
@@ -7478,6 +7724,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:26:17.261761Z",
     "updated_at": "2026-10-20T11:46:07.087232Z"
   },
@@ -7514,6 +7761,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:26:27.051400Z",
     "updated_at": "2026-10-16T15:31:52.889431Z"
   },
@@ -7551,6 +7799,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:27:04.976901Z",
     "updated_at": "2026-10-16T15:35:37.249042Z"
   },
@@ -7588,6 +7837,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:26:45.580995Z",
     "updated_at": "2026-10-20T14:43:50.470885Z"
   },
@@ -7641,6 +7891,7 @@
       "USR-376",
       "USR-369"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:26:57.986877Z",
     "updated_at": "2026-11-01T14:24:51.228244Z"
   },
@@ -7681,6 +7932,7 @@
     "dependencies": [
       "USR-277"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:34:48.793705Z",
     "updated_at": "2026-10-16T18:26:27.060351Z"
   },
@@ -7722,6 +7974,7 @@
     "dependencies": [
       "USR-280"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:34:48.807216Z",
     "updated_at": "2026-10-16T21:31:55.546167Z"
   },
@@ -7763,6 +8016,7 @@
     "dependencies": [
       "USR-281"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:34:48.820278Z",
     "updated_at": "2026-10-16T15:34:48.820278Z"
   },
@@ -7805,6 +8059,7 @@
       "USR-280",
       "USR-281"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:34:48.834293Z",
     "updated_at": "2026-10-17T00:37:00Z"
   },
@@ -7847,6 +8102,7 @@
       "USR-281",
       "USR-282"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:34:48.846803Z",
     "updated_at": "2026-10-17T04:04:10.953828Z"
   },
@@ -7889,6 +8145,7 @@
       "USR-281",
       "USR-282"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:34:48.861340Z",
     "updated_at": "2026-10-17T05:20:36.788750Z"
   },
@@ -7933,6 +8190,7 @@
       "USR-284",
       "USR-285"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:34:48.875851Z",
     "updated_at": "2026-10-17T06:55:06.364775Z"
   },
@@ -7974,6 +8232,7 @@
     "dependencies": [
       "USR-286"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-16T15:34:48.889889Z",
     "updated_at": "2026-10-16T15:34:48.889889Z"
   },
@@ -8005,6 +8264,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-16T17:44:57.794931Z",
     "updated_at": "2026-10-16T21:08:05.504764Z"
   },
@@ -8045,6 +8305,7 @@
     ],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-17T10:09:40.544220Z",
     "updated_at": "2026-10-17T11:44:33.163230Z"
   },
@@ -8078,6 +8339,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-17T12:04:25.878707Z",
     "updated_at": "2026-10-19T00:58:33.870637Z"
   },
@@ -8117,6 +8379,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-17T12:46:37.066166Z",
     "updated_at": "2026-10-19T14:47:22.787780Z"
   },
@@ -8155,6 +8418,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-17T13:16:46.929233Z",
     "updated_at": "2026-10-20T10:31:25.681716Z"
   },
@@ -8190,6 +8454,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T01:09:10.280480Z",
     "updated_at": "2026-10-20T04:50:25.409279Z"
   },
@@ -8226,6 +8491,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T01:09:32.401853Z",
     "updated_at": "2026-10-20T19:00:15.441925Z"
   },
@@ -8262,6 +8528,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T01:09:47.448919Z",
     "updated_at": "2026-10-20T02:26:14.489386Z"
   },
@@ -8298,6 +8565,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T01:10:00.486432Z",
     "updated_at": "2026-10-20T19:00:14.282285Z"
   },
@@ -8333,6 +8601,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T01:10:10.460395Z",
     "updated_at": "2026-10-20T04:05:41.721770Z"
   },
@@ -8371,6 +8640,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T05:30:03.048499Z",
     "updated_at": "2026-10-18T16:31:22.965214Z"
   },
@@ -8408,6 +8678,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T05:30:03.048499Z",
     "updated_at": "2026-10-18T08:16:22.535968Z"
   },
@@ -8453,6 +8724,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T11:19:44.953004Z",
     "updated_at": "2026-10-19T01:31:33.342457Z"
   },
@@ -8490,6 +8762,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T11:53:17.772862Z",
     "updated_at": "2026-10-19T02:31:43.281927Z"
   },
@@ -8528,6 +8801,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T19:13:22.523968Z",
     "updated_at": "2026-10-19T02:21:32.975022Z"
   },
@@ -8567,6 +8841,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T11:53:17.759154Z",
     "updated_at": "2026-10-19T15:13:49.856423Z"
   },
@@ -8604,6 +8879,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T16:59:57.084768Z",
     "updated_at": "2026-10-19T03:27:06.576358Z"
   },
@@ -8643,6 +8919,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-18T20:25:34.048076Z",
     "updated_at": "2026-10-20T17:57:38.267933Z"
   },
@@ -8680,6 +8957,7 @@
     ],
     "estimated_complexity": "low",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-19T03:02:15.173183Z",
     "updated_at": "2026-10-19T04:18:06.215650Z"
   },
@@ -8721,6 +8999,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-19T10:29:03.508653Z",
     "updated_at": "2026-10-20T10:14:50.243207Z"
   },
@@ -8754,6 +9033,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-20T18:34:03.270018Z",
     "updated_at": "2026-10-20T21:40:44.013546Z"
   },
@@ -8786,6 +9066,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-20T20:57:02.143263Z",
     "updated_at": "2026-10-20T21:03:15.656379Z"
   },
@@ -8818,6 +9099,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-20T20:58:05.507716Z",
     "updated_at": "2026-10-21T04:15:00Z"
   },
@@ -8852,6 +9134,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-20T20:58:23.680377Z",
     "updated_at": "2026-10-21T21:18:19.225194Z"
   },
@@ -8886,6 +9169,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-20T23:42:03.508310Z",
     "updated_at": "2026-10-21T09:45:31.626205Z"
   },
@@ -8917,6 +9201,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-20T23:44:32.426350Z",
     "updated_at": "2026-10-21T16:19:14.833664Z"
   },
@@ -8950,6 +9235,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-20T23:53:37.650318Z",
     "updated_at": "2026-10-21T23:45:10.097241Z"
   },
@@ -8983,6 +9269,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T03:47:58.759537Z",
     "updated_at": "2026-10-21T16:10:48.589646Z"
   },
@@ -9018,6 +9305,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T03:48:31.262926Z",
     "updated_at": "2026-10-21T20:05:47.392189Z"
   },
@@ -9053,6 +9341,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T04:13:44.412155Z",
     "updated_at": "2026-10-21T16:26:36.642097Z"
   },
@@ -9091,6 +9380,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T09:00:54.877369Z",
     "updated_at": "2026-10-21T16:39:51.820671Z"
   },
@@ -9125,6 +9415,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T16:20:27.034726Z",
     "updated_at": "2026-10-21T17:20:29.485315Z"
   },
@@ -9159,6 +9450,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T17:29:08.669337Z",
     "updated_at": "2026-10-21T18:13:57.298708Z"
   },
@@ -9193,6 +9485,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T18:44:31.450717Z",
     "updated_at": "2026-10-21T20:40:19.603396Z"
   },
@@ -9225,6 +9518,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T20:43:03.648724Z",
     "updated_at": "2026-10-22T00:43:33.740941Z"
   },
@@ -9263,6 +9557,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-21T23:53:15.560129Z",
     "updated_at": "2026-10-23T12:09:27.846990Z"
   },
@@ -9298,6 +9593,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T00:09:32.852759Z",
     "updated_at": "2026-10-22T00:49:17.751441Z"
   },
@@ -9332,6 +9628,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T01:44:02.483405Z",
     "updated_at": "2026-10-22T18:02:24.730958Z"
   },
@@ -9364,6 +9661,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T02:22:30.838263Z",
     "updated_at": "2026-10-22T11:43:04.472654Z"
   },
@@ -9429,6 +9727,7 @@
     ],
     "estimated_complexity": "high",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T09:19:41.449353Z",
     "updated_at": "2026-10-31T12:00:00Z"
   },
@@ -9466,6 +9765,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T09:22:06.495119Z",
     "updated_at": "2026-10-23T17:29:08.462224Z"
   },
@@ -9505,6 +9805,7 @@
     "dependencies": [
       "USR-361"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-22T09:36:39.681403Z",
     "updated_at": "2026-10-23T20:16:01.647479Z"
   },
@@ -9541,6 +9842,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T09:52:45.740519Z",
     "updated_at": "2026-10-22T14:28:17.257735Z"
   },
@@ -9582,6 +9884,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T09:56:47.415028Z",
     "updated_at": "2026-10-23T18:49:47.649446Z"
   },
@@ -9621,6 +9924,7 @@
     "dependencies": [
       "USR-339"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-22T10:03:36.429409Z",
     "updated_at": "2026-10-23T17:15:08.752713Z"
   },
@@ -9652,6 +9956,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T10:09:25.903124Z",
     "updated_at": "2026-10-22T11:49:28.291319Z"
   },
@@ -9684,6 +9989,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T11:44:53.262016Z",
     "updated_at": "2026-10-22T19:07:18.828590Z"
   },
@@ -9715,6 +10021,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T11:55:43.494908Z",
     "updated_at": "2026-10-22T12:00:17.088981Z"
   },
@@ -9754,6 +10061,7 @@
     "dependencies": [
       "USR-347"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-22T12:34:30.263515Z",
     "updated_at": "2026-10-23T19:35:02.207017Z"
   },
@@ -9791,6 +10099,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-22T12:48:49.279487Z",
     "updated_at": "2026-10-23T18:09:22.161026Z"
   },
@@ -9831,6 +10140,7 @@
     "dependencies": [
       "USR-359"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-22T14:27:55.521220Z",
     "updated_at": "2026-10-23T17:33:06.164471Z"
   },
@@ -9870,6 +10180,7 @@
     "dependencies": [
       "USR-347"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-22T15:13:08.756648Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -9907,6 +10218,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-23T07:47:06.750537Z",
     "updated_at": "2026-10-24T03:29:51.895837Z"
   },
@@ -9947,6 +10259,7 @@
     "dependencies": [
       "USR-339"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-23T09:46:54.819812Z",
     "updated_at": "2026-10-23T22:49:05.122143Z"
   },
@@ -9985,6 +10298,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-23T10:35:13.406958Z",
     "updated_at": "2026-10-23T16:24:19.997961Z"
   },
@@ -10022,6 +10336,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-23T10:37:36.139118Z",
     "updated_at": "2026-10-24T04:59:25.953536Z"
   },
@@ -10055,6 +10370,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-23T12:34:17.800806Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -10086,6 +10402,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-23T17:31:08.681082Z",
     "updated_at": "2026-10-23T22:59:09.533708Z"
   },
@@ -10118,6 +10435,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-23T20:06:19.043633Z",
     "updated_at": "2026-10-23T22:38:00.773367Z"
   },
@@ -10152,6 +10470,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-23T22:43:20.608385Z",
     "updated_at": "2026-10-23T23:10:26.862570Z"
   },
@@ -10183,6 +10502,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T03:33:54.047867Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -10215,6 +10535,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T04:33:55.793550Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -10285,6 +10606,7 @@
     "dependencies": [
       "USR-343"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-24T05:09:42.041470Z",
     "updated_at": "2026-10-31T12:00:00Z"
   },
@@ -10317,6 +10639,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T13:23:48.242972Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -10348,6 +10671,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T13:39:10.374345Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -10379,6 +10703,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T18:27:22.730767Z",
     "updated_at": "2026-10-24T19:57:32.547188Z"
   },
@@ -10411,6 +10736,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T18:49:47.345792Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -10442,6 +10768,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T19:14:04.006561Z",
     "updated_at": "2026-10-24T20:33:41.067748Z"
   },
@@ -10511,6 +10838,7 @@
     ],
     "estimated_complexity": "high",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T20:33:41.067748Z",
     "updated_at": "2026-10-31T12:00:00Z"
   },
@@ -10570,6 +10898,7 @@
     "dependencies": [
       "USR-375"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-24T20:33:41.067748Z",
     "updated_at": "2026-10-31T12:00:00Z"
   },
@@ -10634,6 +10963,7 @@
     ],
     "estimated_complexity": "high",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T20:33:41.067748Z",
     "updated_at": "2026-10-31T12:00:00Z"
   },
@@ -10698,6 +11028,7 @@
     "dependencies": [
       "USR-375"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-24T20:33:41.067748Z",
     "updated_at": "2026-10-31T12:00:00Z"
   },
@@ -10762,6 +11093,7 @@
       "USR-375",
       "USR-376"
     ],
+    "grill_decisions": [],
     "created_at": "2026-10-24T20:33:41.067748Z",
     "updated_at": "2026-10-31T12:00:00Z"
   },
@@ -10793,6 +11125,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-24T23:23:10.747706Z",
     "updated_at": "2026-10-25T12:32:11.344903Z"
   },
@@ -10824,6 +11157,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T01:56:25.600840Z",
     "updated_at": "2026-10-25T12:32:11.344903Z"
   },
@@ -10856,6 +11190,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T02:30:26.902308Z",
     "updated_at": "2026-10-25T13:44:25.967577Z"
   },
@@ -10888,6 +11223,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T02:32:45.942759Z",
     "updated_at": "2026-10-25T14:33:33.427933Z"
   },
@@ -10920,6 +11256,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T02:34:48.353495Z",
     "updated_at": "2026-10-25T22:56:52.575494Z"
   },
@@ -10952,6 +11289,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T02:37:08.641142Z",
     "updated_at": "2026-10-26T02:22:47.812597Z"
   },
@@ -10984,6 +11322,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T02:39:49.740880Z",
     "updated_at": "2026-10-28T11:00:00Z"
   },
@@ -11015,6 +11354,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T02:46:48.365365Z",
     "updated_at": "2026-10-25T12:32:11.344903Z"
   },
@@ -11047,6 +11387,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T03:00:50.663797Z",
     "updated_at": "2026-10-25T13:24:32.815022Z"
   },
@@ -11075,6 +11416,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T12:26:49.553801Z",
     "updated_at": "2026-10-26T12:49:10.035042Z"
   },
@@ -11103,6 +11445,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T12:45:50.211358Z",
     "updated_at": "2026-10-25T12:45:50.211358Z"
   },
@@ -11136,6 +11479,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T13:39:43.691571Z",
     "updated_at": "2026-10-28T10:30:00Z"
   },
@@ -11164,6 +11508,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T13:40:51.306153Z",
     "updated_at": "2026-10-25T13:40:51.306153Z"
   },
@@ -11192,6 +11537,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T14:42:22.625392Z",
     "updated_at": "2026-10-25T14:42:22.625392Z"
   },
@@ -11220,6 +11566,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T14:42:59.695445Z",
     "updated_at": "2026-10-25T14:42:59.695445Z"
   },
@@ -11248,6 +11595,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T18:40:32.758072Z",
     "updated_at": "2026-10-25T18:40:32.758072Z"
   },
@@ -11276,6 +11624,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T21:59:15.129588Z",
     "updated_at": "2026-10-25T21:59:15.129588Z"
   },
@@ -11304,6 +11653,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T22:12:06.298367Z",
     "updated_at": "2026-10-25T22:12:06.298367Z"
   },
@@ -11332,6 +11682,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T22:26:28.229480Z",
     "updated_at": "2026-10-25T22:26:28.229480Z"
   },
@@ -11360,6 +11711,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-25T22:49:01.289247Z",
     "updated_at": "2026-10-25T22:49:01.289247Z"
   },
@@ -11393,6 +11745,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-26T10:32:16.009318Z",
     "updated_at": "2026-10-26T10:32:16.009318Z"
   },
@@ -11428,6 +11781,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-26T10:44:44.859373Z",
     "updated_at": "2026-10-26T10:44:44.859373Z"
   },
@@ -11463,6 +11817,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-26T10:45:09.434812Z",
     "updated_at": "2026-10-26T10:45:09.434812Z"
   },
@@ -11495,6 +11850,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-26T10:45:34.227459Z",
     "updated_at": "2026-10-26T10:45:34.227459Z"
   },
@@ -11527,6 +11883,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-26T10:46:06.867447Z",
     "updated_at": "2026-10-26T10:46:06.867447Z"
   },
@@ -11559,6 +11916,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-26T11:02:26.372041Z",
     "updated_at": "2026-10-26T11:02:26.372041Z"
   },
@@ -11593,6 +11951,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-26T11:54:29.842695Z",
     "updated_at": "2026-10-26T11:54:29.842695Z"
   },
@@ -11625,6 +11984,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-27T08:48:19.489733Z",
     "updated_at": "2026-10-27T08:48:19.489733Z"
   },
@@ -11656,6 +12016,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-27T09:07:05.034100Z",
     "updated_at": "2026-10-27T09:07:05.034100Z"
   },
@@ -11688,6 +12049,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-27T09:11:56.043249Z",
     "updated_at": "2026-10-27T09:11:56.043249Z"
   },
@@ -11720,6 +12082,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-27T09:24:43.843501Z",
     "updated_at": "2026-10-27T09:24:43.843501Z"
   },
@@ -11752,6 +12115,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-27T09:35:14.200349Z",
     "updated_at": "2026-10-27T09:35:14.200349Z"
   },
@@ -11785,6 +12149,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:12:26.748129Z",
     "updated_at": "2026-10-28T10:12:26.748129Z"
   },
@@ -11819,6 +12184,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:13:00.136868Z",
     "updated_at": "2026-10-28T16:00:42.502705Z"
   },
@@ -11851,6 +12217,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:18:01.160015Z",
     "updated_at": "2026-10-28T10:18:01.160015Z"
   },
@@ -11883,6 +12250,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:20:36.887888Z",
     "updated_at": "2026-10-28T10:20:36.887888Z"
   },
@@ -11915,6 +12283,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:21:43.019063Z",
     "updated_at": "2026-10-28T10:21:43.019063Z"
   },
@@ -11949,6 +12318,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:21:51.755299Z",
     "updated_at": "2026-10-28T19:01:27.478017Z"
   },
@@ -11983,6 +12353,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:21:58.064069Z",
     "updated_at": "2026-10-28T10:21:58.065075Z"
   },
@@ -12016,6 +12387,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:22:53.756283Z",
     "updated_at": "2026-10-28T10:22:53.756283Z"
   },
@@ -12057,6 +12429,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-23T06:26:35.118086Z",
     "updated_at": "2026-09-23T07:11:06.153595Z"
   },
@@ -12091,6 +12464,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T10:42:11.145881Z",
     "updated_at": "2026-10-31T11:24:39.328939Z"
   },
@@ -12125,6 +12499,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T11:06:36.976580Z",
     "updated_at": "2026-10-30T21:17:40.029224Z"
   },
@@ -12157,6 +12532,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T12:28:57.936851Z",
     "updated_at": "2026-10-28T13:25:19.072765Z"
   },
@@ -12188,6 +12564,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T13:36:37.709581Z",
     "updated_at": "2026-10-29T03:51:14.718523Z"
   },
@@ -12219,6 +12596,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T15:36:40.280498Z",
     "updated_at": "2026-10-31T12:29:33.836304Z"
   },
@@ -12251,6 +12629,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T17:21:39.209183Z",
     "updated_at": "2026-10-28T18:39:26.394308Z"
   },
@@ -12283,6 +12662,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-28T22:11:35.537039Z",
     "updated_at": "2026-10-29T00:55:47.279157Z"
   },
@@ -12315,6 +12695,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-29T01:36:53.758881Z",
     "updated_at": "2026-10-29T02:42:38.368549Z"
   },
@@ -12346,6 +12727,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-29T01:47:10.905536Z",
     "updated_at": "2026-10-31T05:40:00Z"
   },
@@ -12376,6 +12758,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-29T03:56:57.550029Z",
     "updated_at": "2026-10-31T06:00:00Z"
   },
@@ -12418,6 +12801,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-23T07:55:36.782130Z",
     "updated_at": "2026-09-23T14:42:43.774998Z"
   },
@@ -12448,6 +12832,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-29T08:58:11.434809Z",
     "updated_at": "2026-10-31T07:38:14.427884Z"
   },
@@ -12483,6 +12868,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-29T09:57:41.833568Z",
     "updated_at": "2026-10-31T13:13:40.207658Z"
   },
@@ -12523,6 +12909,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-01T00:00:00Z",
     "updated_at": "2026-10-29T10:15:00Z"
   },
@@ -12557,6 +12944,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-29T10:12:50.231859Z",
     "updated_at": "2026-10-30T13:50:00Z"
   },
@@ -12588,6 +12976,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-30T21:28:52.168896Z",
     "updated_at": "2026-10-30T21:30:38.706661Z"
   },
@@ -12620,6 +13009,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-31T07:18:31.748999Z",
     "updated_at": "2026-10-31T08:15:21.279333Z"
   },
@@ -12654,6 +13044,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-31T15:37:30.784250Z",
     "updated_at": "2026-10-31T16:12:12.878800Z"
   },
@@ -12688,6 +13079,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-31T16:23:55.998467Z",
     "updated_at": "2026-10-31T16:49:28.983253Z"
   },
@@ -12730,6 +13122,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-23T14:42:44.219451Z",
     "updated_at": "2026-09-23T16:45:00Z"
   },
@@ -12764,6 +13157,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-10-31T22:34:35.938936Z",
     "updated_at": "2026-10-31T23:56:28.514000Z"
   },
@@ -12796,6 +13190,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T05:15:56.394543Z",
     "updated_at": "2026-11-01T06:26:07.469951Z"
   },
@@ -12826,6 +13221,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T08:00:21.956359Z",
     "updated_at": "2026-11-01T14:24:55.799832Z"
   },
@@ -12857,6 +13253,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T09:52:30.695396Z",
     "updated_at": "2026-11-01T10:11:11.760622Z"
   },
@@ -12890,6 +13287,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T13:06:42.693040Z",
     "updated_at": "2026-11-17T23:36:45.145849Z"
   },
@@ -12923,6 +13321,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T13:26:29.312532Z",
     "updated_at": "2026-12-21T13:36:24.585747Z"
   },
@@ -12955,6 +13354,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T15:59:35.649152Z",
     "updated_at": "2026-11-23T09:55:31.893593Z"
   },
@@ -12985,6 +13385,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T21:39:58.821273Z",
     "updated_at": "2026-11-03T04:06:56.341839Z"
   },
@@ -12994,8 +13395,8 @@
     "priority": 0,
     "title": "Qualidade continua 1/3: ciclo recorrente comum com documentacao, seguranca e eficiencia",
     "origin": "user",
-    "status": "planned",
-    "delivery_evidence": "stale_active cause=stale_active_no_liveness previous_status=implementing",
+    "status": "completed",
+    "delivery_evidence": "ff8fa3e5077823148486267be1a9eb8c9822e5cf:merged",
     "item_type": "feature",
     "lifecycle_stage": "execution",
     "horizon": "now",
@@ -13042,8 +13443,9 @@
     ],
     "estimated_complexity": "high",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T21:46:18.369650Z",
-    "updated_at": "2026-12-05T04:19:53.833803Z"
+    "updated_at": "2026-12-24T18:51:30.895190Z"
   },
   {
     "id": "USR-45",
@@ -13087,6 +13489,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-23T17:45:00Z",
     "updated_at": "2026-09-23T17:45:00Z"
   },
@@ -13096,7 +13499,7 @@
     "priority": 0,
     "title": "Qualidade continua 2/3: grill por evidencia e experimentacao real de modelos e produto",
     "origin": "user",
-    "status": "planned",
+    "status": "waiting_human",
     "delivery_evidence": null,
     "item_type": "feature",
     "lifecycle_stage": "execution",
@@ -13145,8 +13548,9 @@
     "dependencies": [
       "USR-446"
     ],
+    "grill_decisions": [],
     "created_at": "2026-11-01T21:46:44.769331Z",
-    "updated_at": "2026-11-15T21:26:04.861684Z"
+    "updated_at": "2026-12-24T18:10:28.908659Z"
   },
   {
     "id": "USR-451",
@@ -13208,6 +13612,7 @@
       "USR-449",
       "USR-450"
     ],
+    "grill_decisions": [],
     "created_at": "2026-11-01T21:47:01.746675Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -13257,6 +13662,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T23:25:04.912982Z",
     "updated_at": "2026-11-06T16:23:54.024220Z"
   },
@@ -13303,6 +13709,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-01T23:25:25.756664Z",
     "updated_at": "2026-12-05T13:09:52.909232Z"
   },
@@ -13335,6 +13742,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-02T02:05:30.223503Z",
     "updated_at": "2026-11-16T17:58:12.160770Z"
   },
@@ -13367,6 +13775,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-02T04:22:03.292297Z",
     "updated_at": "2026-11-02T04:22:03.292297Z"
   },
@@ -13399,6 +13808,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-02T06:36:54.417035Z",
     "updated_at": "2026-11-05T17:13:17.194411Z"
   },
@@ -13431,6 +13841,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-02T11:05:22.031665Z",
     "updated_at": "2026-11-17T07:29:12.827618Z"
   },
@@ -13462,6 +13873,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T01:17:49.782110Z",
     "updated_at": "2026-11-17T01:21:35.242417Z"
   },
@@ -13493,6 +13905,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T04:12:19.481138Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -13535,6 +13948,7 @@
     ],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-23T18:45:00Z",
     "updated_at": "2026-09-23T18:50:00Z"
   },
@@ -13566,6 +13980,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T09:27:05.350370Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -13598,6 +14013,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T11:42:35.754426Z",
     "updated_at": "2026-11-03T16:10:57.505842Z"
   },
@@ -13662,6 +14078,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T12:49:38.862339Z",
     "updated_at": "2026-11-24T22:23:43.108232Z"
   },
@@ -13695,6 +14112,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T13:09:55.711475Z",
     "updated_at": "2026-11-03T13:09:55.711475Z"
   },
@@ -13727,6 +14145,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T13:53:39.168720Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -13759,6 +14178,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T13:58:02.350205Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -13791,6 +14211,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-03T19:50:21.836064Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -13824,6 +14245,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T13:07:39.046772Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -13857,6 +14279,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T13:08:01.927153Z",
     "updated_at": "2026-11-06T09:18:04.237789Z"
   },
@@ -13889,6 +14312,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T13:09:30.502872Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -13924,6 +14348,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-23T18:45:00Z",
     "updated_at": "2026-09-23T18:45:00Z"
   },
@@ -13957,6 +14382,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T13:09:44.751794Z",
     "updated_at": "2026-11-19T17:49:02.712380Z"
   },
@@ -13988,6 +14414,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T13:09:54.526155Z",
     "updated_at": "2026-11-18T02:16:02.865544Z"
   },
@@ -14018,6 +14445,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T13:12:51.808562Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -14052,6 +14480,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T16:46:00.879671Z",
     "updated_at": "2026-11-06T16:03:45.986666Z"
   },
@@ -14084,6 +14513,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T17:46:50.262125Z",
     "updated_at": "2026-11-07T10:05:32.154681Z"
   },
@@ -14121,6 +14551,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T21:55:48.885297Z",
     "updated_at": "2026-11-17T13:39:44.660456Z"
   },
@@ -14153,6 +14584,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-05T22:07:01.586040Z",
     "updated_at": "2026-12-05T05:27:24.770733Z"
   },
@@ -14186,6 +14618,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-06T16:24:00.554295Z",
     "updated_at": "2026-11-06T16:24:00.554295Z"
   },
@@ -14217,6 +14650,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-06T16:33:58.389146Z",
     "updated_at": "2026-11-06T16:42:10.246216Z"
   },
@@ -14249,6 +14683,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-06T17:04:38.753753Z",
     "updated_at": "2026-11-06T17:32:11.287188Z"
   },
@@ -14283,6 +14718,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-23T18:45:00Z",
     "updated_at": "2026-09-23T18:45:00Z"
   },
@@ -14318,6 +14754,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T10:27:08.163217Z",
     "updated_at": "2026-11-24T22:23:33.085174Z"
   },
@@ -14350,6 +14787,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T10:28:03.277104Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -14382,6 +14820,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T10:28:35.683600Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -14424,6 +14863,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T10:33:02.087387Z",
     "updated_at": "2026-11-25T13:32:12.726715Z"
   },
@@ -14466,6 +14906,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T14:05:58.351857Z",
     "updated_at": "2026-11-08T14:05:58.351857Z"
   },
@@ -14498,6 +14939,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T14:21:37.271357Z",
     "updated_at": "2026-11-17T10:19:00.232122Z"
   },
@@ -14530,6 +14972,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T14:32:53.462968Z",
     "updated_at": "2026-11-11T07:13:52.934959Z"
   },
@@ -14563,6 +15006,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T14:43:24.779367Z",
     "updated_at": "2026-11-17T23:44:38.225042Z"
   },
@@ -14599,6 +15043,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T15:10:21.191662Z",
     "updated_at": "2026-11-14T10:46:45.553501Z"
   },
@@ -14630,6 +15075,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T15:17:14.859816Z",
     "updated_at": "2026-11-11T10:32:31.279965Z"
   },
@@ -14669,6 +15115,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-23T18:45:00Z",
     "updated_at": "2026-09-23T18:45:00Z"
   },
@@ -14702,6 +15149,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T23:13:20.361134Z",
     "updated_at": "2026-11-16T02:34:13.375128Z"
   },
@@ -14734,6 +15182,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-08T23:24:31.064420Z",
     "updated_at": "2026-11-17T04:03:30.703834Z"
   },
@@ -14768,6 +15217,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T08:41:16.764734Z",
     "updated_at": "2026-11-17T14:19:06.069957Z"
   },
@@ -14802,6 +15252,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T09:30:06.473220Z",
     "updated_at": "2026-11-11T04:04:22.302583Z"
   },
@@ -14836,6 +15287,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T09:30:45.287241Z",
     "updated_at": "2026-11-11T00:57:13.060069Z"
   },
@@ -14867,6 +15319,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T10:50:58.890859Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -14899,6 +15352,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T21:58:24.753095Z",
     "updated_at": "2026-11-10T22:06:08.081537Z"
   },
@@ -14931,6 +15385,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T22:17:15.435878Z",
     "updated_at": "2026-11-11T00:23:51.311652Z"
   },
@@ -14963,6 +15418,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T22:18:06.946297Z",
     "updated_at": "2026-11-16T12:36:40.839292Z"
   },
@@ -14995,6 +15451,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T22:19:05.220395Z",
     "updated_at": "2026-11-16T12:36:42.616002Z"
   },
@@ -15038,6 +15495,7 @@
     "dependencies": [
       "USR-42"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-23T20:45:00Z",
     "updated_at": "2026-09-23T20:45:00Z"
   },
@@ -15070,6 +15528,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T22:20:17.080494Z",
     "updated_at": "2026-11-17T15:59:43.240418Z"
   },
@@ -15102,6 +15561,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T22:21:13.663307Z",
     "updated_at": "2026-11-10T22:51:32.474261Z"
   },
@@ -15134,6 +15594,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-09T22:22:04.531798Z",
     "updated_at": "2026-11-16T02:34:09.703181Z"
   },
@@ -15166,6 +15627,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-10T00:21:44.264402Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -15198,6 +15660,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-10T12:09:06.513408Z",
     "updated_at": "2026-11-16T02:34:07.884821Z"
   },
@@ -15233,6 +15696,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-10T21:56:52.263658Z",
     "updated_at": "2026-11-20T04:36:00.312076Z"
   },
@@ -15265,6 +15729,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-10T22:37:58.044356Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -15296,6 +15761,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-11T01:11:01.994627Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -15328,6 +15794,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-11T05:39:38.852722Z",
     "updated_at": "2026-11-11T08:15:02.755412Z"
   },
@@ -15360,6 +15827,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-11T06:38:50.753108Z",
     "updated_at": "2026-11-14T01:03:41.370182Z"
   },
@@ -15401,6 +15869,7 @@
     "dependencies": [
       "USR-50"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-23T20:45:00Z",
     "updated_at": "2026-09-23T21:35:00Z"
   },
@@ -15433,6 +15902,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-11T07:37:45.029296Z",
     "updated_at": "2026-11-11T09:37:27.206352Z"
   },
@@ -15465,6 +15935,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-13T22:52:16.139132Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -15497,6 +15968,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-13T22:57:34.949586Z",
     "updated_at": "2026-11-16T15:12:33.574866Z"
   },
@@ -15532,6 +16004,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-13T23:08:08.631588Z",
     "updated_at": "2026-11-16T02:34:11.531144Z"
   },
@@ -15563,6 +16036,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-14T09:42:08.769411Z",
     "updated_at": "2026-11-20T09:30:21.893822Z"
   },
@@ -15595,6 +16069,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-14T10:46:48.835074Z",
     "updated_at": "2026-11-14T23:14:10.950881Z"
   },
@@ -15626,6 +16101,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-14T21:52:09.597471Z",
     "updated_at": "2026-11-16T11:02:28.629156Z"
   },
@@ -15656,6 +16132,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-14T21:56:13.667630Z",
     "updated_at": "2026-11-24T22:23:55.099888Z"
   },
@@ -15686,6 +16163,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-15T09:21:33.547955Z",
     "updated_at": "2026-11-20T11:24:13.918480Z"
   },
@@ -15716,6 +16194,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-15T09:22:35.941294Z",
     "updated_at": "2026-11-24T22:23:11.177876Z"
   },
@@ -15753,6 +16232,7 @@
     "dependencies": [
       "USR-51"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-23T20:45:00Z",
     "updated_at": "2026-09-23T22:00:00Z"
   },
@@ -15783,6 +16263,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-15T09:26:24.926860Z",
     "updated_at": "2026-11-27T09:02:21.291259Z"
   },
@@ -15813,6 +16294,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-15T11:45:45.029558Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -15843,6 +16325,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-15T12:26:38.868911Z",
     "updated_at": "2026-11-27T00:59:11.736958Z"
   },
@@ -15875,6 +16358,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-15T19:21:23.097586Z",
     "updated_at": "2026-11-15T21:26:04.861684Z"
   },
@@ -15906,6 +16390,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-16T02:38:54.697913Z",
     "updated_at": "2026-11-16T10:19:09.910945Z"
   },
@@ -15937,6 +16422,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-16T17:43:59.925524Z",
     "updated_at": "2026-11-16T18:13:27.256434Z"
   },
@@ -15968,6 +16454,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-16T17:57:19.550225Z",
     "updated_at": "2026-11-16T18:13:29.057523Z"
   },
@@ -15999,6 +16486,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-16T18:49:03.241653Z",
     "updated_at": "2026-11-16T22:32:19.411123Z"
   },
@@ -16029,6 +16517,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-17T12:41:09.568965Z",
     "updated_at": "2026-11-17T23:36:37.607505Z"
   },
@@ -16061,6 +16550,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-19T16:12:10.495313Z",
     "updated_at": "2026-11-19T17:48:55.749520Z"
   },
@@ -16098,6 +16588,7 @@
     "dependencies": [
       "USR-52"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-23T20:45:00Z",
     "updated_at": "2026-09-23T22:30:00Z"
   },
@@ -16131,6 +16622,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-19T17:41:52.436402Z",
     "updated_at": "2026-11-19T17:51:27.370683Z"
   },
@@ -16165,6 +16657,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-19T17:43:58.296800Z",
     "updated_at": "2026-11-19T22:23:07.272460Z"
   },
@@ -16196,6 +16689,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-19T17:48:26.019893Z",
     "updated_at": "2026-11-19T22:23:15.474026Z"
   },
@@ -16233,6 +16727,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-20T03:24:47.507411Z",
     "updated_at": "2026-11-20T04:23:31.863561Z"
   },
@@ -16265,6 +16760,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-20T04:03:23.304649Z",
     "updated_at": "2026-11-20T15:56:55.115883Z"
   },
@@ -16297,6 +16793,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-20T04:23:02.949008Z",
     "updated_at": "2026-11-23T11:14:19.448266Z"
   },
@@ -16329,6 +16826,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-21T06:06:02.537134Z",
     "updated_at": "2026-11-21T10:31:39.281633Z"
   },
@@ -16361,6 +16859,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-21T06:06:55.097578Z",
     "updated_at": "2026-11-27T10:29:33.096119Z"
   },
@@ -16393,6 +16892,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-21T06:07:46.758845Z",
     "updated_at": "2026-11-21T06:07:46.758845Z"
   },
@@ -16428,6 +16928,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-21T06:33:51.048827Z",
     "updated_at": "2026-11-21T06:33:51.048827Z"
   },
@@ -16469,6 +16970,7 @@
     "dependencies": [
       "USR-53"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-23T21:00:00Z",
     "updated_at": "2026-09-23T21:55:00Z"
   },
@@ -16499,6 +17001,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-21T17:55:28.544261Z",
     "updated_at": "2026-11-23T10:09:06.113829Z"
   },
@@ -16529,6 +17032,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-22T18:42:47.750568Z",
     "updated_at": "2026-11-22T20:04:37.382470Z"
   },
@@ -16559,6 +17063,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-22T19:09:08.120270Z",
     "updated_at": "2026-11-23T09:55:47.440659Z"
   },
@@ -16589,6 +17094,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T00:47:57.064188Z",
     "updated_at": "2026-11-23T09:55:55.397097Z"
   },
@@ -16622,6 +17128,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T00:59:14.097815Z",
     "updated_at": "2026-11-23T09:56:05.204140Z"
   },
@@ -16652,6 +17159,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T09:49:34.151889Z",
     "updated_at": "2026-11-27T11:39:17.412905Z"
   },
@@ -16682,6 +17190,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T09:50:47.390853Z",
     "updated_at": "2026-11-23T17:48:36.783734Z"
   },
@@ -16715,6 +17224,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T09:57:06.212961Z",
     "updated_at": "2026-11-24T00:54:29.954724Z"
   },
@@ -16745,6 +17255,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T09:58:22.803918Z",
     "updated_at": "2026-11-23T09:58:22.803918Z"
   },
@@ -16775,6 +17286,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T10:00:31.423637Z",
     "updated_at": "2026-11-24T07:19:32.558821Z"
   },
@@ -16827,6 +17339,7 @@
     "dependencies": [
       "USR-54"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-24T04:20:00Z",
     "updated_at": "2026-09-24T04:36:00Z"
   },
@@ -16863,6 +17376,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T11:26:04.628913Z",
     "updated_at": "2026-11-24T03:48:30.744607Z"
   },
@@ -16893,6 +17407,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T12:13:31.084453Z",
     "updated_at": "2026-11-24T22:24:08.296007Z"
   },
@@ -16923,6 +17438,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T12:18:13.909255Z",
     "updated_at": "2026-11-24T22:23:00.262047Z"
   },
@@ -16954,6 +17470,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-23T12:24:05.481699Z",
     "updated_at": "2026-11-23T12:24:05.481699Z"
   },
@@ -16984,6 +17501,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T00:15:46.945076Z",
     "updated_at": "2026-11-25T13:17:03.128857Z"
   },
@@ -17014,6 +17532,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T00:16:32.650290Z",
     "updated_at": "2026-11-24T15:19:04.286544Z"
   },
@@ -17044,6 +17563,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T00:32:26.067911Z",
     "updated_at": "2026-11-24T18:07:31.352821Z"
   },
@@ -17074,6 +17594,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T09:24:52.263584Z",
     "updated_at": "2026-11-25T13:17:16.434768Z"
   },
@@ -17108,6 +17629,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T13:59:35.587539Z",
     "updated_at": "2026-11-24T14:01:23.408345Z"
   },
@@ -17139,6 +17661,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T14:00:36.192306Z",
     "updated_at": "2026-11-24T14:00:36.192306Z"
   },
@@ -17193,6 +17716,7 @@
     "dependencies": [
       "USR-55"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-24T06:25:00Z",
     "updated_at": "2026-09-24T06:35:00Z"
   },
@@ -17224,6 +17748,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T14:03:44.594036Z",
     "updated_at": "2026-11-24T14:03:44.594036Z"
   },
@@ -17257,6 +17782,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T15:48:40.366190Z",
     "updated_at": "2026-11-24T15:48:40.366190Z"
   },
@@ -17290,6 +17816,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T15:52:54.169563Z",
     "updated_at": "2026-11-24T15:52:54.169563Z"
   },
@@ -17321,6 +17848,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T16:09:18.141133Z",
     "updated_at": "2026-11-25T12:45:22.791507Z"
   },
@@ -17353,6 +17881,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T16:23:13.305143Z",
     "updated_at": "2026-11-24T16:23:13.305143Z"
   },
@@ -17384,6 +17913,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T16:25:07.006757Z",
     "updated_at": "2026-11-24T16:25:07.006757Z"
   },
@@ -17417,6 +17947,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T17:18:50.607683Z",
     "updated_at": "2026-11-24T17:18:50.607683Z"
   },
@@ -17450,6 +17981,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T17:46:08.083140Z",
     "updated_at": "2026-11-24T17:46:08.083140Z"
   },
@@ -17481,6 +18013,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T17:49:21.902780Z",
     "updated_at": "2026-11-28T23:33:54.020953Z"
   },
@@ -17513,6 +18046,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T19:08:00.506184Z",
     "updated_at": "2026-11-29T00:21:28.807972Z"
   },
@@ -17556,6 +18090,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-25T19:07:32.777073Z",
     "updated_at": "2026-09-26T06:43:07.516782Z"
   },
@@ -17587,6 +18122,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T19:56:45.057535Z",
     "updated_at": "2026-11-24T19:56:45.057535Z"
   },
@@ -17618,6 +18154,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T19:57:03.601448Z",
     "updated_at": "2026-11-24T19:57:03.601448Z"
   },
@@ -17649,6 +18186,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T19:57:16.135144Z",
     "updated_at": "2026-11-25T13:16:50.314032Z"
   },
@@ -17680,6 +18218,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T20:03:05.847566Z",
     "updated_at": "2026-11-24T21:14:08.684854Z"
   },
@@ -17711,6 +18250,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T20:31:06.160419Z",
     "updated_at": "2026-11-24T20:31:06.160419Z"
   },
@@ -17741,6 +18281,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T20:35:57.726933Z",
     "updated_at": "2026-11-24T21:21:04.741562Z"
   },
@@ -17772,6 +18313,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-24T20:36:06.965642Z",
     "updated_at": "2026-11-24T21:15:10.629537Z"
   },
@@ -17802,6 +18344,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-26T01:14:53.490629Z",
     "updated_at": "2026-11-28T13:50:17.007868Z"
   },
@@ -17835,6 +18378,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-26T15:25:24.737308Z",
     "updated_at": "2026-11-26T15:25:24.737308Z"
   },
@@ -17867,6 +18411,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-26T15:55:56.869524Z",
     "updated_at": "2026-11-26T15:55:56.869524Z"
   },
@@ -17926,6 +18471,7 @@
     "dependencies": [
       "USR-57"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-25T21:52:27.699721Z",
     "updated_at": "2026-09-27T00:48:18.813389Z"
   },
@@ -17957,6 +18503,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-26T18:09:28.655597Z",
     "updated_at": "2026-11-26T18:09:28.655597Z"
   },
@@ -17988,6 +18535,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-26T18:27:54.310909Z",
     "updated_at": "2026-11-26T18:27:54.310909Z"
   },
@@ -18021,6 +18569,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-26T19:19:03.202095Z",
     "updated_at": "2026-12-13T11:13:09.437124Z"
   },
@@ -18054,6 +18603,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-26T19:19:18.476463Z",
     "updated_at": "2026-11-27T01:44:05.314517Z"
   },
@@ -18087,6 +18637,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-26T19:19:29.269095Z",
     "updated_at": "2026-12-14T12:53:19.030290Z"
   },
@@ -18118,6 +18669,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-27T11:48:39.973876Z",
     "updated_at": "2026-11-27T19:56:43.980017Z"
   },
@@ -18149,6 +18701,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-28T22:21:47.733012Z",
     "updated_at": "2026-11-28T22:28:17.551416Z"
   },
@@ -18184,6 +18737,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-11-30T15:53:32.046021Z",
     "updated_at": "2026-11-30T16:18:41.023007Z"
   },
@@ -18216,6 +18770,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-05T04:45:33.394948Z",
     "updated_at": "2026-12-05T06:39:51.774727Z"
   },
@@ -18247,6 +18802,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-05T09:58:01.949777Z",
     "updated_at": "2026-12-05T10:43:44.200033Z"
   },
@@ -18295,6 +18851,7 @@
     "dependencies": [
       "USR-58"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-27T10:07:00Z",
     "updated_at": "2026-10-07T19:55:00Z"
   },
@@ -18326,6 +18883,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-05T13:18:36.338464Z",
     "updated_at": "2026-12-07T13:39:50.797818Z"
   },
@@ -18359,6 +18917,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-08T14:17:38.904174Z",
     "updated_at": "2026-12-08T14:34:36.280771Z"
   },
@@ -18390,6 +18949,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-13T10:55:48.702903Z",
     "updated_at": "2026-12-13T11:56:21.915078Z"
   },
@@ -18421,8 +18981,114 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-12-13T11:22:49.058140Z",
     "updated_at": "2026-12-13T12:01:54.698526Z"
+  },
+  {
+    "id": "USR-594",
+    "project_id": "darkfac",
+    "priority": 40,
+    "title": "[qualidade/efficiency] Desvio de eficiencia em time: 6.507e+05 -> 1.024e+06",
+    "origin": "agent",
+    "status": "completed",
+    "delivery_evidence": "b8ffacb10d5cadb7041f2880172e7cffc173f90d:merged",
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand",
+      "quality-cycle",
+      "quality:efficiency",
+      "qc:987c6dd7949dca4aff3b"
+    ],
+    "express_causes": [],
+    "problem_statement": "Achado do ciclo de qualidade continua (USR-449).\nOrigem: dominio=efficiency; evidencia=telemetry=C:\\dev\\DarkFac\\.factory\\telemetry.db:model_telemetry_runs; series=[fc535b5bf94d46acbfc64aa40a289312,b432977803f94724abf294b1711feb1d,00e5cdafee6147299860c6c082901273,95102bba574048258bc25889c9509bf7,de3cb21088f7485bbf4ca891c53f1f4f,ab913fce3f9d4b8db4624090bedb79d3,247cf4f79ce64467a329090d5050960b,f004aee2802c442eac0c7d08042fb435,8f66d7a011cf42ffb4d2f72f0c66de8a,d610bd9b9d904e369acda98027a2c9c1,23f1babdaed94f408df5b15b67dd6657,4f7e6453eb284eb3afc3df78770b3048,38021a277a72435dba88e9a03634f59e,61c2a1021c324464b30b088c38ac808e,ecfa47d7827343bc90208771329aa2cc,2a115a965f824acba28acfc351f7bc44,60da2db9626b40ef916df3cd6d94d049,f7d7c86bcc274410b91ad9c119b22ddd,82c7d20a72244540a61e76cc4d720edd,2a93982c8958460fa2989bbc0e546f95,0b8a986d33be4eff88140ff8473df7e2,1891fa95138844df806be9d7a71cae5b,ac714a6dac4842de9e5456946bb9ba47,3150cf416b104e57b24b6dc9145b8f2d,b2a13160b8d44f4ca58cccb822eaa11d,14b7973933164804906fc4b1716a8501,e0d20eaf70e74fcfb7ce740dd4157b0f,72e701da71e6486884863c707135369b,cdd92d8d515b49b991a900cb8b7a1996,8b93fe8beca848a781569d4262c7ef8a,9926af5ef24d4b6a8952a89ba7729f1c,4af6018dfc2b484e93d41bfa3c8df534,9dc21f3c78fa419d9f1eb02ac59d2de9,cb44ac38dc7f48919173bbe5a0121911,efd6c6922660461d9b13475a78cf0937,85b42c1738534b938c60da0f74e095ac,ef41e02d0e174ba4a04ddbc4ce55ae09,d6c08e4ed2c14c3ca22362d635e5e4f9,66988912f2e74d318c2092c81028b8f4,ac903608dc444a2a91ae74b54f42b0ce,383fe227c1ba439abd5a138da0d6ef59,66279ceccbf44a5d9d549fce79826734]; metric=latency_ms; baseline_mean=650745; recent_mean=1.02392e+06; threshold_ratio=1.5; fingerprint=987c6dd7949dca4aff3b\nAlvo: latency_ms\nUltima observacao do ciclo de qualidade: 2026-12-24T18:53:22.966874+00:00 (rodada w20811-5b60c4a10459628a)",
+    "core_journey": [],
+    "non_goals": [
+      "Nao ampliar o objetivo do projeto, o acesso externo nem o orcamento aprovado para corrigir o achado."
+    ],
+    "reachability_contract": "python -m core.line.quality_cycle tick --project darkfac",
+    "acceptance_criteria": [
+      "Reduzir a media recente de latency_ms abaixo de 1.5x a linha de base.",
+      "Rechecar a mesma serie na origem C:\\dev\\DarkFac\\.factory\\telemetry.db:model_telemetry_runs."
+    ],
+    "suggested_files": [],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "grill_decisions": [],
+    "created_at": "2026-12-24T18:53:39.772888Z",
+    "updated_at": "2026-12-24T19:05:56.861042Z"
+  },
+  {
+    "id": "USR-595",
+    "project_id": "darkfac",
+    "priority": 40,
+    "title": "[qualidade/efficiency] Desvio de eficiencia em time: 6.154e+05 -> 1.141e+06",
+    "origin": "agent",
+    "status": "completed",
+    "delivery_evidence": "44843da223f4151a6d272d04c0d2b99629994375:merged",
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand",
+      "quality-cycle",
+      "quality:efficiency",
+      "qc:d4e150f0cf5fcc1d9689"
+    ],
+    "express_causes": [],
+    "problem_statement": "Achado do ciclo de qualidade continua (USR-449).\nOrigem: dominio=efficiency; evidencia=telemetry=C:\\dev\\DarkFac\\.factory\\telemetry.db:model_telemetry_runs; series=[00e5cdafee6147299860c6c082901273,95102bba574048258bc25889c9509bf7,de3cb21088f7485bbf4ca891c53f1f4f,ab913fce3f9d4b8db4624090bedb79d3,247cf4f79ce64467a329090d5050960b,f004aee2802c442eac0c7d08042fb435,8f66d7a011cf42ffb4d2f72f0c66de8a,d610bd9b9d904e369acda98027a2c9c1,23f1babdaed94f408df5b15b67dd6657,4f7e6453eb284eb3afc3df78770b3048,38021a277a72435dba88e9a03634f59e,61c2a1021c324464b30b088c38ac808e,ecfa47d7827343bc90208771329aa2cc,2a115a965f824acba28acfc351f7bc44,60da2db9626b40ef916df3cd6d94d049,f7d7c86bcc274410b91ad9c119b22ddd,82c7d20a72244540a61e76cc4d720edd,2a93982c8958460fa2989bbc0e546f95,0b8a986d33be4eff88140ff8473df7e2,1891fa95138844df806be9d7a71cae5b,ac714a6dac4842de9e5456946bb9ba47,3150cf416b104e57b24b6dc9145b8f2d,b2a13160b8d44f4ca58cccb822eaa11d,14b7973933164804906fc4b1716a8501,e0d20eaf70e74fcfb7ce740dd4157b0f,72e701da71e6486884863c707135369b,cdd92d8d515b49b991a900cb8b7a1996,8b93fe8beca848a781569d4262c7ef8a,9926af5ef24d4b6a8952a89ba7729f1c,4af6018dfc2b484e93d41bfa3c8df534,9dc21f3c78fa419d9f1eb02ac59d2de9,cb44ac38dc7f48919173bbe5a0121911,efd6c6922660461d9b13475a78cf0937,85b42c1738534b938c60da0f74e095ac,ef41e02d0e174ba4a04ddbc4ce55ae09,d6c08e4ed2c14c3ca22362d635e5e4f9,66988912f2e74d318c2092c81028b8f4,ac903608dc444a2a91ae74b54f42b0ce,383fe227c1ba439abd5a138da0d6ef59,66279ceccbf44a5d9d549fce79826734,36058e3b421044e3941b75ac262d58c8,f358dff9bc1443cab08f68845f94c4e3]; metric=latency_ms; baseline_mean=615384; recent_mean=1.14116e+06; threshold_ratio=1.5; fingerprint=d4e150f0cf5fcc1d9689\nAlvo: latency_ms\nUltima observacao do ciclo de qualidade: 2026-12-24T19:17:41.185213+00:00 (rodada w20811-1d9049dc01c20af7)",
+    "core_journey": [],
+    "non_goals": [
+      "Nao ampliar o objetivo do projeto, o acesso externo nem o orcamento aprovado para corrigir o achado."
+    ],
+    "reachability_contract": "python -m core.line.quality_cycle tick --project darkfac",
+    "acceptance_criteria": [
+      "Reduzir a media recente de latency_ms abaixo de 1.5x a linha de base.",
+      "Rechecar a mesma serie na origem C:\\dev\\DarkFac\\.factory\\telemetry.db:model_telemetry_runs."
+    ],
+    "suggested_files": [],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "grill_decisions": [],
+    "created_at": "2026-12-24T18:59:13.611890Z",
+    "updated_at": "2026-12-24T19:30:03.930075Z"
+  },
+  {
+    "id": "USR-596",
+    "project_id": "darkfac",
+    "priority": 40,
+    "title": "[qualidade/efficiency] Desvio de eficiencia em time: 4.877e+05 -> 1.064e+06",
+    "origin": "agent",
+    "status": "completed",
+    "delivery_evidence": "17a24f4cc58d0bf904e6b1c3c7b577ab247d5da4:merged",
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand",
+      "quality-cycle",
+      "quality:efficiency",
+      "qc:e27ac963c836fb5257aa"
+    ],
+    "express_causes": [],
+    "problem_statement": "Achado do ciclo de qualidade continua (USR-449).\nOrigem: dominio=efficiency; evidencia=telemetry=C:\\dev\\DarkFac\\.factory\\telemetry.db:model_telemetry_runs; series=[de3cb21088f7485bbf4ca891c53f1f4f,ab913fce3f9d4b8db4624090bedb79d3,247cf4f79ce64467a329090d5050960b,f004aee2802c442eac0c7d08042fb435,8f66d7a011cf42ffb4d2f72f0c66de8a,d610bd9b9d904e369acda98027a2c9c1,23f1babdaed94f408df5b15b67dd6657,4f7e6453eb284eb3afc3df78770b3048,38021a277a72435dba88e9a03634f59e,61c2a1021c324464b30b088c38ac808e,ecfa47d7827343bc90208771329aa2cc,2a115a965f824acba28acfc351f7bc44,60da2db9626b40ef916df3cd6d94d049,f7d7c86bcc274410b91ad9c119b22ddd,82c7d20a72244540a61e76cc4d720edd,2a93982c8958460fa2989bbc0e546f95,0b8a986d33be4eff88140ff8473df7e2,1891fa95138844df806be9d7a71cae5b,ac714a6dac4842de9e5456946bb9ba47,3150cf416b104e57b24b6dc9145b8f2d,b2a13160b8d44f4ca58cccb822eaa11d,14b7973933164804906fc4b1716a8501,e0d20eaf70e74fcfb7ce740dd4157b0f,72e701da71e6486884863c707135369b,cdd92d8d515b49b991a900cb8b7a1996,8b93fe8beca848a781569d4262c7ef8a,9926af5ef24d4b6a8952a89ba7729f1c,4af6018dfc2b484e93d41bfa3c8df534,9dc21f3c78fa419d9f1eb02ac59d2de9,cb44ac38dc7f48919173bbe5a0121911,efd6c6922660461d9b13475a78cf0937,85b42c1738534b938c60da0f74e095ac,ef41e02d0e174ba4a04ddbc4ce55ae09,d6c08e4ed2c14c3ca22362d635e5e4f9,66988912f2e74d318c2092c81028b8f4,ac903608dc444a2a91ae74b54f42b0ce,383fe227c1ba439abd5a138da0d6ef59,66279ceccbf44a5d9d549fce79826734,36058e3b421044e3941b75ac262d58c8,f358dff9bc1443cab08f68845f94c4e3,867c31cbf9214e66bf924e411ecb70af,7b76381d086a4486ac2f9db5f3962a6c]; metric=latency_ms; baseline_median=487703; recent_median=1.06373e+06; threshold_ratio=1.5; fingerprint=e27ac963c836fb5257aa\nAlvo: latency_ms\nUltima observacao do ciclo de qualidade: 2026-12-24T19:22:05.367898+00:00 (rodada w20811-48cd8687117b5a04)",
+    "core_journey": [],
+    "non_goals": [
+      "Nao ampliar o objetivo do projeto, o acesso externo nem o orcamento aprovado para corrigir o achado."
+    ],
+    "reachability_contract": "python -m core.line.quality_cycle tick --project darkfac",
+    "acceptance_criteria": [
+      "Reduzir a media recente de latency_ms abaixo de 1.5x a linha de base.",
+      "Rechecar a mesma serie na origem C:\\dev\\DarkFac\\.factory\\telemetry.db:model_telemetry_runs."
+    ],
+    "suggested_files": [],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "grill_decisions": [],
+    "created_at": "2026-12-24T19:22:22.941046Z",
+    "updated_at": "2026-12-24T19:53:09.865726Z"
   },
   {
     "id": "USR-60",
@@ -18481,6 +19147,7 @@
       "USR-09",
       "USR-58"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-28T08:53:22.968704Z",
     "updated_at": "2026-09-28T09:01:15.597944Z"
   },
@@ -18521,6 +19188,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-29T11:57:05.966732Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -18575,6 +19243,7 @@
       "USR-85",
       "USR-86"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-29T15:19:20.681698Z",
     "updated_at": "2026-10-08T19:40:00Z"
   },
@@ -18609,6 +19278,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-29T19:37:14.119561Z",
     "updated_at": "2026-09-29T20:45:14.161814Z"
   },
@@ -18642,6 +19312,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T08:33:47.808428Z",
     "updated_at": "2026-09-30T11:55:21.864200Z"
   },
@@ -18677,6 +19348,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T11:58:26.976681Z",
     "updated_at": "2026-09-30T12:33:35.966119Z"
   },
@@ -18710,6 +19382,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T12:36:41.774475Z",
     "updated_at": "2026-09-30T12:57:17.697038Z"
   },
@@ -18755,6 +19428,7 @@
     ],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:25:29.151390Z",
     "updated_at": "2026-10-01T07:00:00Z"
   },
@@ -18799,6 +19473,7 @@
     "dependencies": [
       "USR-67"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:25:52.164549Z",
     "updated_at": "2026-10-01T07:00:00Z"
   },
@@ -18843,6 +19518,7 @@
     "dependencies": [
       "USR-68"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:26:14.357702Z",
     "updated_at": "2026-10-01T09:30:00Z"
   },
@@ -18888,6 +19564,7 @@
       "USR-95",
       "USR-83"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:26:37.767276Z",
     "updated_at": "2026-10-03T18:26:00Z"
   },
@@ -18928,6 +19605,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:27:02.652382Z",
     "updated_at": "2026-10-03T21:17:00Z"
   },
@@ -18967,6 +19645,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:27:32.659425Z",
     "updated_at": "2026-10-03T21:17:00Z"
   },
@@ -19009,6 +19688,7 @@
       "USR-71",
       "USR-81"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:27:55.666113Z",
     "updated_at": "2026-10-04T09:59:15.138665Z"
   },
@@ -19042,6 +19722,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T14:43:38.489048Z",
     "updated_at": "2026-09-30T17:33:01.816402Z"
   },
@@ -19084,6 +19765,7 @@
     "dependencies": [
       "USR-69"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:35:54.781574Z",
     "updated_at": "2026-10-01T08:47:07.497437Z"
   },
@@ -19124,6 +19806,7 @@
     "dependencies": [
       "USR-69"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:36:18.247437Z",
     "updated_at": "2026-10-01T08:12:53.054561Z"
   },
@@ -19158,6 +19841,7 @@
     "suggested_files": [],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T17:46:01.649669Z",
     "updated_at": "2026-09-30T22:00:00Z"
   },
@@ -19199,6 +19883,7 @@
     "dependencies": [
       "USR-71"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T18:35:48.481396Z",
     "updated_at": "2026-10-04T09:59:15.138665Z"
   },
@@ -19233,6 +19918,7 @@
     "suggested_files": [],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T18:49:45.044726Z",
     "updated_at": "2026-10-07T19:45:00Z"
   },
@@ -19265,6 +19951,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T18:58:38.543172Z",
     "updated_at": "2026-09-30T19:12:42.697268Z"
   },
@@ -19305,6 +19992,7 @@
     "dependencies": [
       "USR-71"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T19:05:55.175757Z",
     "updated_at": "2026-10-03T21:17:00Z"
   },
@@ -19345,6 +20033,7 @@
     "dependencies": [
       "USR-78"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T19:06:31.079479Z",
     "updated_at": "2026-10-03T21:17:00Z"
   },
@@ -19383,6 +20072,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T20:20:52.619254Z",
     "updated_at": "2026-10-03T10:45:44Z"
   },
@@ -19426,6 +20116,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-09-30T23:30:00Z"
   },
@@ -19470,6 +20161,7 @@
     "dependencies": [
       "USR-84"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-01T07:00:00Z"
   },
@@ -19512,6 +20204,7 @@
     "dependencies": [
       "USR-85"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-01T07:00:00Z"
   },
@@ -19555,6 +20248,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-01T07:00:00Z"
   },
@@ -19599,6 +20293,7 @@
     "dependencies": [
       "USR-84"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-03T10:23:08.762971Z"
   },
@@ -19640,6 +20335,7 @@
     "dependencies": [
       "USR-90"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-09-30T22:00:00Z"
   },
@@ -19678,6 +20374,7 @@
     ],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-03T17:03:00Z"
   },
@@ -19722,6 +20419,7 @@
       "USR-85",
       "USR-86"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-05T18:00:00Z"
   },
@@ -19766,6 +20464,7 @@
       "USR-85",
       "USR-86"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-05T19:45:00Z"
   },
@@ -19813,6 +20512,7 @@
       "USR-85",
       "USR-86"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-05T20:00:50.209927Z"
   },
@@ -19856,6 +20556,7 @@
     "dependencies": [
       "USR-75"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-01T11:17:19.913025Z"
   },
@@ -19896,6 +20597,7 @@
     ],
     "estimated_complexity": "small",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-03T16:15:00Z"
   },
@@ -19937,6 +20639,7 @@
     "dependencies": [
       "USR-84"
     ],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-09-30T22:00:00Z"
   },
@@ -19977,6 +20680,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T22:00:00Z",
     "updated_at": "2026-10-03T11:13:48Z"
   },
@@ -20009,6 +20713,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T21:47:11.193999Z",
     "updated_at": "2026-10-01T09:30:00Z"
   },
@@ -20042,6 +20747,7 @@
     "suggested_files": [],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-30T21:53:25.572432Z",
     "updated_at": "2026-10-04T13:59:45.984411Z"
   },
@@ -20081,6 +20787,7 @@
     ],
     "estimated_complexity": "medium",
     "dependencies": [],
+    "grill_decisions": [],
     "created_at": "2026-09-07T01:46:22.666182Z",
     "updated_at": "2026-09-07T03:45:00Z"
   }

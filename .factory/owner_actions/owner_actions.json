@@ -1008,6 +1008,42 @@
       "resolved_at": null
     },
     {
+      "id": "OA-107",
+      "kind": "decision",
+      "title": "Rodar ou adiar o experimento real de modelos do USR-450",
+      "priority": "medium",
+      "status": "open",
+      "why": "O codigo do USR-450 entrou no PR 1021, mas o aceite pede uma comparacao real pareada de dois modelos. O protocolo congelado planeja 160 chamadas (custo maximo de US$ 0,72). O OpenRouter esta sem saldo e o teto atual e de 14 chamadas por run. Verba e teto dependem do owner. O USR-451 espera este ticket.",
+      "blocks": [
+        "USR-450"
+      ],
+      "depends_on": [],
+      "steps": [
+        {
+          "text": "No DarkHub, abra Acoes do Owner, clique neste cartao, escolha A ou B e clique em Responder decisao."
+        },
+        {
+          "text": "Se escolher B, abra https://openrouter.ai/settings/credits, clique em Add Credits e recarregue o valor que voce definir (US$ 5 cobre o experimento com folga). Confira o total antes de pagar."
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "Adiar o experimento (recomendado)",
+          "detail": "Aceitar o codigo entregue, tirar a comparacao real do aceite do USR-450 e liberar o USR-451. O experimento fica para depois da estabilizacao."
+        },
+        {
+          "id": "B",
+          "label": "Autorizar o experimento agora",
+          "detail": "Recarregar o OpenRouter e autorizar 160 chamadas so para este experimento, com teto de US$ 0,72."
+        }
+      ],
+      "verify": "Resposta gravada no DarkHub. Se B, o medidor mostra saldo positivo no OpenRouter.",
+      "created_at": "2026-12-24T18:10:57Z",
+      "created_by": "claude-code",
+      "resolved_at": null
+    },
+    {
       "id": "OA-HR-run-0dd0dd68143a-independent_review",
       "kind": "action",
       "title": "Linha parada (infra): run run-0dd0dd68143a aguarda voce no estagio 'independent_review'",
