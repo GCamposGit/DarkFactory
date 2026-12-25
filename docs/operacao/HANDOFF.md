@@ -1,9 +1,22 @@
 # Handoff operacional
 
-Versao: 25
-Atualizado em: 2026-12-24 (Claude Code, holds falsos da frota)
+Versao: 26
+Atualizado em: 2026-12-25 (Claude Code, CI Linux como portao de reserva)
 
-## Estado em 24/12 (ler primeiro)
+## Estado em 25/12 (ler primeiro)
+
+- **CI Linux é o portão de reserva** (decisão do owner, `#1027`). O Notebook segue primário. Se só o teto de 900 s
+  estourar, sem teste falho, a entrega abre o PR e exige o job `pr-tests` aprovado. Regra em `docs/manual/portao.md`.
+  O próprio `#1027` caiu no caso: 1.154 testes, 922 s no Notebook sem falha, 51 s no CI. A delegação automática numa
+  entrega da frota ainda não ocorreu: falta um ticket com diff grande.
+- `USR-449` entregue (`#1023`). O ciclo de qualidade dele abriu três tickets de "desvio de tempo" (`USR-594` a `596`)
+  que eram alarme falso da própria sonda; as correções entraram (`#1024` a `#1026`) e a sonda não acusa mais nada.
+- Fila: `USR-450` espera a `OA-107`, e o `USR-451` depende dele. Sem isso a frota fica ociosa, só com o canário.
+- **Lacuna do ciclo de qualidade:** o domínio `security` não verifica nada no momento (`retry_budget_exhausted`); a causa
+  ainda não foi corrigida.
+- As sete worktrees vazadas do pilot-hello saíram na varredura diária.
+
+## Estado em 24/12
 
 - **A linha básica está saudável:** canário verde em 19 dos 21 dias em que rodou (29/11 a 24/12) e CI do `main` verde.
 - **A fila da própria fábrica estava parada com o Notebook livre**, por três holds que não refletiam a causa real:
@@ -25,9 +38,7 @@ Atualizado em: 2026-12-24 (Claude Code, holds falsos da frota)
   - `USR-450` entrou como entrega **parcial** no `#1021`: grill por evidência e protocolo de experimentos. O critério
     de comparação real pareada não foi cumprido (OpenRouter sem saldo; 160 chamadas contra o teto de 14 por run).
     O ticket está em `waiting_human` pela `OA-107`, e o `USR-451` continua dependendo dele.
-- **Gargalo aberto: o portão afetado no Notebook.** Os 1.089 testes do `#1021` levaram 40 s no CI Ubuntu; no
-  Notebook, o mesmo ticket estourou em 949 s. O teto de 900 s (`DARKFAC_AFFECTED_MAX_SECONDS`) mata a suíte sem nenhum teste falho, e diffs grandes
-  (1.000 testes ou mais) ficam em laço de timeout. Trocar o critério do portão é decisão do owner.
+- **Gargalo do portão afetado no Notebook:** resolvido em 25/12, ver acima.
 
 ## Estado em 07/12 (ler primeiro)
 
