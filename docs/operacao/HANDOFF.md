@@ -12,8 +12,8 @@ Atualizado em: 2026-12-25 (Claude Code, CI Linux como portao de reserva)
 - `USR-449` entregue (`#1023`). O ciclo de qualidade dele abriu três tickets de "desvio de tempo" (`USR-594` a `596`)
   que eram alarme falso da própria sonda; as correções entraram (`#1024` a `#1026`) e a sonda não acusa mais nada.
 - Fila: `USR-450` espera a `OA-107`, e o `USR-451` depende dele. Sem isso a frota fica ociosa, só com o canário.
-- **Lacuna do ciclo de qualidade:** o domínio `security` não verifica nada no momento (`retry_budget_exhausted`); a causa
-  ainda não foi corrigida.
+- **Lacuna do ciclo de qualidade:** o domínio `security` não verifica nada no momento (`waiting_resource`, depois `retry_budget_exhausted`):
+  falta quem gere o arquivo de avisos de vulnerabilidade `.factory/quality/advisories.json`.
 - As sete worktrees vazadas do pilot-hello saíram na varredura diária.
 
 ## Estado em 24/12
