@@ -394,6 +394,9 @@ class GitAutonomyManager:
         self.ci_poll_s = ci_poll_s
         self.ci_sleep_fn = ci_sleep_fn
         self.ci_clock_fn = ci_clock_fn
+        # Check name prefix that must have really passed before merging, set by the launcher when the
+        # local gate left its verdict to the CI. None keeps the plain "every reported check is green".
+        self.required_ci_check: Optional[str] = None
         # Worktree cleanup / trash tuning (USR-69); injectable so tests never really sleep
         # or wait for a directory to age.
         self.cleanup_sleep_fn = cleanup_sleep_fn
@@ -1168,6 +1171,7 @@ class GitAutonomyManager:
             clock_fn=self.ci_clock_fn,
             base_branch=base,
             require_no_workflows=True,
+            required_check=self.required_ci_check,
         )
         note = f"ci_gate={verdict.status}"
         if verdict.passed:

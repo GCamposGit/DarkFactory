@@ -1433,6 +1433,41 @@ def _gate_failure_is_timeout(gate_res: Any) -> bool:
     return False
 
 
+# Owner decision 25/12/2026: when this host only runs out of the affected-tests time cap, the PR's Linux
+# CI is the gate. Value of `validation.json::gate` and prefix of the check the delivery then requires.
+CI_FALLBACK_CHECK = "pr-tests"
+CI_FALLBACK_GATE = f"ci:{CI_FALLBACK_CHECK}"
+_AFFECTED_TIME_CAP_RE = re.compile(r"^\s*\[AFFECTED_TIME_CAP\]", re.MULTILINE)
+# A killed pytest never prints its FAILED summary: the only trace of a failure is an F/E among the progress dots.
+_PYTEST_PROGRESS_FAILURE_RE = re.compile(r"^(?:\S+\.py )?(?:[.sxX]+[FE]|[FE](?![a-z]))", re.MULTILINE)
+
+
+def _gate_cap_without_failure(output: str) -> bool:
+    """True when the affected-tests time cap is the only thing that stopped the gate.
+
+    Any other failed step, or any sign of a failing test, keeps the regular (blocking) path.
+    """
+    codes = (_parse_harness_result(output) or {}).get("exit_codes")
+    if not isinstance(codes, dict) or {k: v for k, v in codes.items() if v} != {"affected_tests": 124}:
+        return False
+    failed = _PYTEST_REAL_FAILURE_RE.search(output) or _PYTEST_PROGRESS_FAILURE_RE.search(output)
+    return failed is None and _AFFECTED_TIME_CAP_RE.search(output) is not None
+
+
+def _validated_by_ci(rws: Any) -> bool:
+    """True when the current validation artifact leaves the verdict to the PR's CI."""
+    try:
+        report = require_artifact(Stage.VALIDATE, rws)
+    except StageArtifactMissing:
+        return False
+    return getattr(report, "gate", "") == CI_FALLBACK_GATE
+
+
+def _validation_gate(attempts_log: list[dict[str, Any]], default: str) -> str:
+    delegated = bool(attempts_log) and attempts_log[-1]["event"] == "ci_delegated"
+    return CI_FALLBACK_GATE if delegated else default
+
+
 # USR-308: two more gate failures a reinvoked agent cannot (or must not) fix.
 GATE_CAUSE_INFRA_NO_TESTS = "gate_infra_no_tests"
 GATE_CAUSE_BASE_RED = "base_red_suspected"
@@ -1610,6 +1645,11 @@ def _render_self_correction_log(attempts_log: list[dict[str, Any]]) -> str:
             lines.append(
                 f"  {entry['attempt']}. portao repetido em outro host ({entry['cause']}, "
                 f"retry {entry['retry']}, backoff {entry['backoff_s']:.0f}s)"
+            )
+        elif entry["event"] == "ci_delegated":
+            lines.append(
+                f"  {entry['attempt']}. teto de tempo local estourado apos {entry['duration_s']:.1f}s sem teste "
+                f"falho; o merge exige o check '{CI_FALLBACK_CHECK}' do PR"
             )
         else:
             lines.append(
@@ -2024,8 +2064,9 @@ def _gate_official_step(
     as_json: bool,
     progress: ProgressPublisher,
     attempts_log: list[dict[str, Any]],
+    ci_fallback: bool = False,
 ) -> str:
-    """Official gate of one attempt: STEP_PASS when approved/skipped, else loop control."""
+    """Official gate of one attempt: STEP_PASS when approved/skipped/left to the CI, else loop control."""
     if skip_validation:
         progress.phase("gate", "skipped", "validacao pulada (--skip-validation)")
         return ticket_stages.STEP_PASS
@@ -2041,6 +2082,17 @@ def _gate_official_step(
         progress.phase("gate", "succeeded", "portao oficial aprovado", worker=st.last_gate_worker)
         if not as_json:
             print("[+] Portão oficial aprovado com sucesso: [HARNESS_PASS]!")
+        return ticket_stages.STEP_PASS
+
+    if ci_fallback and _gate_cap_without_failure(gate_output):
+        attempts_log.append({
+            "event": "ci_delegated", "attempt": st.attempt + 1, "stage": "gate",
+            "cause": "affected_time_cap", "duration_s": round(gate_res.duration_s, 1),
+        })
+        message = f"teto de tempo local estourado sem teste falho; o merge exige '{CI_FALLBACK_CHECK}' verde no PR"
+        progress.phase("gate", "skipped", message, cause="affected_time_cap", worker=st.last_gate_worker)
+        if not as_json:
+            print(f"[PORTAO DELEGADO AO CI]: {message}.")
         return ticket_stages.STEP_PASS
 
     if _gate_classify_failure(st, gate_cmd, gate_res, target_worktree, attempts_log, as_json, resume_cmd):
@@ -2102,11 +2154,14 @@ def _run_gate_with_self_correction(
     progress: ProgressPublisher,
     cancelled_payload: Any,
     attempts_log: list[dict[str, Any]],
+    ci_fallback: bool = False,
 ) -> Any:
     """Run the official gate and self-correct genuine candidate failures.
 
     The PR profile owns affected tests; no duplicate focal pre-check runs here.
     Infrastructure failures preserve the candidate without invoking a fix agent.
+    ``ci_fallback`` (the caller will open a PR and require its CI) accepts a local time cap
+    without failing tests and records ``ci_delegated`` as the last ``attempts_log`` entry.
     """
     if ticket.project_id != "darkfac":
         # Client delivery always fails closed without its declared project gate (skip_validation ignored).
@@ -2121,7 +2176,8 @@ def _run_gate_with_self_correction(
             return cancelled_payload()
 
         step = _gate_official_step(
-            st, target_worktree, ticket, resume_cmd, skip_validation, as_json, progress, attempts_log
+            st, target_worktree, ticket, resume_cmd, skip_validation, as_json, progress, attempts_log,
+            ci_fallback,
         )
         if step == ticket_stages.STEP_PASS:
             return None
@@ -3056,14 +3112,16 @@ def _deliver_worktree(
         gate_outcome = _run_gate_with_self_correction(
             target_worktree, current_branch, current_sha, ticket, resume_cmd,
             skip_validation, as_json, return_result, progress, cancelled_payload,
-            attempts_log,
+            attempts_log, ci_fallback=not (no_commit or no_push),
         )
         if gate_outcome is not None:
             return gate_outcome
         if attempts_log and not as_json:
             print(_render_self_correction_log(attempts_log))
         ticket_engine.write_validation(
-            rws, True, "skip_validation" if skip_validation else "core/harness/runner.py --quick",
+            rws, True,
+            "skip_validation" if skip_validation
+            else _validation_gate(attempts_log, "core/harness/runner.py --quick"),
             f"{len(attempts_log)} autocorrecao(oes)",
             candidate_digest=_candidate_binding(rws, target_worktree, _review_base_branch(ticket))[0] or "",
         )
@@ -3106,6 +3164,10 @@ def _deliver_worktree(
             git_mgr, ticket, target_worktree, no_push, progress, project
         )
     elif not no_commit:
+        if _validated_by_ci(rws):  # also true for a validation reused by a later resume
+            if no_push:
+                return refused(Stage.VALIDATE, "validation_delegated_to_ci_requires_push")
+            git_mgr.required_ci_check = CI_FALLBACK_CHECK
         completion_report = git_mgr.complete_ticket(
             ticket_id=ticket.id,
             cwd=target_worktree,
@@ -3420,9 +3482,11 @@ def _apply_review_fix_and_revalidate(
     _changed, commit_error = _commit_fix_agent_changes_safely(target_worktree, ticket, "revisao")
     if commit_error:
         return None, f"fix_commit_failed: {commit_error}"
+    attempts_log: list[dict[str, Any]] = []
     gate_outcome = _run_gate_with_self_correction(
         target_worktree, current_branch, current_sha, ticket, resume_cmd,
-        skip_validation, as_json, return_result, progress, cancelled_payload, [],
+        skip_validation, as_json, return_result, progress, cancelled_payload, attempts_log,
+        ci_fallback=_validated_by_ci(rws),
     )
     if gate_outcome is not None:
         return gate_outcome, None
@@ -3430,7 +3494,7 @@ def _apply_review_fix_and_revalidate(
         ticket_engine.write_validation(
             rws,
             True,
-            "core/harness/runner.py --quick",
+            _validation_gate(attempts_log, "core/harness/runner.py --quick"),
             candidate_digest=_candidate_binding(rws, target_worktree, _review_base_branch(ticket))[0] or "",
         )
     return None, None

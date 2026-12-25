@@ -411,6 +411,66 @@ def test_gate_timeout_fails_immediately_without_reinvoking_the_agent(
     assert "NAO reinvocado" in captured.err
 
 
+def _time_cap_output(progress: str = "....s...  [ 68%]\n......C:/x/main.py:365: Warning", **codes: int) -> str:
+    result = {"discovered_count": 1051, "exit_codes": {"static_types": 0, "affected_tests": 124, **codes}}
+    return (
+        f"[TEST_PHASE] execution marker=not serial workers=3\n{progress}\n"
+        '[AFFECTED_TIME_CAP] {"cap_sec": 900, "phase": "execution"}\n'
+        f"[STEP_TIMEOUT] affected tests phase=execution\n[HARNESS_RESULT] {json.dumps(result)}\n[HARNESS_FAIL]\n"
+    )
+
+
+@pytest.mark.parametrize(("output", "expected"), [
+    (_time_cap_output(), True),
+    (_time_cap_output("tests/test_a.py ....s..  [ 5%]"), True),
+    (_time_cap_output("....F...  [ 68%]"), False),  # killed pytest prints no FAILED summary
+    (_time_cap_output("tests/test_a.py ..E..  [ 5%]"), False),
+    (_time_cap_output("....  [ 9%]\nF"), False),
+    (_time_cap_output("....  [ 9%]\nFor more information see x"), True),
+    (_time_cap_output("FAILED tests/test_a.py::test_x - boom"), False),
+    (_time_cap_output(static_types=1), False),
+    (_time_cap_output().replace("[AFFECTED_TIME_CAP]", "tests/t.py::t[[AFFECTED_TIME_CAP]]"), False),
+    ("[STEP_TIMEOUT] affected tests phase=execution\n", False),
+])
+def test_only_a_time_cap_without_failing_tests_is_left_to_the_ci(output: str, expected: bool) -> None:
+    assert run_ticket._gate_cap_without_failure(output) is expected
+
+
+@pytest.mark.parametrize("no_push", [False, True])
+def test_local_time_cap_delivers_only_with_the_pr_tests_required(tmp_path: Path, no_push: bool) -> None:
+    """Owner, 25/12/2026: the Linux CI is the gate when this host only ran out of time. The requirement
+    must survive a resume that reuses the validation, and no PR (--no-push) means no fallback."""
+    repo = _repo_on_ticket_branch(tmp_path)
+    gate_calls: list[list[str]] = []
+    required: list[str | None] = []
+
+    def fake_run_bounded(argv, **kwargs):
+        gate_calls.append(argv)
+        return BoundedProcessResult(stdout=_time_cap_output(), stderr="", returncode=1, duration_s=905.0)
+
+    def fake_complete(self, **kwargs):
+        required.append(self.required_ci_check)
+        return TicketCompletionReport(ok=True, ticket_id="USR-249", commit_sha="cafebabe", message="ok")
+
+    with patch("run_ticket.PROJECT_ROOT", repo), \
+         patch("run_ticket._run_bounded", new=fake_run_bounded), \
+         patch("run_ticket._candidate_binding", return_value=("digest", "policy")), \
+         patch.object(GitAutonomyManager, "complete_ticket", new=fake_complete), \
+         patch.object(GitAutonomyManager, "sweep_stale"):
+        results = [
+            run_ticket.resume_delivery("USR-249", worktree_path=repo, no_push=no_push, return_result=True)
+            for _ in range(2)
+        ]
+
+    if no_push:
+        assert [r["cause"] for r in results] == ["gate_timeout"] * 2 and required == []
+        return
+    assert [r["exit_code"] for r in results] == [0, 0]
+    assert required == ["pr-tests", "pr-tests"]
+    assert len(gate_calls) == 1, "the second delivery reuses the validation and still requires the CI"
+    assert results[0]["self_correction_log"][-1]["event"] == "ci_delegated"
+
+
 def test_test_level_timeout_expired_is_a_test_failure_not_gate_infra() -> None:
     """EC-02: a `subprocess.TimeoutExpired` raised inside a failing test has no STEP_TIMEOUT summary."""
     out = "FAILED tests/test_x.py::test_a - subprocess.TimeoutExpired: Command 'x' timed out\n1 failed in 3s\n"

@@ -468,6 +468,16 @@ def _failed_log_tail(runner: GhRunner, cwd: Path, failing: Sequence[dict[str, An
     return "\n\n".join(parts)
 
 
+def _required_check_gap(snapshot: CheckSnapshot, required: Optional[str]) -> Optional[str]:
+    """None when the required job passed (or none is required), else ``skipped`` or ``absent``."""
+    if required is None:
+        return None
+    buckets = {c.get("bucket") for c in snapshot.checks if str(c.get("name") or "").startswith(required)}
+    if buckets == {"pass"}:
+        return None
+    return "skipped" if buckets else "absent"
+
+
 def ensure_green(
     pr_number: int,
     cwd: Path,
@@ -481,6 +491,7 @@ def ensure_green(
     no_checks_grace_s: Optional[float] = None,
     expected_head_sha: Optional[str] = None,
     require_no_workflows: bool = False,
+    required_check: Optional[str] = None,
 ) -> CiVerdict:
     """Wait for a PR's checks and return whether merging is allowed.
 
@@ -492,7 +503,9 @@ def ensure_green(
     * "no checks reported" is only accepted as ``no_checks`` after a short grace
       window (``DARKFAC_CI_NO_CHECKS_GRACE_SECONDS``, 30 s); a shorter timeout
       returns ``pending_timeout`` rather than shortening the grace;
-    * all checks settled without failure returns ``green``.
+    * all checks settled without failure returns ``green``;
+    * with ``required_check`` (job name prefix), green also needs that job to have passed: absent keeps
+      polling, skipped returns ``pending_timeout`` at once, and ``no_checks`` never allows the merge.
 
     Elapsed time is ``max(clock delta, total requested sleep)`` so a stubbed
     ``sleep_fn`` cannot turn the wait into a busy loop on a real clock.
@@ -536,8 +549,15 @@ def ensure_green(
                 snapshot=snapshot,
             )
         if snapshot.state == "green":
-            return CiVerdict(status="green", waited_s=elapsed)
-        if snapshot.state == "no_checks" and elapsed >= grace and not (
+            missing = _required_check_gap(snapshot, required_check)
+            if missing is None:
+                return CiVerdict(status="green", waited_s=elapsed)
+            if missing == "skipped":
+                return CiVerdict(
+                    status="pending_timeout", pending_checks=(str(required_check),), waited_s=elapsed,
+                    detail="required check was skipped; the local gate left the verdict to it", snapshot=snapshot,
+                )
+        if snapshot.state == "no_checks" and required_check is None and elapsed >= grace and not (
             require_no_workflows and has_ci_workflow(cwd)
         ):
             return CiVerdict(

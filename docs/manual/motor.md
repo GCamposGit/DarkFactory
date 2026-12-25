@@ -30,6 +30,8 @@ O launcher prioriza o `[HARNESS_RESULT]` final ao classificar um gate falho
 (USR-452). Com testes descobertos e saída1 da suíte, mensagens de timeout ou
 worker indisponível citadas dentro de um traceback não autorizam repetir a suíte
 como falha de transporte. Timeout real continua identificado pela saída124.
+Se só o teto de tempo local estourou, sem teste falho, o motor entrega com o CI Linux como portão: ver
+"CI Linux como portão de reserva" em `portao.md`.
 Na entrega em recuperação (USR-468), `merge.json` preserva o digest do candidato
 validado. A revisão grava as famílias efetivamente utilizadas em
 `review_execution.json`. O dispatcher usa esses vínculos após o deploy para

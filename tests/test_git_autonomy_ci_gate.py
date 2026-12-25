@@ -329,6 +329,20 @@ def test_only_shared_ci_module_invokes_pr_checks() -> None:
     assert callers == {"git/ci_checks.py"}
 
 
+@pytest.mark.parametrize(("rounds", "status", "waited"), [
+    ([[check("pass"), check("pass", "pr-tests (ubuntu-latest)")]], "green", 0),
+    ([[check("pass")], [check("pass"), check("pass", "pr-tests (ubuntu-latest)")]], "green", 10),
+    ([[check("pass"), check("skipping", "pr-tests (matrix)")]], "pending_timeout", 0),
+    ([[check("pass")]], "pending_timeout", 60),
+    ([], "pending_timeout", 60),
+])
+def test_required_check_must_really_pass(rounds: list[Any], status: str, waited: int) -> None:
+    """With the local gate left to the CI, an aggregate green over skipped/absent tests is no evidence."""
+    clock = FakeClock()
+    verdict = gate(GhScript(rounds), clock, required_check="pr-tests", no_checks_grace_s=0)
+    assert (verdict.status, clock.now) == (status, waited)
+
+
 def test_pending_then_green() -> None:
     clock = FakeClock()
     runner = GhScript([[check("pending")], [check("pending")], [check("pass")]])
