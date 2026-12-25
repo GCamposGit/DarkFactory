@@ -37,6 +37,13 @@ processo mata o pytest, imprime `[AFFECTED_TIME_CAP] {...}` (JSON com `error`,
 `phase`, `cap_sec`, `elapsed_sec` e a ação: delegar o portão ao host Linux ou ao CI,
 ou elevar a variável), seguido de `[STEP_TIMEOUT]`, e sai com código 124.
 O launcher mantém seu envelope externo para os demais contratos e fila do lock.
+
+**CI Linux como portão de reserva** (decisão do owner, 25/12/2026). O Notebook segue como portão primário.
+Quando o teto acima é a única causa do portão falho e nenhum teste falhou, `run_ticket.py` registra
+`ci_delegated`, grava `gate: "ci:pr-tests"` em `validation.json` e segue para o PR. O merge passa a exigir que
+o job `pr-tests` tenha **passado** (pulado ou ausente bloqueia). Teste falho, inclusive um `F`/`E` no progresso
+de um pytest morto, outro passo reprovado, timeout de outra origem ou `--no-push` mantêm o bloqueio normal.
+
 Se a ACL impedir a leitura/criação do lock canônico ou a gravação do sidecar,
 `SuiteLock` libera qualquer slot canônico adquirido e tenta um diretório por
 identidade junto ao estado configurado, seguido de um fallback em `%TEMP%`.

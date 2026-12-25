@@ -1105,7 +1105,7 @@ def test_stage_review_does_not_burn_review_rounds_on_route_fallback_retries(
     monkeypatch.setattr(run_ticket, "_delivery_stage_refused", lambda *_a, **_kw: calls["refused"].append(_a[2]) or "REFUSED")
 
     res = run_ticket._stage_review(
-        _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", SimpleNamespace()
+        _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", SimpleNamespace(path=tmp_path, run_id="USR-99")
     )
     assert res is None
     assert calls == {"review": 3, "fix": 1, "commit": 1, "gate": 1, "refused": []}
@@ -1117,7 +1117,7 @@ def test_stage_review_does_not_burn_review_rounds_on_route_fallback_retries(
     ])
     assert run_ticket._stage_review(
         _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True,
-        MagicMock(), lambda: "CANCELLED", SimpleNamespace()
+        MagicMock(), lambda: "CANCELLED", SimpleNamespace(path=tmp_path, run_id="USR-99")
     ) is None
     assert calls == {"review": 6, "fix": 3, "commit": 3, "gate": 3, "refused": []}
 
@@ -1129,7 +1129,7 @@ def test_stage_review_does_not_burn_review_rounds_on_route_fallback_retries(
         or SimpleNamespace(outcome="retry", cause_code="review_agent_crash"),
     )
     res2 = run_ticket._stage_review(
-        _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", SimpleNamespace()
+        _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", SimpleNamespace(path=tmp_path, run_id="USR-99")
     )
     assert res2 == "REFUSED"
     assert repeated["review"] == max(len(run_ticket.stage_review._DEFAULT_HOST_CAPS) * 2, 6)
@@ -1143,7 +1143,7 @@ def test_stage_review_does_not_burn_review_rounds_on_route_fallback_retries(
     )
     monkeypatch.setattr(run_ticket.ticket_engine, "ensure_approved_verdict", skipped.append)
     before = repeated["review"]
-    rws = SimpleNamespace()
+    rws = SimpleNamespace(path=tmp_path, run_id="USR-99")
     assert run_ticket._stage_review(
         _TICKET, tmp_path, "ticket/usr-99", "deadbeef", "resume", True, False, True, MagicMock(), lambda: "CANCELLED", rws
     ) is None
@@ -1232,7 +1232,7 @@ def _run_scripted_stage_review(tmp_path: Path) -> Any:
         True,
         MagicMock(),
         lambda: "CANCELLED",
-        SimpleNamespace(),
+        SimpleNamespace(path=tmp_path, run_id="USR-99"),
     )
 
 
