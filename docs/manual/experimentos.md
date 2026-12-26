@@ -200,29 +200,42 @@ O preflight real do produto ficticio `pilot-hello` esta em
 Ele encontrou apenas o projeto registrado e o protocolo estruturado. Registrou os demais
 pre-requisitos como ausentes, indicou prototipo e nao alegou trafego, usuarios ou resultado.
 
-## Comparacao offline do USR-450: pendente
+## Comparacao offline do USR-450: executada em 26/12/2026
 
-O protocolo esta em `.factory/experiments/USR-450-offline-models/protocol.json` e compara os modelos dos papeis
-`review.openrouter` (controle) e `distill.openrouter` (candidato) em 10 tarefas de selecao e 30 de confirmacao,
-com 2 repeticoes: 160 chamadas e pior caso reservado de US$ 0,72. As tarefas pedem causa de falha, tipo de
-duvida e linha com defeito.
+O protocolo em `.factory/experiments/USR-450-offline-models/protocol.json` compara os modelos dos papeis
+`review.openrouter` (controle) e `distill.openrouter` (candidato)
+em 10 tarefas de selecao e 30 de confirmacao, com 2 repeticoes: 160 chamadas reais, nenhuma falha.
 
-**Nenhuma chamada foi feita e nao ha resultado.** Em 21/12/2026 a execucao estava impedida por tres causas,
-registradas em `preflight.json` na mesma pasta:
+| Medida na confirmacao (30 tarefas) | Controle | Candidato |
+|---|---|---|
+| Tarefas aceitas | 30 de 30 | 30 de 30 |
+| Custo por tarefa aceita | US$ 0,0000546 | US$ 0,0000219 (60% menor) |
+| Latencia p95 | 2,8 s | 1,0 s |
 
-1. saldo do OpenRouter em US$ 0,00, com `pick()` recusando os dois modelos;
-2. `run_caps.agent_calls` em 14, abaixo das 160 chamadas exigidas;
-3. protocolo ainda sem commit.
+Decisao: **`adopt`** para o candidato. Custo total medido pelo provedor: US$ 0,003029, contra o teto de US$ 0,72.
 
-Resolvidas as tres, execute na worktree do ticket:
+**O que o resultado permite dizer:**
+
+- A aceitacao do candidato e de pelo menos 90% e a perda liquida de no maximo 11,6 pontos, com alfa de 5%.
+- Os dois acertaram tudo. As tarefas foram faceis demais para separar a qualidade dos modelos; a diferenca provada
+  e de custo e latencia.
+- Vale so para leitura curta em portugues com resposta JSON. As tarefas sao sinteticas e os gabaritos foram escritos
+  por um modelo de outra familia; os 13 de defeito foram conferidos por execucao, e os de classificacao, por leitura.
+- **Nenhum papel mudou.** `review.openrouter` revisa codigo real, fora do escopo medido, e continua com o controle.
+  O papel `distill.openrouter` ja usa o candidato.
+
+As celulas estao em `run.json`, na pasta do protocolo, e a decisao em `.factory/benchmarks/experiment_decisions/`, que
+o planejamento le. Para recalcular sem chamar modelo:
 
 ```powershell
-python -m core.benchmarks.cli experiment execute --spec .factory\experiments\USR-450-offline-models\protocol.json --ledger .factory\experiments\USR-450-offline-models\run.json --workspace .factory\tmp\usr-450-cells
+python -m core.benchmarks.cli experiment report --ledger .factory\experiments\USR-450-offline-models\run.json --spec .factory\experiments\USR-450-offline-models\protocol.json
 ```
 
-O resultado valera so para leitura curta em portugues com resposta JSON. As tarefas sao sinteticas e os
-gabaritos foram escritos por um modelo de outra familia; os 13 de defeito foram conferidos por execucao, e os
-de classificacao, apenas por leitura. Nao cobre revisao de codigo real nem escrita.
+### Plano acima do teto de chamadas
+
+`run_caps.agent_calls` continua em 14, e a CLI recusa um plano maior. O owner autorizou as 160 chamadas na `OA-107`,
+so para esta execucao. Ela usou `ExperimentRunner` com `routing_config` proprio (160 chamadas, US$ 0,72), sem mudar o
+arquivo de configuracao. Um experimento novo acima de 14 chamadas exige outra decisao do owner.
 
 ## Limites conhecidos
 

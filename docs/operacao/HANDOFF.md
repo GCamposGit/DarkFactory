@@ -1,9 +1,16 @@
 # Handoff operacional
 
-Versao: 26
-Atualizado em: 2026-12-25 (Claude Code, CI Linux como portao de reserva)
+Versao: 27
+Atualizado em: 2026-12-26 (Claude Code, experimento do USR-450 executado)
 
-## Estado em 25/12 (ler primeiro)
+## Estado em 26/12 (ler primeiro)
+
+- **`USR-450` completo.** O owner autorizou o experimento (`OA-107`, opção B) e recarregou o OpenRouter (`OA-108`).
+  160 chamadas reais, US$ 0,003, decisão `adopt` para o modelo mais barato em leitura curta com JSON. Nenhum papel de
+  modelo mudou. Resultado e limites em `docs/manual/experimentos.md`.
+- O `USR-451` fica livre para a frota assim que o `USR-450` for fechado no control store.
+
+## Estado em 25/12
 
 - **CI Linux é o portão de reserva** (decisão do owner, `#1027`). O Notebook segue primário. Se só o teto de 900 s
   estourar, sem teste falho, a entrega abre o PR e exige o job `pr-tests` aprovado. Regra em `docs/manual/portao.md`.
@@ -11,7 +18,6 @@ Atualizado em: 2026-12-25 (Claude Code, CI Linux como portao de reserva)
   entrega da frota ainda não ocorreu: falta um ticket com diff grande.
 - `USR-449` entregue (`#1023`). O ciclo de qualidade dele abriu três tickets de "desvio de tempo" (`USR-594` a `596`)
   que eram alarme falso da própria sonda; as correções entraram (`#1024` a `#1026`) e a sonda não acusa mais nada.
-- Fila: `USR-450` espera a `OA-107`, e o `USR-451` depende dele. Sem isso a frota fica ociosa, só com o canário.
 - **Lacuna do ciclo de qualidade:** o domínio `security` não verifica nada no momento (`waiting_resource`, depois `retry_budget_exhausted`):
   falta quem gere o arquivo de avisos de vulnerabilidade `.factory/quality/advisories.json`.
 - As sete worktrees vazadas do pilot-hello saíram na varredura diária.
