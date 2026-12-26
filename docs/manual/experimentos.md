@@ -203,7 +203,7 @@ pre-requisitos como ausentes, indicou prototipo e nao alegou trafego, usuarios o
 ## Comparacao offline do USR-450: executada em 26/12/2026
 
 O protocolo em `.factory/experiments/USR-450-offline-models/protocol.json` compara os modelos dos papeis
-`review.openrouter` (controle, `gpt-6-luna`) e `distill.openrouter` (candidato, `deepseek/deepseek-v4.1-flash`)
+`review.openrouter` (controle) e `distill.openrouter` (candidato)
 em 10 tarefas de selecao e 30 de confirmacao, com 2 repeticoes: 160 chamadas reais, nenhuma falha.
 
 | Medida na confirmacao (30 tarefas) | Controle | Candidato |

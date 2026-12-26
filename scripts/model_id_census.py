@@ -30,6 +30,7 @@ ALLOWLIST_PREFIXES: tuple[str, ...] = (
     # Experiment protocols frozen by digest: the exact ids are the object under test, and pick() never
     # reads them to select a route.
     ".factory/experiments/",
+    ".factory/benchmarks/experiment_decisions/",  # recorded outcome of those frozen protocols
     "core/models/registry.py",
     "scripts/model_id_census.py",
     "docs/proposals/",
