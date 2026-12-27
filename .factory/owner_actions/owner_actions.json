@@ -1012,7 +1012,7 @@
       "kind": "decision",
       "title": "Rodar ou adiar o experimento real de modelos do USR-450",
       "priority": "medium",
-      "status": "open",
+      "status": "done",
       "why": "O codigo do USR-450 entrou no PR 1021, mas o aceite pede uma comparacao real pareada de dois modelos. O protocolo congelado planeja 160 chamadas (custo maximo de US$ 0,72). O OpenRouter esta sem saldo e o teto atual e de 14 chamadas por run. Verba e teto dependem do owner. O USR-451 espera este ticket.",
       "blocks": [
         "USR-450"
@@ -1041,6 +1041,61 @@
       "verify": "Resposta gravada no DarkHub. Se B, o medidor mostra saldo positivo no OpenRouter.",
       "created_at": "2026-12-24T18:10:57Z",
       "created_by": "claude-code",
+      "resolved_at": "2026-12-26T10:23:50Z",
+      "answer": {
+        "option_id": "B",
+        "note": "Owner respondeu no chat em 26/12/2026: 'Rodar o experimento'. Autorizadas 160 chamadas so neste experimento, teto de US$ 0,72; o teto global de 14 chamadas nao muda.",
+        "answered_at": "2026-12-26T10:23:48Z",
+        "answered_by": "owner"
+      }
+    },
+    {
+      "id": "OA-108",
+      "kind": "action",
+      "title": "Recarregar o OpenRouter para o experimento do USR-450",
+      "priority": "high",
+      "status": "done",
+      "why": "O saldo esta em US$ -0,05 e o experimento autorizado na OA-107 gasta no maximo US$ 0,72. So o owner pode pagar. A execucao comeca sozinha quando o saldo entrar, enquanto a sessao do Claude Code estiver aberta.",
+      "blocks": [
+        "USR-450"
+      ],
+      "depends_on": [],
+      "steps": [
+        {
+          "text": "Abra https://openrouter.ai/settings/credits e entre com a conta da fabrica."
+        },
+        {
+          "text": "Clique em Add Credits, informe 5 (US$ 5) e deixe a recarga automatica desligada."
+        },
+        {
+          "text": "Confira o total com a taxa e conclua o pagamento."
+        }
+      ],
+      "verify": "O saldo em https://openrouter.ai/settings/credits aparece perto de US$ 4,95.",
+      "created_at": "2026-12-26T10:24:07Z",
+      "created_by": "claude-code",
+      "resolved_at": "2026-12-26T14:56:55Z"
+    },
+    {
+      "id": "OA-109",
+      "kind": "action",
+      "title": "Via expressa: executar USR-451 neste host",
+      "priority": "high",
+      "status": "open",
+      "why": "O chat negou a edicao do motor do ticket USR-451 (causa self_modification). Um unico comando lista todos os requisitos ausentes do host e, com o host valido, executa o ticket uma vez.",
+      "blocks": [
+        "USR-451"
+      ],
+      "depends_on": [],
+      "steps": [
+        {
+          "text": "No PowerShell (em qualquer diretorio), rode o comando abaixo. Ele lista todas as falhas do host. Com o host valido, executa o ticket uma vez. Se o ticket ja estiver em voo ou terminal, termina sem criar outro processo.",
+          "command": "Set-Location C:\\dev\\DarkFac; python -m core.line.express_lane run --ticket USR-451"
+        }
+      ],
+      "verify": "A saida lista os requisitos ausentes, ou mostra run_ticket.py USR-451 --fleet --host-id <host>, ou informa que o ticket ja estava em voo ou terminal.",
+      "created_at": "2026-12-26T16:56:44Z",
+      "created_by": "express_lane",
       "resolved_at": null
     },
     {
