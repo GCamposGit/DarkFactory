@@ -1491,6 +1491,50 @@
     "updated_at": "2026-12-26T09:08:14.676650Z"
   },
   {
+    "id": "PH-31",
+    "project_id": "pilot-hello",
+    "priority": 0,
+    "title": "Canario da frota 2026-12-27: registrar o dia em CANARY.md",
+    "origin": "user",
+    "status": "completed",
+    "delivery_evidence": "dbfa7c8ae7e3efe38644d119df095d11376bee9d:merged (https://github.com/GCamposGit/pilot-hello/pull/31)",
+    "item_type": "feature",
+    "lifecycle_stage": "execution",
+    "horizon": "now",
+    "tags": [
+      "user-demand",
+      "fleet-canary",
+      "feature"
+    ],
+    "express_causes": [],
+    "problem_statement": "pilot-hello (canario diario da frota, 2026-12-27): acrescente a linha `- 2026-12-27` ao final de CANARY.md na raiz do repositorio. Se o arquivo nao existir, crie-o com o titulo `# Canario da frota` e a linha. Criterios de aceite: (1) so CANARY.md muda; (2) os testes existentes continuam passando; (3) nenhuma dependencia nova.",
+    "core_journey": [
+      "1. O usuário solicita a operação relacionada a: Canario da frota 2026-12-27: registrar o dia em CANARY.md",
+      "2. O sistema executa a regra de negócio headless e emite o resultado esperado",
+      "3. A interface do DarkHub reflete o estado atualizado com sucesso"
+    ],
+    "non_goals": [
+      "Não adicionar dependências externas pesadas sem necessidade estrita",
+      "Não modificar modelos de dados ou arquivos fora do escopo desta demanda",
+      "Não acoplar lógica de negócios diretamente à apresentação gráfica"
+    ],
+    "reachability_contract": "python -m pytest tests/test_canario_da_frota_2026_12_27_re.py -v",
+    "acceptance_criteria": [
+      "A funcionalidade descrita em 'Canario da frota 2026-12-27: registrar o dia em CANARY.md' opera sem erros sintáticos ou de tipos.",
+      "Validação headless executada com sucesso via `python -m pytest tests/test_canario_da_frota_2026_12_27_re.py -v`.",
+      "O status e histórico do ticket são atualizados no backlog da Dark Factory."
+    ],
+    "suggested_files": [
+      "core/canario_da_frota_2026_12_27_re/service.py",
+      "tests/test_canario_da_frota_2026_12_27_re.py"
+    ],
+    "estimated_complexity": "medium",
+    "dependencies": [],
+    "grill_decisions": [],
+    "created_at": "2026-12-27T09:01:19.589393Z",
+    "updated_at": "2026-12-27T09:10:17.236282Z"
+  },
+  {
     "id": "USR-01",
     "project_id": "darkfac",
     "priority": 0,
